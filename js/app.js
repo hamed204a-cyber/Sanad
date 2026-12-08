@@ -4,7 +4,7 @@ import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMar
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify } from "./classify.js";
 
-const APP_VERSION = "1.2.5";
+const APP_VERSION = "1.2.6";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -249,7 +249,7 @@ $("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp
 /* ---------------- البحث ---------------- */
 function runSearch(q, append = false) {
   const filter = $("#doc-filter").value;
-  const boost = new Set(classify(q).slice(0, 2).flatMap((c) => c.annexes.map((n) => "annex-" + n)));
+  const boost = new Set(classify(q).slice(0, 2).flatMap((c) => [...c.annexes.map((n) => "annex-" + n), ...c.docs]));
   const found = state.index.search(q, { limit: 30, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
   if (!append) {
     const k = settings.topk;
@@ -375,7 +375,7 @@ $("#btn-offline").addEventListener("click", () => {
   const refs = selectedRefs();
   if (!refs.length) return toast("حدد مادة واحدة على الأقل");
   const facts = startMemo("offline", refs);
-  state.memo.md = buildOfflineMemo(facts, refs, state.docs);
+  state.memo.md = buildOfflineMemo(facts, refs, state.docs, classify(facts)[0]);
   renderMemo();
 });
 

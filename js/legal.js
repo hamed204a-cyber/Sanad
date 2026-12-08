@@ -40,7 +40,7 @@ export function buildUserPrompt(facts, refs, docs) {
   return `<articles>\n${parts.join("\n\n")}\n</articles>\n\n<facts>\n${facts}\n</facts>\n\nاكتب مذكرة التكييف النظامي للواقعة أعلاه وفق التعليمات.`;
 }
 
-const PENALTY_RE = /عقوب|غرام|يعاقب|يُعاقب|جزاء|سحب الترخيص|إلغاء الترخيص|الغاء الترخيص|إيقاف|ايقاف|سجن|حبس|إنذار|انذار|لفت نظر|تعويض/;
+const PENALTY_RE = /يعاقب|يُعاقب|بغرامة|غرامة مالية|عقوبة|العقوبات|بالسجن|سحب الترخيص|إلغاء الترخيص|الغاء الترخيص/;
 const BODY_RE = /لجن|هيئ|الجهة المختصة|المحكمة|ديوان|النيابة|تختص|تنظر/;
 
 // يختار من نص المادة الجمل الأقرب إلى وقائع الشكوى فقط (إيجاز دون حشو)
@@ -54,10 +54,18 @@ export function relevantExcerpt(text, facts, max = 2) {
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");
 }
 
-export function buildOfflineMemo(facts, refs, docs) {
+export function buildOfflineMemo(facts, refs, docs, cat) {
   const date = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   const name = (r) => { const d = docs.get(r.article.docId) || {}; return `${articleLabel(r.article)} من ${d.title || ""}`; };
   const pen = refs.filter((r) => PENALTY_RE.test(r.article.text));
+  const nonPen = refs.filter((r) => !pen.includes(r));
+  const primary = nonPen.filter((r) => !r.article.page);
+  const basis = (primary.length ? primary : nonPen).slice(0, 3).map(name);
+  const what = cat ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
+  const charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
+  const rec = pen.length
+    ? `إحالة المخالفة إلى اللجنة المختصة للنظر في إيقاع العقوبة الواردة في ${pen.map(name).join("، و")}، وإلزام المخالف بتصحيح الوضع.`
+    : "إلزام المخالف بتصحيح المخالفة فوراً ومتابعة الالتزام، والرفع للجنة المختصة عند التكرار.";
   return `# مذكرة تكييف نظامي
 **التاريخ:** ${date}
 
@@ -65,7 +73,7 @@ export function buildOfflineMemo(facts, refs, docs) {
 ${facts.trim()}
 
 ## ثانياً: التكييف النظامي
-1. [صِف المخالفة في جملة واحدة]
+${charge}
 
 ## ثالثاً: السند النظامي
 ${refs.map((r) => `- **${name(r)}**: «${relevantExcerpt(r.article.text, facts)}» [${r.ref}]`).join("\n")}
@@ -74,7 +82,7 @@ ${refs.map((r) => `- **${name(r)}**: «${relevantExcerpt(r.article.text, facts)}
 ${pen.length ? pen.map((r) => `- ${name(r)} [${r.ref}]`).join("\n") : "[لم تتضمن المواد المختارة نصاً على العقوبة]"}
 
 ## خامساً: التوصية
-[إجراء محدد في سطر واحد]
+${rec}
 `;
 }
 

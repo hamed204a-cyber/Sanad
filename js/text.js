@@ -155,6 +155,22 @@ export function cleanText(t) {
   return t.replace(/[ \t ]+/g, " ").replace(/\n{3,}/g, "\n\n").split("\n").map((l) => l.trim()).join("\n").trim();
 }
 
+/* ---------- مرادفات وعبارات المصطلحات النظامية ---------- */
+const SYN_WORDS = [
+  "منشاه مؤسسه مستشفي مجمع عياده",
+  "يعمل تعمل يزاول تزاول زاول مزاوله ممارسه يمارس تمارس فتح",
+  "طبيب ممارس",
+  "تصنيف تسجيل",
+  "ترخيص رخصه",
+  "اعلان دعايه",
+  "سعر اسعار",
+  "خطا اهمال",
+];
+const SYN = SYN_WORDS.map((g) => new Set(g.split(" ").map((w) => tokenize(w)[0]).filter(Boolean)));
+const PHRASES = [
+  { q: /(دون|بدون|بلا|من غير|بغير) (ترخيص|رخصه)/, a: /(دون|بغير|بدون) (ترخيص|رخصه)/ },
+];
+
 /* ---------- فهرس البحث BM25 ---------- */
 export class SearchIndex {
   constructor() { this.clear(); }
@@ -187,7 +203,10 @@ export class SearchIndex {
     const N = this.docs.length, k1 = 1.4, b = 0.75;
     const scores = new Map();
     const matched = new Map();
-    for (const t of qt) {
+    // توسيع الاستعلام بمرادفات المصطلحات النظامية (منشأة ← مؤسسة، يعمل ← يزاول…)
+    const terms = qt.map((t) => [t, t, 1]);
+    for (const t of qt) for (const g of SYN) if (g.has(t)) for (const o of g) if (o !== t && !qt.includes(o)) terms.push([o, t, 0.7]);
+    for (const [t, orig, w] of terms) {
       // مطابقة كاملة + مطابقة بالبادئة للكلمات الطويلة
       const keys = [t];
       if (t.length >= 4) for (const k of this.post.keys()) if (k !== t && k.startsWith(t)) keys.push(k);
@@ -195,16 +214,17 @@ export class SearchIndex {
         const arr = this.post.get(key);
         if (!arr) continue;
         const df = arr.length / 2;
-        const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5)) * (key === t ? 1 : 0.6);
+        const idf = w * Math.log(1 + (N - df + 0.5) / (df + 0.5)) * (key === t ? 1 : 0.6);
         for (let j = 0; j < arr.length; j += 2) {
           const i = arr[j], tf = arr[j + 1];
           const s = idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * this.lens[i]) / this.avg)));
           scores.set(i, (scores.get(i) || 0) + s);
           if (!matched.has(i)) matched.set(i, new Set());
-          matched.get(i).add(t);
+          matched.get(i).add(orig);
         }
       }
     }
+    const phrases = PHRASES.filter((p) => p.q.test(norm(query)));
     const nq = norm(query).trim();
     const out = [];
     for (const [i, s0] of scores) {
@@ -216,6 +236,8 @@ export class SearchIndex {
       for (const t of qt) if (this.titleTok[i].has(t)) s += 0.4;
       if (nq.length > 6 && this.normTexts[i].includes(nq)) s *= 1.5;
       if (boostDocs && boostDocs.has(a.docId)) s *= 1.35;
+      for (const p of phrases) if (p.a.test(this.normTexts[i])) s *= 2;
+      if (a.docId.startsWith("law-")) s *= 1.25; // النص النظامي الأصل مقدَّم على المرفقات
       out.push({ article: a, score: s, terms: [...matched.get(i)] });
     }
     out.sort((x, y) => y.score - x.score);
