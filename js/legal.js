@@ -1,5 +1,6 @@
 // صياغة التكييف: تعليمات النموذج، القالب بدون إنترنت، عرض النص، التحقق من الإحالات
 import { tokenize, termMatcher } from "./text.js";
+import { annexesFor } from "./annexmap.js";
 
 export const SYSTEM_PROMPT = `أنت مستشار قانوني متخصص في الأنظمة واللوائح الصحية في المملكة العربية السعودية، تكتب مذكرات "تكييف نظامي" بأسلوب قانوني رصين.
 
@@ -56,22 +57,48 @@ export function relevantExcerpt(text, facts, max = 2) {
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");
 }
 
-// أدق بند في صفحة مرفق: الجملة الأقرب للواقعة مع رقم البند ورقم المادة التي يقع تحتها (إن وُجدا)
-export function bestClause(text, facts) {
-  const match = termMatcher(facts);
-  const flat = text.replace(/\n+/g, " ");
-  const sents = flat.split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)]\s*[^\d\s])/).map((x) => x.trim()).filter((x) => x.length > 15);
+// أدق بند في صفحة مرفق: البند الأقرب للواقعة، مع رقمه، والمادة أو العنوان الذي يقع تحته.
+// يتعامل مع صيغ المرفقات المختلفة: 1- / 1. / (1) / أ- / 1-3 / أولاً / مادة (8)، ويتجاهل الفهارس والقوائم الإنجليزية.
+const GENERIC = new Set(tokenize("مخالفة مخالف المخالفة مخالفات اشتراطات الاشتراطات اشتراط شروط الشروط منشأة المنشأة منشآت مؤسسة المؤسسة مركز المركز مراكز عيادة العيادة مستشفى المستشفى مجمع المجمع مستوصف يوجد وجود عدم توفر توفير تطبيق النظام"));
+const ITEM_RE = /^(?:\(?(\d{1,2})\s*[-–.)]|\((\d{1,2})\)|([أابجدهوزحطيكلمن])\s*[-–)])\s*(?=[^\d\s.\-–)])/;
+const HEAD_RE = /^(?:(?:ال)?مادة\s*[()]\s*\d+\s*[()]|(?:أولا|ثانيا|ثالثا|رابعا|خامسا|سادسا|سابعا|ثامنا|تاسعا|عاشرا)[ًا]?|\d+\s*-\s*\d+\s+\S|الفصل|الباب|القسم)/;
+export function bestClause(text, facts, docTitle = "") {
+  const titleT = new Set(tokenize(docTitle));
+  const want = new Set(tokenize(facts).filter((t) => !GENERIC.has(t) && !titleT.has(t)));
+  if (!want.size) return null;
+  const match = termMatcher([...want].join(" "));
+  const raw = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  // فهرس محتويات (أغلب الأسطر تنتهي برقم صفحة) أو صفحة إنجليزية: لا يُقتبس منها
+  if (raw.length >= 4 && raw.filter((l) => /\s\d{1,3}$/.test(l)).length / raw.length > 0.5) return null;
+  // عنوان موثوق: عربي، قصير، بلا رموز أو أرقام صفحات، ويأتي بعد نهاية جملة (لا مقطعاً من وسط فقرة)
+  const goodHead = (h, prevEnd) => h && prevEnd && h.length >= 6 && h.length <= 70 && !/[A-Za-z]|\d\s+\d|["“”*]/.test(h)
+    && (h.match(/[\u0600-\u06FF]/g) || []).length / h.replace(/\s/g, "").length > 0.85 && h.split(/\s+/).length <= 10;
+  const units = [];
+  let head = null, art = null, prevEnd = true;
+  for (const l of raw) {
+    const am = l.match(/(?:ال)?مادة\s*[()]\s*(\d+)\s*[()]/);
+    if (am && l.indexOf(am[0]) < 6) { art = am[1]; const h = l.replace(am[0], "").replace(/^[\s:：\-–]+/, "").replace(/:$/, "").trim(); head = goodHead(h, true) ? h : null; prevEnd = true; continue; }
+    const im = l.match(ITEM_RE);
+    // لا يُعدّ السطر عنواناً إذا جاء تكملةً لجملة سابقة (مثل «18-15 درجة مئوية» بعد «بين»)
+    const isHead = !im && prevEnd && (HEAD_RE.test(l) || (/:$/.test(l) && l.length < 90));
+    if (isHead) { const h = l.replace(HEAD_RE, (m) => (/^\d/.test(m) ? m.replace(/^\d+\s*-\s*\d+\s+/, "") : "")).replace(/^[\s:：\-–]+/, "").replace(/:$/, "").trim(); head = goodHead(h, prevEnd) ? h : null; prevEnd = true; continue; }
+    prevEnd = /[.:؛]$/.test(l);
+    const it = im && (im[1] || im[2] || im[3]);
+    if (im && !(/^\d+$/.test(it) && (+it < 1 || +it > 40))) units.push({ item: it, body: l.slice(im[0].length), head, art });
+    else if (units.length && !/[.؛:]$/.test(units.at(-1).body)) units.at(-1).body += " " + l;
+    else units.push({ item: null, body: l, head, art });
+  }
   let best = null;
-  for (const x of sents) {
-    const sc = new Set(tokenize(x).map(match).filter(Boolean)).size;
-    if (!best || sc > best.s) best = { s: sc, sent: x };
+  for (const u of units) {
+    if (u.body.length < 15) continue;
+    const ar = (u.body.match(/[؀-ۿ]/g) || []).length / u.body.replace(/\s/g, "").length;
+    if (ar < 0.5) continue;
+    const s = new Set(tokenize(u.body).map(match).filter(Boolean)).size;
+    if (!best || s > best.s) best = { ...u, s };
   }
   if (!best || !best.s) return null;
-  const at = flat.indexOf(best.sent);
-  let art = null;
-  for (const m of flat.slice(0, at + 20).matchAll(/(?:ال)?مادة\s*[()]\s*(\d+)\s*[()]/g)) art = m[1];
-  const im = best.sent.match(/^(\d{1,2})\s*[-–)]\s*(?=[^\d\s])/);
-  return { s: best.s, item: im ? im[1] : null, art, text: im ? best.sent.slice(im[0].length) : best.sent };
+  const body = best.body.length > 420 ? best.body.slice(0, 420).replace(/\s+\S*$/, "") + " …" : best.body;
+  return { s: best.s, need: Math.max(3, Math.ceil(want.size * 0.6)), item: best.item, art: best.art, head: best.head && best.head.length <= 80 ? best.head : null, text: body };
 }
 
 // نص العقوبة نفسه: جملة «يعاقب…» مع البنود المنطبقة (أو جميع البنود إن كانت هي العقوبات)
@@ -109,11 +136,13 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   const nonPen = refs.filter((r) => !pen.includes(r));
   const primary = nonPen.filter((r) => !r.article.page);
   // الاشتراط المحدد من المرفق (بند بعينه يطابق الواقعة) هو الأساس المباشر للمخالفة
-  const factTerms = new Set(tokenize(facts)).size;
-  const specific = nonPen.filter((r) => r.article.page).map((r) => ({ r, c: bestClause(r.article.text, facts) }))
+  // يُعتمد البند المحدد فقط من المرفق المختص بالنشاط المذكور أو بنوع المخالفة
+  const relevant = new Set([...annexesFor(facts), ...(cat?.annexes || [])].map((n) => "annex-" + n));
+  const specific = nonPen.filter((r) => r.article.page && relevant.has(r.article.docId)).map((r) => ({ r, c: bestClause(r.article.text, facts, title(r)) }))
     // بند مرقّم يغطي نصف كلمات الواقعة على الأقل (وإلا فالصفحة مرجع عام لا أساس مباشر)
-    .filter((x) => x.c && (x.c.item || x.c.art) && x.c.s >= Math.max(2, Math.ceil(factTerms * 0.5))).sort((a, b) => b.c.s - a.c.s).slice(0, 2);
-  const clauseName = ({ r, c }) => (c.item ? `البند (${c.item}) من ` : "") + (c.art ? `المادة (${c.art}) من ` : c.item ? "" : `${articleLabel(r.article)} من `) + title(r);
+    .filter((x) => x.c && x.c.item && x.c.s >= x.c.need).sort((a, b) => b.c.s - a.c.s).slice(0, 2);
+  // «البند (7) من المادة (8) من المرفق (4)…» أو «البند (2) من «عنوان القسم» في المرفق (35)…»
+  const clauseName = ({ r, c }) => (c.item ? `البند (${c.item}) من ` : "") + (c.art ? `المادة (${c.art}) من ${title(r)}` : c.head ? `«${c.head}» في ${title(r)}` : `${articleLabel(r.article)} من ${title(r)}`);
   const restPages = nonPen.filter((r) => r.article.page && !specific.some((x) => x.r === r));
   // لا يُذكر نوع المخالفة إلا إذا كان التصنيف واضحاً
   const what = cat && (cat.clear || cat.score >= 4) ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";

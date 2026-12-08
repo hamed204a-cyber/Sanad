@@ -1,12 +1,12 @@
 import { db } from "./db.js";
 import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
-import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt } from "./legal.js";
+import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.5.1";
+const APP_VERSION = "1.6.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -284,7 +284,11 @@ function runSearch(q, append = false, limit = 30) {
   if (!append) for (const [i, n] of ax.slice(0, 3).entries()) {
     const id = "annex-" + n;
     if (filter && filter !== id) continue;
-    const hit = state.index.search(q, { limit: 2, docIds: new Set([id]) });
+    // من صفحات المرفق الأقرب: تُقدَّم الصفحة التي فيها بند بعينه يطابق الواقعة
+    const ttl = state.docs.get(id)?.title || "";
+    const hit = state.index.search(q, { limit: 8, docIds: new Set([id]) })
+      .map((h, k) => { const c = bestClause(h.article.text, q, ttl); return { ...h, k, cs: c ? c.s : 0, ok: c && c.s >= c.need ? 1 : 0 }; })
+      .sort((a, b) => b.ok - a.ok || b.cs - a.cs || a.k - b.k).slice(0, 2);
     const arts = hit.length ? hit.filter((h, j) => j === 0 || h.score >= hit[0].score * 0.8) : [];
     const list = arts.length ? arts : [{ article: state.articles.find((a) => a.docId === id), terms: [] }];
     for (const [j, h] of list.entries()) if (h.article) picks.push({ article: h.article, score: null, terms: h.terms || [], pinned: true, annex: true, onDef: i < 2 && j === 0 && arts.length > 0 });
@@ -816,6 +820,81 @@ $("#cls").addEventListener("click", (e) => {
   const b = e.target.closest("[data-doc]"); if (!b) return;
   $("#doc-filter").value = b.dataset.doc;
   $("#btn-search").click();
+});
+
+/* ---------------- البحث السريع: المادة مباشرة ---------------- */
+// الترتيب: المواد الأساسية لنوع المخالفة، ثم أدق بند من المرفق المختص، ثم بقية النتائج
+function quickResults(q, n = 6) {
+  const cats = classify(q);
+  const out = [], seen = new Set();
+  const add = (a, tag, clause) => { if (a && !seen.has(a.id)) { seen.add(a.id); out.push({ a, tag, clause }); } };
+  const found = state.index.search(q, { limit: 40 });
+  const hitIds = new Set(found.slice(0, 15).map((r) => r.article.id));
+  // المواد المثبّتة تُعرض إذا كان التصنيف واضحاً (أو ظهرت أصلاً في نتائج البحث)
+  // الأقرب نصاً للبحث أولاً، ومواد العقوبة بعد مواد الحظر
+  const rank = new Map(found.map((r, k) => [r.article.id, k]));
+  const pins = pinsFor(cats).slice(0, 5).map(([doc, num]) => state.articles.find((x) => x.docId === doc && x.num === num))
+    .filter((a) => a && (cats[0]?.clear || hitIds.has(a.id)))
+    .map((a) => ({ a, pen: PENALTY_TAG.test(a.text) }))
+    .sort((A, B) => A.pen - B.pen || (rank.get(A.a.id) ?? 99) - (rank.get(B.a.id) ?? 99));
+  const annexOut = [];
+  const catAx = new Set(cats[0]?.annexes || []);
+  const ax = annexesFor(q).filter((x) => state.docs.has("annex-" + x)).sort((a, b) => catAx.has(b) - catAx.has(a)).slice(0, 2);
+  for (const x of ax) {
+    const id = "annex-" + x, ttl = state.docs.get(id).title;
+    const best = state.index.search(q, { limit: 8, docIds: new Set([id]) })
+      .map((h, k) => ({ h, k, c: bestClause(h.article.text, q, ttl) }))
+      .sort((A, B) => (B.c?.s || 0) - (A.c?.s || 0) || A.k - B.k)[0];
+    if (best) annexOut.push({ a: best.h.article, c: best.c && best.c.s >= 2 ? best.c : null, strong: best.c && best.c.item && best.c.s >= best.c.need });
+  }
+  // بند محدد قوي من المرفق هو الجواب المباشر فيُقدَّم
+  for (const o of annexOut.filter((o) => o.strong)) add(o.a, "البند المنطبق", o.c);
+  for (const p of pins) add(p.a, p.pen ? "عقوبة" : "مادة أساسية");
+  for (const o of annexOut) add(o.a, "المرفق المختص", o.c);
+  for (const r of found) { if (out.length >= n) break; add(r.article, ""); }
+  return out.slice(0, n);
+}
+const PENALTY_TAG = /يعاقب|يُعاقب|بغرامة|غرامة مالية/;
+function quickLabel(o) {
+  const d = state.docs.get(o.a.docId), t = d?.title || "";
+  const c = o.clause;
+  if (c?.item) return (`البند (${c.item}) من `) + (c.art ? `المادة (${c.art}) من ${t}` : c.head ? `«${c.head}» — ${t}` : `${articleLabel(o.a)} من ${t}`);
+  return `${articleLabel(o.a)} من ${t}`;
+}
+let qsTimer = null;
+function runQuick() {
+  const q = $("#qs-input").value.trim(), box = $("#qs-results");
+  if (q.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
+  state.qs = quickResults(q);
+  box.innerHTML = state.qs.length ? state.qs.map((o, i) => {
+    const ex = o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 2);
+    return `<div class="qs-item" data-i="${i}">
+      <div class="head"><b>${esc(quickLabel(o))}</b>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ""}</div>
+      <p class="txt">${esc(ex)}</p>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
+    </div>`;
+  }).join("") : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`;
+}
+$("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
+$("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
+$("#qs-results").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const o = state.qs[+b.closest(".qs-item").dataset.i]; if (!o) return;
+  const q = $("#qs-input").value.trim();
+  if (b.dataset.act === "full") return openArticle(o.a);
+  if (b.dataset.act === "copy") {
+    const ex = o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 2);
+    try { await navigator.clipboard.writeText(`${quickLabel(o)}: «${ex}»`); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
+    return;
+  }
+  // نقل البحث إلى خانة الواقعة مع تحديد هذه المادة
+  if (!$("#facts").value.trim()) $("#facts").value = q;
+  runSearch($("#facts").value.trim()); showClassification($("#facts").value.trim());
+  let r = state.results.find((x) => x.article.id === o.a.id);
+  if (!r) { r = { article: o.a, score: null, terms: [], pinned: true }; state.results.unshift(r); }
+  r.on = true; renderResults();
+  $("#results-wrap").hidden = false; $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  toast("أُضيفت المادة إلى مواد التكييف");
 });
 
 /* ---------------- نافذة المادة ---------------- */

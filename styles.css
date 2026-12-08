@@ -244,3 +244,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .cls button.annex.act { border-color: var(--brand); color: var(--brand); font-weight: 600; }
 .res .tag { display: inline-block; margin: 0 6px; padding: 0 8px; border-radius: 99px; font-size: .72rem; background: var(--brand-soft); color: var(--brand); }
 #btn-more { margin-top: 8px; width: 100%; }
+
+.qs-card input { width: 100%; }
+#qs-results { margin-top: 8px; }
+.qs-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; background: var(--card); }
+.qs-item .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qs-item .txt { margin: 6px 0; font-family: var(--serif); font-size: 1.05rem; line-height: 1.8; }
+.qs-item .tag { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: .72rem; background: var(--brand-soft); color: var(--brand); }
+.qs-act { margin: 0; gap: 6px; }
+.qs-act button { padding: 4px 12px; font-size: .85rem; }
