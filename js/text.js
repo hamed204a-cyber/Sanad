@@ -273,6 +273,9 @@ export class SearchIndex {
       const own = this.df(st);
       if (own > 0) continue; // كلمة موجودة في المكتبة لا تُصحَّح (عمولة ≠ عملة)
       if (st.length >= 4 && own === 0) { let pre = 0; for (const k of this.post.keys()) if (k.startsWith(st) && (pre += this.df(k)) > 3) break; if (pre > 3) continue; }
+      // فعل مضارع لمصدر موجود (تشغل/يشغل ← تشغيل، توظف ← توظيف) لا يُصحَّح إلى كلمة أخرى
+      const verb = st.slice(0, -1) + "ي" + st.slice(-1);
+      if (this.df(verb) > 0 || (/^[يتن]/.test(st) && this.df("ت" + verb.slice(1)) > 0)) continue;
       const maxD = st.length >= 7 ? 2 : 1;
       let best = null;
       for (let L = st.length - maxD; L <= st.length + maxD; L++) for (const k of this.keysByLen.get(L) || []) {

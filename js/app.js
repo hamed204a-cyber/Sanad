@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.2";
+const APP_VERSION = "1.8.3";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -332,7 +332,7 @@ function runSearch(q, append = false, limit = 30) {
   const qx0 = append ? null : qsExpand(q), byId = (id) => { const [d, n] = id.split(":"); return state.articles.find((a) => a.docId === d && String(a.num) === n); };
   const exact = qx0 ? [...qx0.targets].map(byId) : [];
   const softArts = qx0 ? [...qx0.soft].map(byId).filter((a) => a && inF(a.docId)) : [];
-  const pinned = [...exact, ...pinsFor(cats)
+  const pinned = [...exact, ...pinsFor(cats).filter(([doc, num]) => !qx0?.drop.has(doc + ":" + num))
     .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))]
     .filter((a, i, arr) => a && inF(a.docId) && arr.indexOf(a) === i);
   // أقرب مادة من كل مرفق مختص بالنشاط (حتى لو لم تتصدر الترتيب العام)
@@ -369,7 +369,7 @@ function runSearch(q, append = false, limit = 30) {
   const all = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: true })), ...picks.filter((p) => !pinIds.has(p.article.id) && pinIds.add(p.article.id)),
     ...softArts.filter((a) => !pinIds.has(a.id) && pinIds.add(a.id)).map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: false, soft: true }))];
   // واقعة محددة بمادتها (مثل صرف دواء بلا وصفة): مرفق النشاط لا يُحدَّد إلا إذا ذُكر ما يخصه (مخدر/مؤثر عقلي…)
-  if (exact.length && !/مخدر|مؤثر|موثر|منوم|مهدئ|مهدي|ترامادول|كبتاجون|مورفين|عقلي|نفسي/.test(q)) for (const p of all) if (p.annex) p.onDef = false;
+  if (qx0?.drop.has("annex") && !/مخدر|مؤثر|موثر|منوم|مهدئ|مهدي|ترامادول|كبتاجون|مورفين|عقلي|نفسي/.test(q)) for (const p of all) if (p.annex) p.onDef = false;
   if (!append && all.length) found = [...all, ...found.filter((r) => !pinIds.has(r.article.id))];
   if (!append) {
     const k = settings.topk;
@@ -1009,6 +1009,7 @@ function qsTidy(x, max) {
 // ترتيب البحث السريع: الأقرب نصاً أولاً (جملة فيها أكثر كلمات البحث)، ثم الترتيب النظامي.
 // المواد العامة التي لا تحوي شيئاً من كلمات البحث لا تُعرض ما دام هناك نص مطابق.
 function quickRank(q, list, n = 5, targets = null, scoped = false) {
+  const first = targets?.size ? [...targets][0] : null; // المادة الحاكمة للواقعة المحددة تتقدم عند التقارب
   const W = qsWant(q), clear = !!classify(q)[0]?.clear;
   const scored = list.map((o, k) => {
     // البند المحدد من المرفق إن كان بقوة أفضل جملة في الصفحة، وإلا فالجملة الأقرب نفسها
@@ -1021,7 +1022,7 @@ function quickRank(q, list, n = 5, targets = null, scoped = false) {
     // صفحة موضوعها كلمة البحث (في عنوانها أو تتكرر فيها) أولى من صفحة ذكرتها عرضاً
     const headHit = qsCover(o.a.text.slice(0, 200), W), freq = tokenize(o.a.text).filter((t) => W.match(t)?.[0] && W.w.get(W.match(t)[0])).length;
     const topic = 0.08 * headHit + (freq >= 6 ? 0.06 : freq >= 3 ? 0.03 : 0);
-    const bonus = (targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0) + (o.tag === "البند المنطبق" ? 0.3 : o.tag && clear ? 0.2 : o.tag ? 0.1 : 0);
+    const bonus = (targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 + (o.a.docId + ":" + o.a.num === first ? 0.12 : 0) : 0) + (o.tag === "البند المنطبق" ? 0.3 : o.tag && clear ? 0.2 : o.tag ? 0.1 : 0);
     return { ...o, clause: useClause ? o.clause : null, k, sent, tb: targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0, cov: 0.75 * sent.s + 0.25 * whole + topic + bonus - Math.min(0.08, sent.x.length / 4000) };
   });
   // حدّ الإبقاء يُحسب دون ترجيح المادة المقصودة بالمعنى، كي لا تُقصي بقية النتائج القريبة
@@ -1058,21 +1059,42 @@ const QS_EXPAND = [
     add: "يجوز للطبيب الاستشاري أو الطبيب النائب أول العمل في ثلاث مؤسسات صحية كحد أقصى", target: [["reg-phi", 8]] },
   // صرف أو بيع دواء بلا وصفة ← «يحظر على الصيدلي أن يصرف أي دواء إلا بوصفة طبية» (مزاولة المهن م23)
   { re: /(بدون|دون|بلا|من غير|بغير) (ال)?(وصف|روشت)/,
-    add: "يحظر على الصيدلي أن يصرف أي دواء إلا بوصفه طبية", target: [["law-hp", 23], ["reg-hp", 23], ["law-hp", 28], ["reg-pharm", 16, null, "soft"]] },
+    add: "يحظر على الصيدلي أن يصرف أي دواء إلا بوصفه طبية", target: [["law-hp", 23], ["reg-hp", 23], ["law-hp", 28], ["reg-pharm", 16, null, "soft"]], noAnnex: true },
+  // ترخيص الممارس منتهٍ ← على المؤسسة إيقافه حتى التجديد (لائحة المؤسسات الخاصة 1/8)، ومدة الترخيص سنتان (لائحة المزاولة 2/2)
+  { re: /(ترخيص|رخص|الترخيص|الرخص)\S*[^.]{0,25}(منتهي|انتهى|انتهت|انتهاء|منتهى|غير ساري|غير ساريه|غير سارية|لم يجدد|لم يتم تجديد|ما جدد|بدون تجديد|ملغي|ملغى)|(انتهى|انتهت|انتهاء) (ال)?(ترخيص|رخص)/,
+    add: "تلتزم المؤسسة الصحية في حال انتهاء ترخيص الممارس بإيقافه عن العمل حتى تجديد الترخيص يحظر ممارسة أي مهنة صحية إلا بعد الحصول على ترخيص زاول المهن الصحية دون ترخيص",
+    target: [["reg-phi", 8], ["law-hp", 2], ["law-hp", 28], ["law-phi", 21], ["reg-hp", 3, null, "soft"]], drop: [["law-phi", 4], ["law-phi", 20]] },
+  // منشأة تشغّل ممارساً بلا ترخيص ← حظر التشغيل على المؤسسة (المؤسسات م8) وعقوبتها (م21) أولاً، ثم حظر المزاولة وعقوبتها
+  { re: /(تشغ|يشغ|شغل|مشغل|توظ|يوظ|وظف|تعين|يعين|تعيين|استقد|تستعين|متعاقد|تتعاقد)\S*[^.]{0,40}((بدون|دون|بلا|من غير|بغير|ليس لدي\S*|ما عند\S*|ماعند\S*) (ال)?(ترخيص|رخص|تصنيف)|غير (مرخص|مصنف))/,
+    add: "لا يجوز للمؤسسة الصحية الخاصة تشغيل الأطباء أو غيرهم من الممارسين الصحيين إلا بعد حصولهم على ترخيص من الوزارة بمزاولة المهنة يحظر ممارسة أي مهنة صحية إلا بعد الحصول على ترخيص",
+    target: [["law-phi", 8], ["law-phi", 21], ["law-hp", 2], ["law-hp", 28]], drop: [["law-phi", 4], ["law-phi", 20]] },
+  // ممارس (لا منشأة) يعمل بلا ترخيص ← حظر المزاولة (مزاولة م2) وعقوبتها (م28/1)، وحظر تشغيله على المؤسسة (المؤسسات م8) وعقوبتها (م21)
+  { re: new RegExp(`(ممارس|طبيب|طبيبه|طبيبة|دكتور|ممرض|صيدلي|فني|اخصائي|أخصائي|اخصائيه|أخصائية|اختصاصي|موظف|موظفه|موظفة|معالج|عامل|عامله|عاملة|قابله|قابلة|جراح|مسعف)[^.]{0,40}((بدون|دون|بلا|من غير|بغير|ما عند\\S*|ماعند\\S*|ليس لدي\\S*|لا يحمل|ما يحمل) (ال)?(ترخيص|رخص|تصنيف)|غير (مرخص|مصنف))`),
+    add: "يحظر ممارسة أي مهنة صحية إلا بعد الحصول على ترخيص بذلك من الوزارة زاول المهن الصحية دون ترخيص لا يجوز للمؤسسة الصحية الخاصة تشغيل الممارسين الصحيين إلا بعد حصولهم على ترخيص",
+    target: [["law-hp", 2], ["law-hp", 28], ["law-phi", 8], ["law-phi", 21]], drop: [["law-phi", 4], ["law-phi", 20]] },
+  // منشأة (لا ممارس) تعمل بلا ترخيص ← لا يجوز افتتاح مؤسسة أو تشغيلها إلا بترخيص (المؤسسات م4) وعقوبة الفتح دون ترخيص (م20)
+  { re: /(مستوصف|عياد|مجمع|مستشفى|مستشفي|مركز|مختبر|منشأ|منشا|مؤسس|موسس|محل|مشغل|صالون)\S*[^.]{0,40}((بدون|دون|بلا|من غير|بغير|ما عند\S*|ماعند\S*|ليس لدي\S*|ليس لها|ما لها|مالها) (ال)?(ترخيص|رخص)|غير (مرخص|مرخصه|مرخصة))/,
+    add: "لا يجوز افتتاح أي مؤسسة صحية خاصة أو تشغيلها إلا بعد استكمال جميع الشروط والحصول على الترخيص يعاقب كل من قام بفتح مؤسسة صحية خاصة دون ترخيص",
+    target: [["law-phi", 4], ["law-phi", 20]], drop: [["law-hp", 2], ["law-hp", 28], ["law-phi", 8]] },
   // إفشاء سر المريض ← الالتزام بحفظ الأسرار (مزاولة المهن م21)
   { re: /(إفشاء|افشاء|أفشى|افشى|كشف|نشر|تسريب|سرب)[^.]{0,20}(?:^|\s|ال|و|ب)(سر|سره|سرها|سري|أسرار|اسرار|معلومات|بيانات|خصوصي\S*)(?=\s|$|[.،؛])/,
     add: "يجب على الممارس الصحي أن يحافظ على الأسرار التي علم بها عن طريق مهنته ولا يجوز له إفشاؤها", target: [["law-hp", 21]] },
   // صيدلي في أكثر من صيدلية: الندب بين الصيدليات (لائحة المنشآت الصيدلانية 9/10) وحظر الإدارة في أكثر من منشأة (مزاولة المهن م23)
   { re: new RegExp(`(صيدل|صيادل)[^.]{0,40}((صيدليتين|منشأتين|منشاتين|فرعين|مكانين)|(اكثر|أكثر) من (صيدلي|منشأ|منشا|فرع|مكان)|(صيدلية|منشأة|فرع|مكان) (ثاني|ثانية|ثانيه|اخرى|أخرى)|(ثلاث|اربع|أربع|عدة|عده) (صيدليات|منشآت|فروع))`),
-    add: "يجوز ندب الصيادلة وفنيي الصيدلة بين الصيدليات يحظر على الصيدلي أن يكون مديرا مسئولا في أكثر من منشأة صيدلية", target: [["reg-pharm", 10], ["law-hp", 23]] },
+    add: "يجوز ندب الصيادلة وفنيي الصيدلة بين الصيدليات يحظر على الصيدلي أن يكون مديرا مسئولا في أكثر من منشأة صيدلية", target: [["law-hp", 23], ["reg-pharm", 10]] },
   { re: new RegExp(`(عيادتين|مستشفيين|مستشفين|مجمعين|مستوصفين|منشأتين|منشاتين|مؤسستين|مكانين|جهتين|صيدليتين|مركزين)|(اكثر|أكثر) من ${QS_PLACES}|(عياده|عيادة|مستشفى|مجمع|مستوصف|منشأة|مكان|جهة|صيدلية|مركز) (ثاني|ثانية|ثانيه|اخرى|أخرى|ثانٍ)|(ثلاث|ثلاثة|اربع|أربع|خمس|عدة|عده) ${QS_PLACES}`),
     add: "تشغيل الممارس الصحي الذي لديه ترخيص مزاولة مهنة على مؤسسة صحية أخرى الندب", target: [["reg-phi", 8]] },
 ];
 // يعيد البحث موسَّعاً بالمعنى، والمواد المقصودة به
 function qsExpand(q) {
-  let x = q; const targets = new Set(), soft = new Set();
-  for (const e of QS_EXPAND) if (e.re.test(q)) { x += " " + e.add; for (const [d, n, need, w] of e.target) if (!need || need.test(q)) (w === "soft" ? soft : targets).add(d + ":" + n); break; }
-  return { q: x, targets, soft };
+  let x = q; const targets = new Set(), soft = new Set(), drop = new Set();
+  for (const e of QS_EXPAND) if (e.re.test(q)) {
+    x += " " + e.add; for (const [d, n, need, w] of e.target) if (!need || need.test(q)) (w === "soft" ? soft : targets).add(d + ":" + n);
+    for (const [d, n] of e.drop || []) drop.add(d + ":" + n);
+    if (e.noAnnex) drop.add("annex");
+    break;
+  }
+  return { q: x, targets, soft, drop };
 }
 let qsTimer = null;
 function runQuick() {
@@ -1081,7 +1103,7 @@ function runQuick() {
   const q = state.index.correct(q0);
   state.qsQuery = q;
   const qx = qsExpand(q), scope = QS.get();
-  const list = quickResults(qx.q, 12, scope);
+  const list = quickResults(qx.q, 12, scope).filter((o) => !qx.drop.has(o.a.docId + ":" + o.a.num));
   for (const id of [...qx.targets, ...qx.soft]) {
     const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n && (!scope || scope.has(x.docId)));
     if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
