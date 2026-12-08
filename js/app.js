@@ -3,8 +3,9 @@ import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
 import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor } from "./classify.js";
+import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.3.1";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -377,8 +378,33 @@ function startMemo(mode, refs) {
   $("#output-wrap").hidden = false;
   $("#verify").hidden = true;
   $("#output-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  initFine(facts);
   return facts;
 }
+
+/* ---------------- حاسبة الغرامة ---------------- */
+$("#fine-v").innerHTML = VIOLATIONS.map((v) => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
+$("#fine-f").innerHTML += FACILITIES.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
+function updateFine() {
+  const v = $("#fine-v").value, f = $("#fine-f").value;
+  $("#fine-f-wrap").hidden = !VIOLATIONS.find((x) => x.id === v)?.needsFacility;
+  $("#fine-out").innerHTML = renderMarkdown(fineText(v, f));
+}
+function initFine(facts) {
+  const g = guessViolation(facts, classify(facts)[0]?.id);
+  $("#fine-v").value = g.violation; $("#fine-f").value = g.facility;
+  updateFine();
+}
+$("#fine-v").addEventListener("change", updateFine);
+$("#fine-f").addEventListener("change", updateFine);
+$("#fine-insert").addEventListener("click", () => {
+  if (!state.memo) return;
+  const v = $("#fine-v").value;
+  if (VIOLATIONS.find((x) => x.id === v)?.needsFacility && !$("#fine-f").value) return toast("اختر نوع المنشأة أولاً");
+  state.memo.md = insertFine(state.memo.md, fineText(v, $("#fine-f").value));
+  if (!$("#output-edit").hidden) $("#output-edit").value = state.memo.md;
+  renderMemo(); toast("أُدرجت العقوبة في المذكرة");
+});
 
 $("#btn-offline").addEventListener("click", () => {
   const refs = selectedRefs();
