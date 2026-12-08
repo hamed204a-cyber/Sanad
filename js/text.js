@@ -178,14 +178,47 @@ export function termMatcher(text) {
   const list = [...ts];
   return (w) => list.find((t) => w === t || (t.length >= 4 && w.startsWith(t))) || null;
 }
+// مثل termMatcher لكن يعيد الكلمة الأصلية من البحث ومعها هل كانت المطابقة بمرادف
+export function origMatcher(text) {
+  const map = new Map();
+  for (const t of new Set(tokenize(text))) {
+    if (!map.has(t) || map.get(t)[1]) map.set(t, [t, false]);
+    for (const g of SYN) if (g.has(t)) for (const o of g) if (!map.has(o)) map.set(o, [t, true]);
+  }
+  // الجذع قد يقصّ أكثر من اللازم (إعلان ← اعل)، فتُضاف الكلمة نفسها دون «ال» وأخواتها لتطابق «إعلانية»
+  for (const raw of norm(text).split(/[^\p{L}\p{N}]+/u)) {
+    if (!raw || STOP.has(raw)) continue;
+    const st = stem(raw), bare = raw.replace(/^(وبال|وال|بال|فال|كال|لل|ال)(?=..)/, "");
+    if (bare.length >= 4 && st.length < 4 && !map.has(bare)) map.set(bare, [st, false]);
+  }
+  const list = [...map.keys()];
+  return (w) => { const k = list.find((t) => w === t || (t.length >= 4 && w.startsWith(t))); return k ? map.get(k) : null; };
+}
 const PHRASES = [
   { q: /(دون|بدون|بلا|غير)( \S+){0,3} (ترخيص|رخصه|تصريح)/, a: /(دون|بغير|بدون) (ترخيص|رخصه)/ },
 ];
 
+// مسافة التحرير (حذف/إضافة/استبدال/تبديل حرفين متجاورين) مع توقف مبكر
+function editDist(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let pp = null, prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + 1);
+      cur.push(v); if (v < low) low = v;
+    }
+    if (low > max) return max + 1;
+    pp = prev; prev = cur;
+  }
+  return prev[b.length];
+}
+
 /* ---------- فهرس البحث BM25 ---------- */
 export class SearchIndex {
   constructor() { this.clear(); }
-  clear() { this.docs = []; this.post = new Map(); this.lens = []; this.avg = 1; this.titleTok = []; }
+  clear() { this.docs = []; this.post = new Map(); this.lens = []; this.avg = 1; this.titleTok = []; this.keysByLen = null; }
 
   build(articles, docTitles) {
     this.clear();
@@ -217,6 +250,38 @@ export class SearchIndex {
       return q;
     });
     this.heads = articles.map((a) => new Set(tokenize(a.text.slice(0, 160))));
+  }
+
+  // تصحيح الأخطاء الإملائية في كلمات البحث (الصدلية ← الصيدلية): كلمة غير موجودة في المكتبة
+  // تُستبدل بأقرب كلمة شائعة في المكتبة (فرق حرف واحد، أو حرفين في الكلمات الطويلة)
+  df(t) { const a = this.post.get(t); return a ? a.length / 2 : 0; }
+  correct(query) {
+    if (!this.docs.length) return query;
+    if (!this.keysByLen) { this.keysByLen = new Map(); for (const k of this.post.keys()) { const L = k.length; if (!this.keysByLen.has(L)) this.keysByLen.set(L, []); this.keysByLen.get(L).push(k); } }
+    const fixed = new Map();
+    for (const w of query.split(/[^\p{L}\p{N}]+/u)) {
+      const nw = norm(w);
+      if (nw.length < 4 || STOP.has(nw) || fixed.has(w)) continue;
+      const st = stem(nw);
+      if (st.length < 3) continue;
+      const own = this.df(st);
+      if (own > 0) continue; // كلمة موجودة في المكتبة لا تُصحَّح (عمولة ≠ عملة)
+      if (st.length >= 4 && own === 0) { let pre = 0; for (const k of this.post.keys()) if (k.startsWith(st) && (pre += this.df(k)) > 3) break; if (pre > 3) continue; }
+      const maxD = st.length >= 7 ? 2 : 1;
+      let best = null;
+      for (let L = st.length - maxD; L <= st.length + maxD; L++) for (const k of this.keysByLen.get(L) || []) {
+        const d = editDist(st, k, maxD); if (d > maxD) continue;
+        const f = this.df(k); if (f < 20) continue;
+        if (!best || d < best.d || (d === best.d && f > best.f)) best = { k, d, f };
+      }
+      if (!best) continue;
+      const i = nw.indexOf(st);
+      let out = nw.slice(0, i) + best.k + nw.slice(i + st.length);
+      if (/[ةه]$/.test(w)) out = out.replace(/ه$/, "ة");
+      fixed.set(w, out);
+    }
+    if (!fixed.size) return query;
+    return query.split(/([^\p{L}\p{N}]+)/u).map((w) => fixed.get(w) || w).join("");
   }
 
   search(query, { limit = 25, docIds = null, boostDocs = null } = {}) {

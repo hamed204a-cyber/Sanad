@@ -253,3 +253,11 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .qs-item .tag { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: .72rem; background: var(--brand-soft); color: var(--brand); }
 .qs-act { margin: 0; gap: 6px; }
 .qs-act button { padding: 4px 12px; font-size: .85rem; }
+/* البحث السريع: الجواب الأقرب بارز، والبقية سطر مختصر تُفتح أزرارها باللمس */
+.qs-item.answer { border-color: var(--brand); border-width: 2px; }
+.qs-item.more { padding: 8px 12px; cursor: pointer; }
+.qs-item.more .head b { font-weight: 600; font-size: .92rem; }
+.qs-item.more .txt { font-size: .92rem; line-height: 1.6; margin: 4px 0 0; opacity: .85; }
+.qs-item.more .qs-act { display: none; margin-top: 6px; }
+.qs-item.more.open .qs-act { display: flex; }
+.qs-fix { margin: 0 0 4px; }

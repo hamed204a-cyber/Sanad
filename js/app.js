@@ -1,12 +1,12 @@
 import { db } from "./db.js";
-import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
+import { SearchIndex, splitArticles, highlight, cleanText, tokenize, origMatcher } from "./text.js";
 import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.7.1";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -829,7 +829,7 @@ $("#cls").addEventListener("click", (e) => {
 
 /* ---------------- البحث السريع: المادة مباشرة ---------------- */
 // الترتيب: المواد الأساسية لنوع المخالفة، ثم أدق بند من المرفق المختص، ثم بقية النتائج
-function quickResults(q, n = 6) {
+function quickResults(q, n = 12) {
   const cats = classify(q);
   const out = [], seen = new Set();
   const add = (a, tag, clause) => { if (a && !seen.has(a.id)) { seen.add(a.id); out.push({ a, tag, clause }); } };
@@ -860,6 +860,77 @@ function quickResults(q, n = 6) {
   return out.slice(0, n);
 }
 const PENALTY_TAG = /يعاقب|يُعاقب|بغرامة|غرامة مالية/;
+// الجملة الواحدة الأقرب للبحث داخل المادة. كل كلمة بوزن ندرتها في المكتبة
+// («الصيدلية» أثقل من «درجة»)، فالجملة التي تجمع الكلمات النادرة هي الجواب
+const QS_GENERIC = new Set(tokenize("مخالفة مخالف المخالفة مخالفات اشتراطات الاشتراطات شروط منشأة المنشأة مؤسسة عدم وجود يوجد توفر توفير لا يوجد"));
+function qsWant(q) {
+  const ix = state.index, N = ix.docs.length || 1;
+  const want = [...new Set(tokenize(q).filter((t) => !QS_GENERIC.has(t)))];
+  const w = new Map();
+  for (const t of want) { let df = ix.df(t); if (!df && t.length >= 4) for (const k of ix.post.keys()) if (k.startsWith(t)) df += ix.df(k); w.set(t, Math.log(1 + N / (df + 1))); }
+  return { match: origMatcher(q), w, total: [...w.values()].reduce((x, y) => x + y, 0) || 1, ix };
+}
+function qsSentences(text) {
+  // أسطر PDF المقطوعة تُوصل ما لم ينتهِ السطر بعلامة نهاية، ودون تجاوز طول الجملة المعقول
+  const out = []; let cur = "";
+  const flush = () => { if (cur.trim()) out.push(cur.trim()); cur = ""; };
+  for (const l of text.replace(/\|/g, " ").split("\n").map((x) => x.trim()).filter(Boolean)) {
+    if (/^(?:\d{1,2}|[أبجدهوز])\s*[-–)/.]/.test(l) || cur.length > 220) flush();
+    cur += (cur ? " " : "") + l;
+    if (/[.:؛؟]$/.test(l)) flush();
+  }
+  flush();
+  return out.flatMap((x) => x.split(/(?<=[.؛؟])\s+(?=\S{3})/)).map((x) => x.trim()).filter((x) => x.length > 12);
+}
+function qsCover(text, W) {
+  const hit = new Map();
+  for (const w of tokenize(text)) { const m = W.match(w); if (m && (!hit.has(m[0]) || hit.get(m[0]) < 1)) hit.set(m[0], m[1] ? 0.6 : 1); }
+  let s = 0; for (const [t, f] of hit) s += (W.w.get(t) || 0) * f;
+  return Math.min(1, s / W.total);
+}
+function qsSentence(text, W) {
+  let best = { x: "", s: 0 };
+  for (const x of qsSentences(text)) {
+    const ar = (x.match(/[؀-ۿ]/g) || []).length / (x.replace(/\s/g, "").length || 1);
+    if (ar < 0.6) continue;
+    // كل كلمة من البحث تُحسب مرة واحدة: بوزنها كاملاً إن وردت بلفظها، و60٪ إن وردت بمرادف
+    const hit = new Map();
+    for (const w of tokenize(x)) { const m = W.match(w); if (m && (!hit.has(m[0]) || hit.get(m[0]) < 1)) hit.set(m[0], m[1] ? 0.6 : 1); }
+    let s = 0; for (const [t, f] of hit) s += (W.w.get(t) || 0) * f;
+    s = Math.min(1, s / W.total);
+    if (s > best.s + 1e-6 || (Math.abs(s - best.s) < 1e-6 && s && x.length < best.x.length)) best = { x, s };
+  }
+  return best;
+}
+// تنظيف المقتطف المعروض: حذف الكلمات اللاتينية الشاردة من القراءة الآلية، وقصّه على حدّ كلمة
+function qsTidy(x, max) {
+  let t = x.replace(/(^|\s)[A-Za-z][A-Za-z!?.'’]*(?=\s|$)/g, " ").replace(/\s+([،.:؛])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, "") + " …";
+  return t;
+}
+// ترتيب البحث السريع: الأقرب نصاً أولاً (جملة فيها أكثر كلمات البحث)، ثم الترتيب النظامي.
+// المواد العامة التي لا تحوي شيئاً من كلمات البحث لا تُعرض ما دام هناك نص مطابق.
+function quickRank(q, list, n = 5) {
+  const W = qsWant(q);
+  const scored = list.map((o, k) => {
+    // البند المحدد من المرفق إن كان بقوة أفضل جملة في الصفحة، وإلا فالجملة الأقرب نفسها
+    const cs = o.clause ? qsSentence(o.clause.text, W) : null, as = qsSentence(o.a.text, W);
+    const useClause = cs && cs.s >= as.s - 1e-6;
+    const sent = useClause ? cs : as;
+    // الدرجة: الجملة أولاً، ثم وجود الكلمات في المادة كلها، مع ترجيح المرفق المختص والمواد الأساسية لنوع المخالفة
+    const whole = qsCover(o.a.text, W);
+    const bonus = o.tag === "البند المنطبق" ? 0.3 : o.tag ? 0.1 : 0;
+    return { ...o, clause: useClause ? o.clause : null, k, sent, cov: 0.75 * sent.s + 0.25 * whole + bonus - Math.min(0.08, sent.x.length / 4000) };
+  });
+  const top = Math.max(0, ...scored.map((o) => o.cov));
+  const keep = top > 0 ? scored.filter((o) => o.cov >= top * 0.6) : scored;
+  // عند التقارب: مادة الحظر قبل العقوبة، والنظام والمرفق قبل سياسة الإجراءات، ثم الترتيب النظامي
+  const pen = (o) => (o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
+  const band = (o) => Math.round(o.cov * 12);
+  keep.sort((A, B) => band(B) - band(A) || pen(A) - pen(B) || pol(A) - pol(B) || A.k - B.k);
+  let pens = 0;
+  return keep.filter((o) => !pen(o) || pens++ < 1).slice(0, n);
+}
 function quickLabel(o) {
   const d = state.docs.get(o.a.docId), t = d?.title || "";
   const c = o.clause;
@@ -868,27 +939,31 @@ function quickLabel(o) {
 }
 let qsTimer = null;
 function runQuick() {
-  const q = $("#qs-input").value.trim(), box = $("#qs-results");
-  if (q.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
-  state.qs = quickResults(q);
-  box.innerHTML = state.qs.length ? state.qs.map((o, i) => {
-    const ex = o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 2);
-    return `<div class="qs-item" data-i="${i}">
-      <div class="head"><b>${esc(quickLabel(o))}</b>${o.tag ? `<span class="tag">${esc(o.tag)}</span>` : ""}</div>
+  const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
+  if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
+  const q = state.index.correct(q0);
+  state.qsQuery = q;
+  state.qs = quickRank(q, quickResults(q), 4);
+  const fix = q !== q0 ? `<p class="hint qs-fix">بحثتُ عن: <b>${esc(q)}</b></p>` : "";
+  box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
+    const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
+    return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
+      <div class="head"><b>${esc(quickLabel(o))}</b>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       <p class="txt">${esc(ex)}</p>
       <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
-  }).join("") : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`;
+  }).join("") : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
 }
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
 $("#qs-results").addEventListener("click", async (e) => {
-  const b = e.target.closest("[data-act]"); if (!b) return;
+  const b = e.target.closest("[data-act]");
+  if (!b) { const it = e.target.closest(".qs-item.more"); if (it) it.classList.toggle("open"); return; }
   const o = state.qs[+b.closest(".qs-item").dataset.i]; if (!o) return;
-  const q = $("#qs-input").value.trim();
+  const q = state.qsQuery || $("#qs-input").value.trim();
   if (b.dataset.act === "full") return openArticle(o.a);
   if (b.dataset.act === "copy") {
-    const ex = o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 2);
+    const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 600);
     try { await navigator.clipboard.writeText(`${quickLabel(o)}: «${ex}»`); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
     return;
   }
