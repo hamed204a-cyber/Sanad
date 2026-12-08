@@ -1,5 +1,5 @@
-@font-face { font-family: "Majalla"; src: local("Sakkal Majalla"), local("SakkalMajalla"), local("SakkalMajalla-Regular"); font-display: swap; }
-@font-face { font-family: "Majalla"; font-weight: 700; src: local("Sakkal Majalla Bold"), local("SakkalMajalla-Bold"), local("Sakkal Majalla"); font-display: swap; }
+/* خط سكّاكل مجلّة مضمّن في التطبيق (fonts/majalla.ttf) فيظهر على كل الأجهزة، والمثبّت على الجهاز أولاً إن وُجد */
+@font-face { font-family: "Majalla"; src: local("Sakkal Majalla"), local("SakkalMajalla"), local("SakkalMajalla-Regular"), url("fonts/majalla.ttf") format("truetype"); font-display: swap; }
 :root {
   /* لوحة ألوان مستوحاة من هوية القطاع الصحي: فيروزي، أزرق، أخضر */
   --bg: #f3f7f7;
@@ -30,9 +30,11 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+/* سكّاكل مجلّة صغير الحجم بطبعه: يُكبَّر الأساس ليُقرأ بوضوح */
+html { font-size: 19px; }
 body {
   font-family: var(--font); background: var(--bg); color: var(--ink);
-  font-size: 16px; line-height: 1.7;
+  font-size: 1rem; line-height: 1.7;
   padding-bottom: calc(76px + env(safe-area-inset-bottom));
 }
 h3 { margin: 0 0 .5rem; font-size: 1.05rem; }

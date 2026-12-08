@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.4";
+const APP_VERSION = "1.8.5";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -1080,9 +1080,17 @@ const QS_EXPAND = [
   { re: /(مستوصف|عياد|مجمع|مستشفى|مستشفي|مركز|مختبر|منشأ|منشا|مؤسس|موسس|محل|مشغل|صالون)\S*[^.]{0,40}((بدون|دون|بلا|من غير|بغير|ما عند\S*|ماعند\S*|ليس لدي\S*|ليس لها|ما لها|مالها) (ال)?(ترخيص|رخص)|غير (مرخص|مرخصه|مرخصة))/,
     add: "لا يجوز افتتاح أي مؤسسة صحية خاصة أو تشغيلها إلا بعد استكمال جميع الشروط والحصول على الترخيص يعاقب كل من قام بفتح مؤسسة صحية خاصة دون ترخيص",
     target: [["law-phi", 4], ["law-phi", 20]], drop: [["law-hp", 2], ["law-hp", 28], ["law-phi", 8]] },
-  // إفشاء سر المريض ← الالتزام بحفظ الأسرار (مزاولة المهن م21)
-  { re: /(إفشاء|افشاء|أفشى|افشى|كشف|نشر|تسريب|سرب)[^.]{0,20}(?:^|\s|ال|و|ب)(سر|سره|سرها|سري|أسرار|اسرار|معلومات|بيانات|خصوصي\S*)(?=\s|$|[.،؛])/,
-    add: "يجب على الممارس الصحي أن يحافظ على الأسرار التي علم بها عن طريق مهنته ولا يجوز له إفشاؤها", target: [["law-hp", 21]] },
+  // إفشاء سر المريض بأي صورة (نشر صورته، الحديث عن حالته، الاطلاع على ملفه، التواصل الاجتماعي)
+  // ← حفظ الأسرار (مزاولة م21) وسرية الملف الطبي (اللائحة 1/21)، والمساءلة التأديبية (م31) وعقوباتها (م32)
+  { re: new RegExp([
+      "(إفشاء|افشاء|أفشى|افشى|كشف|نشر|تسريب|سرب)[^.]{0,20}(?:^|\\s|ال|و|ب)(سر|سره|سرها|سري|أسرار|اسرار|معلومات|بيانات|خصوصي\\S*)(?=\\s|$|[.،؛])",
+      "(نشر|ينشر|تنشر|صور|يصور|تصور|تصوير|صوّر|سجل مقطع|فيديو|مقطع)\\S*[^.]{0,30}(مريض|المريض|مريضه|مريضة|المريضه|المريضة|المرضى|مرضى)",
+      "(تكلم|تحدث|حكى|حكت|يتكلم|يتحدث|يحكي|تحكي|تكلمت|تحدثت|ذكر)[^.]{0,30}(حال|مرض|تشخيص|معلومات|ملف|اسم)\\S*[^.]{0,15}(مريض|المريض|مريضه|مريضة|المرضى)",
+      "(اطلع|اطلاع|يطلع|تطلع|اطلعت|فتح|يفتح|تفتح|صور|سرب)\\S*[^.]{0,20}(ملف|ملفات|سجل|سجلات|تقرير|تقارير)\\S*[^.]{0,15}(مريض|المريض|المرضى|مرضى|طبي|الطبي|الطبيه|الطبية)",
+      "(?=.*(مريض|مريضه|مريضة|المرضى|مرضى))(?=.*(سناب|تويتر|انستقرام|انستغرام|تيك ?توك|واتس|التواصل الاجتماعي|السوشل|قروب))",
+    ].join("|")),
+    add: "يجب على الممارس الصحي أن يحافظ على الأسرار التي علم بها عن طريق مهنته ولا يجوز له إفشاؤها يعد الملف الطبي والمعلومات المدونة فيه من الملفات السرية",
+    target: [["law-hp", 21], ["reg-hp", 21], ["law-hp", 31], ["law-hp", 32]], drop: [["law-hp", 19], ["law-hp", 5]] },
   // صيدلي في أكثر من صيدلية: الندب بين الصيدليات (لائحة المنشآت الصيدلانية 9/10) وحظر الإدارة في أكثر من منشأة (مزاولة المهن م23)
   { re: new RegExp(`(صيدل|صيادل)[^.]{0,40}((صيدليتين|منشأتين|منشاتين|فرعين|مكانين)|(اكثر|أكثر) من (صيدلي|منشأ|منشا|فرع|مكان)|(صيدلية|منشأة|فرع|مكان) (ثاني|ثانية|ثانيه|اخرى|أخرى)|(ثلاث|اربع|أربع|عدة|عده) (صيدليات|منشآت|فروع))`),
     add: "يجوز ندب الصيادلة وفنيي الصيدلة بين الصيدليات يحظر على الصيدلي أن يكون مديرا مسئولا في أكثر من منشأة صيدلية", target: [["law-hp", 23], ["reg-pharm", 10]] },
@@ -1235,8 +1243,6 @@ async function applyFont(buf) {
   try {
     const face = new FontFace("Majalla", buf);
     await face.load(); document.fonts.add(face);
-    const bold = new FontFace("Majalla", buf, { weight: "700" });
-    await bold.load(); document.fonts.add(bold);
     // تعريف CSS للخط نفسه: تصدير PDF يصوّر نسخة من الصفحة لا تنتقل إليها الخطوط المضافة بالبرمجة،
     // أما قواعد @font-face في وسم <style> فتُنسخ معها فيظهر الخط المحمّل في الملف
     const url = URL.createObjectURL(new Blob([buf]));
@@ -1244,14 +1250,14 @@ async function applyFont(buf) {
     if (!st) { st = document.createElement("style"); st.id = "user-font"; document.head.appendChild(st); }
     else { const old = st.dataset.url; if (old) setTimeout(() => URL.revokeObjectURL(old), 5000); }
     st.dataset.url = url;
-    st.textContent = `@font-face{font-family:"Majalla";src:url(${url});font-weight:400;font-display:block}@font-face{font-family:"Majalla";src:url(${url});font-weight:700;font-display:block}`;
+    st.textContent = `@font-face{font-family:"Majalla";src:url(${url});font-weight:400;font-display:block}`;
     return true;
   } catch { return false; }
 }
 async function fontStatus() {
   const saved = await db.getMeta("fontData");
   const local = document.fonts.check('16px "Sakkal Majalla"');
-  $("#font-status").textContent = saved ? "✓ الخط محفوظ على هذا الجهاز ومُفعّل." : local ? "✓ الخط مثبّت على الجهاز ومُفعّل." : "الخط غير موجود على هذا الجهاز — يُستخدم خط بديل.";
+  $("#font-status").textContent = saved ? "✓ خطك المختار محفوظ على هذا الجهاز ومُفعّل." : "✓ خط سكّاكل مجلّة مضمّن في التطبيق ومُفعّل على كل الأجهزة.";
 }
 $("#set-font").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1281,7 +1287,8 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
     navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
   }
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  db.getMeta("fontData").then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
+  // الخط المضمّن في التطبيق يُفعَّل دائماً (ومنه يُصدَّر PDF بالخط نفسه)، والخط الذي يختاره المستخدم يحل محله
+  db.getMeta("fontData").then((b) => b || fetch("fonts/majalla.ttf").then((r) => (r.ok ? r.arrayBuffer() : null))).then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
   state.loading = true;
   const lb = $("#lib-loading"); lb.hidden = false;
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }

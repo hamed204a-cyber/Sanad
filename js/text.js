@@ -284,6 +284,7 @@ export class SearchIndex {
         if (!best || d < best.d || (d === best.d && f > best.f)) best = { k, d, f };
       }
       if (!best) continue;
+      if (st.includes(best.k) || best.k.includes(st)) continue; // زيادة حرف أو نقصه في الطرف صيغة أخرى للكلمة لا خطأ إملائي (تكلم/كلم)
       const i = nw.indexOf(st);
       let out = nw.slice(0, i) + best.k + nw.slice(i + st.length);
       if (/[ةه]$/.test(w)) out = out.replace(/ه$/, "ة");

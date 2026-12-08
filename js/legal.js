@@ -105,6 +105,17 @@ export function bestClause(text, facts, docTitle = "") {
 }
 
 // نص العقوبة نفسه: جملة «يعاقب…» مع البنود المنطبقة (أو جميع البنود إن كانت هي العقوبات)
+// مادة نظامية تبدأ بحكمها (يجب/يحظر/لا يجوز… إلا في الأحوال الآتية): يُقتبس الحكم أولاً ثم ما يخص الواقعة، لا الاستثناءات وحدها
+function withRule(a, ex) {
+  if (a.page || a.chunk) return ex;
+  const first = (a.text.trim().split(/\n|(?<=[.:؛])\s/)[0] || "").trim();
+  if (!/^(\d+\/\d+\s*)?(أ\s*[-–]\s*)?(يجب|يحظر|لا يجوز|يلتزم|على الممارس|على المؤسسة)/.test(first) || ex.includes(first.slice(0, 40))) return ex;
+  const rule = first.length > 220 ? first.slice(0, 220).replace(/\s+\S*$/, "") + " …" : first;
+  // الحكم ثم الاستثناءات (إلا في الأحوال الآتية): المخالفة تقع على الحكم، فيُقتبس وحده
+  if (/(إلا|الا) في (الأحوال|الاحوال|الحالات)/.test(rule)) return rule.replace(/\s*(إلا|الا) في (الأحوال|الاحوال|الحالات)[^.]*$/, ".");
+  return `${rule} … ${ex}`;
+}
+
 export function penaltyText(text, facts, cited = []) {
   const ITEM = /^(\d+\s*[-–)]|[أبجدهوز]\s*[-–)])/;
   const lines = [];
@@ -176,7 +187,7 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
     for (const r of restPages) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
     for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
     charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
-    sanad = nonPen.map((r) => `- **${name(r)}**: «${relevantExcerpt(r.article.text, facts)}» [${r.ref}]`).join("\n");
+    sanad = nonPen.map((r) => `- **${name(r)}**: «${withRule(r.article, relevantExcerpt(r.article.text, facts))}» [${r.ref}]`).join("\n");
   }
   if (!sanad) sanad = "- المواد المحددة كلها مواد عقوبة، وهي واردة في القسم التالي.";
   const bodies = [];
