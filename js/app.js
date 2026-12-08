@@ -1,0 +1,803 @@
+import { db } from "./db.js";
+import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
+import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt } from "./legal.js";
+import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
+import { classify } from "./classify.js";
+
+const APP_VERSION = "1.2.0";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const state = {
+  docs: new Map(),      // id -> doc
+  articles: [],
+  byId: new Map(),
+  index: new SearchIndex(),
+  results: [],          // [{article, score, terms, on}]
+  memo: null,           // {id, facts, md, refs, mode, model, createdAt, saved}
+  abort: null,
+  importQueue: [],
+  pending: null,        // استيراد بانتظار الحفظ
+  intake: [],           // صفحات الشكوى: [{name, canvas}]
+  attachments: [],      // صور الشكوى المرفقة بالمذكرة
+  category: null,
+};
+
+/* ---------------- أدوات عامة ---------------- */
+function toast(msg, ms = 2200) {
+  const t = $("#toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
+}
+const settings = {
+  get key() { return localStorage.getItem("apiKey") || ""; },
+  get model() { return localStorage.getItem("model") || "claude-opus-5-5"; },
+  get topk() { return parseInt(localStorage.getItem("topk") || "4", 10); },
+};
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+/* ---- بيئة Claude (عند فتح التطبيق من رابط claude.ai) ---- */
+const IN_CLAUDE = typeof window.claude?.use === "function";
+const cap = { downloads: null, sample: null };
+if (IN_CLAUDE) {
+  window.claude.use("downloads").then((d) => { cap.downloads = d; }).catch(() => {});
+  window.claude.use("sample").then((s) => { cap.sample = s; updateAiHint(); }).catch(() => {});
+}
+function askConfirm(msg) {
+  return new Promise((resolve) => {
+    const d = document.createElement("dialog");
+    d.className = "confirm-dialog";
+    d.innerHTML = `<p></p><div class="row"><button class="primary" data-v="1">نعم</button><button data-v="0">إلغاء</button></div>`;
+    d.querySelector("p").textContent = msg;
+    d.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { d.close(); resolve(b.dataset.v === "1"); } });
+    d.addEventListener("cancel", () => resolve(false));
+    d.addEventListener("close", () => d.remove());
+    document.body.appendChild(d); d.showModal();
+  });
+}
+async function download(name, content, type) {
+  const blob = content instanceof Blob ? content : new Blob([content], { type });
+  if (IN_CLAUDE) {
+    const dl = cap.downloads || await window.claude.use("downloads").catch(() => null);
+    if (!dl) { toast("الحفظ غير متاح في هذا العرض", 4000); return false; }
+    try { await dl.save({ filename: name, data: blob }); return true; }
+    catch (e) {
+      if (e?.code === "declined") toast("تم إلغاء الحفظ");
+      else if (e?.code === "host_unavailable") toast("هذا التطبيق لا يدعم حفظ الملفات هنا — افتح الرابط من المتصفح", 5000);
+      else toast("تعذّر الحفظ (" + (e?.code || e?.message || "") + ")", 4000);
+      return false;
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return true;
+}
+function shortTitle(t, n = 28) { return t && t.length > n ? t.slice(0, n - 1) + "…" : t || ""; }
+
+/* ---------------- التنقل ---------------- */
+function show(view) {
+  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
+  if (view === "library") renderLibrary();
+  if (view === "history") renderHistory();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+
+function updateNet() {
+  const on = navigator.onLine;
+  const n = $("#net");
+  n.textContent = on ? "متصل" : "بدون إنترنت";
+  n.classList.toggle("off", !on);
+  updateAiHint();
+}
+window.addEventListener("online", updateNet);
+window.addEventListener("offline", updateNet);
+
+/* ---------------- المكتبة ---------------- */
+async function loadLibrary() {
+  const [docs, arts] = await Promise.all([db.getAll("docs"), db.getAll("articles")]);
+  state.docs = new Map(docs.map((d) => [d.id, d]));
+  arts.sort((a, b) => (a.docId === b.docId ? a.seq - b.seq : a.docId < b.docId ? -1 : 1));
+  state.articles = arts;
+  state.byId = new Map(arts.map((a) => [a.id, a]));
+  state.index.build(arts, new Map(docs.map((d) => [d.id, d.title])));
+  $("#lib-empty").hidden = arts.length > 0;
+  const sel = $("#doc-filter"), cur = sel.value;
+  sel.innerHTML = `<option value="">كل الأنظمة واللوائح (${docs.length})</option>` +
+    docs.sort((a, b) => a.title.localeCompare(b.title, "ar")).map((d) => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join("");
+  sel.value = state.docs.has(cur) ? cur : "";
+}
+
+async function loadBundled(force = false) {
+  try {
+    const res = await fetch("data/library.json", { cache: "no-cache" });
+    if (!res.ok) return false;
+    const lib = await res.json();
+    const have = await db.getMeta("bundledVersion", 0);
+    if (!force && have >= lib.version) return false;
+    for (const d of lib.docs || []) {
+      await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", mode: d.mode || "", source: "bundled", addedAt: Date.now() }, d.articles);
+    }
+    await db.setMeta("bundledVersion", lib.version);
+    return (lib.docs || []).length;
+  } catch { return false; }
+}
+
+function renderLibrary() {
+  const docs = [...state.docs.values()].sort((a, b) => a.title.localeCompare(b.title, "ar"));
+  $("#lib-stats").textContent = `${docs.length} نظام/لائحة · ${state.articles.length} مادة`;
+  const box = $("#docs");
+  if (!docs.length) { box.innerHTML = `<p class="hint">لا توجد أنظمة بعد. أضفها من الأسفل.</p>`; return; }
+  box.innerHTML = docs.map((d) => `
+    <div class="doc-wrap" data-id="${esc(d.id)}">
+      <div class="doc-item">
+        <div><div><b>${esc(d.title)}</b>${d.source === "bundled" ? ' <span class="chip">مدمج</span>' : ""}</div>
+          <div class="meta">${d.count} ${d.mode === "pages" ? "مقطع (حسب الصفحات)" : "مادة"}${d.ref ? " · " + esc(d.ref) : ""}${d.url ? ` · <a href="${esc(d.url)}" target="_blank" rel="noopener">الأصل ↗</a>` : ""}</div></div>
+        <div class="acts"><button data-act="view">المواد</button><button data-act="del">حذف</button></div>
+      </div>
+      <div class="doc-arts" hidden></div>
+    </div>`).join("");
+}
+
+$("#docs").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button"); const wrap = e.target.closest(".doc-wrap");
+  if (!wrap) return;
+  const id = wrap.dataset.id;
+  if (btn?.dataset.act === "del") {
+    if (!(await askConfirm(`حذف «${state.docs.get(id)?.title}» وجميع مواده من هذا الجهاز؟`))) return;
+    await db.deleteDocument(id); await loadLibrary(); renderLibrary(); toast("تم الحذف");
+    return;
+  }
+  if (btn?.dataset.act === "view") {
+    const list = wrap.querySelector(".doc-arts");
+    if (!list.hidden) { list.hidden = true; return; }
+    const arts = state.articles.filter((a) => a.docId === id);
+    list.innerHTML = arts.map((a) => `<div class="a" data-aid="${esc(a.id)}"><b>${esc(articleLabel(a))}</b> — ${esc(a.text.slice(0, 110))}${a.text.length > 110 ? "…" : ""}</div>`).join("");
+    list.hidden = false;
+    return;
+  }
+  const art = e.target.closest("[data-aid]");
+  if (art) openArticle(state.byId.get(art.dataset.aid));
+});
+
+/* ---------------- استيراد الملفات ---------------- */
+function setImpStatus(msg, warn = false) { const s = $("#imp-status"); s.textContent = msg; s.classList.toggle("warn", warn); }
+
+$("#imp-file").addEventListener("change", (e) => {
+  state.importQueue = [...e.target.files];
+  e.target.value = "";
+  nextImport();
+});
+
+async function nextImport() {
+  const file = state.importQueue.shift();
+  if (!file) return;
+  setImpStatus(`جاري قراءة «${file.name}»...`);
+  try {
+    const ocr = await import("./ocr.js");
+    const prog = (m) => setImpStatus(`«${file.name}»: ${m}`);
+    let text;
+    if (file.type.startsWith("image/")) {
+      text = await ocr.ocrImageFile(file, prog);
+    } else {
+      text = await fileToText(file, prog);
+      if (file.name.toLowerCase().endsWith(".pdf") && (arabicRatio(text) < 0.3 || text.trim().length < 50 || looksGarbled(text))) {
+        prog("النص داخل الملف مصوّر أو غير سليم — جاري القراءة الضوئية داخل الجهاز...");
+        const r = await ocr.ocrPdf(file, { maxPages: 400, onProgress: prog });
+        text = r.text;
+      }
+    }
+    if (text.trim().length < 30) {
+      setImpStatus(`لم يُستخرج نص من «${file.name}».`, true);
+      return nextImport();
+    }
+    const title = $("#imp-title").value.trim() || file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+    preparePreview(text, title);
+  } catch (err) {
+    setImpStatus(`تعذّرت قراءة «${file.name}»: ${err.message}`, true);
+    nextImport();
+  }
+}
+
+$("#imp-parse-text").addEventListener("click", () => {
+  const text = $("#imp-text").value;
+  if (text.trim().length < 20) return toast("الصق نص النظام أولاً");
+  preparePreview(text, $("#imp-title").value.trim() || "نظام بدون عنوان");
+});
+
+function chunkText(text) {
+  const paras = cleanText(text).split(/\n\s*\n|\n(?=\S)/).filter((p) => p.trim());
+  const out = []; let buf = "";
+  for (const p of paras) {
+    if ((buf + "\n" + p).length > 900 && buf) { out.push(buf); buf = p; } else buf = buf ? buf + "\n" + p : p;
+  }
+  if (buf) out.push(buf);
+  return out.map((t, i) => ({ num: i + 1, label: String(i + 1), text: t, chunk: true }));
+}
+
+function preparePreview(text, title) {
+  let { articles, preamble } = splitArticles(text);
+  let chunked = false;
+  if (articles.length < 2) { articles = chunkText(text); chunked = true; }
+  state.pending = { title, ref: $("#imp-ref").value.trim(), articles, preamble };
+  $("#imp-title").value = title;
+  $("#imp-summary").innerHTML = chunked
+    ? `<span class="hint warn">لم أتعرّف على ترقيم المواد في «${esc(title)}»، فقسّمت النص إلى ${articles.length} مقطعاً. يفضّل أن يبدأ كل سطر مادة بعبارة «المادة ...».</span>`
+    : `تم التعرّف على <b>${articles.length}</b> مادة في «${esc(title)}». راجع العناوين ثم احفظ.`;
+  $("#imp-list").innerHTML = articles.map((a) => `<li><b>${esc(articleLabel(a))}</b> — ${esc(a.text.slice(0, 90))}…</li>`).join("");
+  $("#imp-preview").hidden = false;
+  setImpStatus("");
+}
+
+$("#imp-save").addEventListener("click", async () => {
+  const p = state.pending; if (!p) return;
+  const title = $("#imp-title").value.trim() || p.title;
+  const existing = [...state.docs.values()].find((d) => d.title === title);
+  if (existing && !(await askConfirm(`يوجد نظام بنفس الاسم «${title}». استبداله؟`))) return;
+  const id = existing?.id || "u-" + uid();
+  await db.saveDocument({ id, title, ref: $("#imp-ref").value.trim() || p.ref, source: "user", addedAt: Date.now() }, p.articles);
+  state.pending = null;
+  $("#imp-preview").hidden = true; $("#imp-title").value = ""; $("#imp-ref").value = ""; $("#imp-text").value = "";
+  await loadLibrary(); renderLibrary();
+  toast(`تم حفظ «${title}»`);
+  nextImport();
+});
+$("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp-preview").hidden = true; nextImport(); });
+
+/* ---------------- البحث ---------------- */
+function runSearch(q, append = false) {
+  const filter = $("#doc-filter").value;
+  const boost = new Set(classify(q).slice(0, 2).flatMap((c) => c.annexes.map((n) => "annex-" + n)));
+  const found = state.index.search(q, { limit: 30, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
+  if (!append) {
+    const k = settings.topk;
+    // تحديد الأقرب صلة فقط افتراضياً (حتى لا يتشعب التكييف إلى ما لا يخدم الشكوى)
+    const top = found[0]?.score || 0;
+    state.results = found.map((r, i) => ({ ...r, on: i < k && (i === 0 || (r.score ?? top) >= top * 0.6) }));
+  } else {
+    const have = new Set(state.results.map((r) => r.article.id));
+    const add = found.filter((r) => !have.has(r.article.id)).slice(0, 10).map((r, i) => ({ ...r, on: i < 3 }));
+    state.results.push(...add);
+    toast(add.length ? `أُضيفت ${add.length} نتيجة` : "لا نتائج جديدة");
+  }
+  renderResults();
+}
+
+$("#btn-search").addEventListener("click", () => {
+  const q = $("#facts").value.trim();
+  if (!q) return toast("اكتب الواقعة أولاً");
+  if (state.loading) return toast("لحظات... جاري تجهيز المكتبة");
+  if (!state.articles.length) return toast("المكتبة فارغة — أضف الأنظمة أولاً");
+  runSearch(q);
+  showClassification(q);
+  $("#results-wrap").hidden = false;
+  $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("#btn-extra").addEventListener("click", () => { const q = $("#extra-q").value.trim(); if (q) runSearch(q, true); });
+$("#extra-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-extra").click(); });
+
+function renderResults() {
+  const box = $("#results");
+  const sel = state.results.filter((r) => r.on).length;
+  $("#results-meta").textContent = `${state.results.length} نتيجة · المحدد ${sel}`;
+  if (!state.results.length) { box.innerHTML = `<p class="hint">لا توجد مواد مطابقة. جرّب كلمات أخرى أو صياغة أبسط.</p>`; return; }
+  box.innerHTML = state.results.map((r, i) => {
+    const d = state.docs.get(r.article.docId);
+    return `<div class="res ${r.on ? "on" : ""}" data-i="${i}">
+      <input type="checkbox" ${r.on ? "checked" : ""} aria-label="اختيار المادة">
+      <div class="body">
+        <div class="head"><b>${esc(articleLabel(r.article))}</b><span class="doc">${esc(d?.title || "")}</span></div>
+        <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
+        <button class="more" type="button">عرض النص كاملاً</button>
+      </div></div>`;
+  }).join("");
+  updateAiHint();
+}
+
+$("#results").addEventListener("click", (e) => {
+  const card = e.target.closest(".res"); if (!card) return;
+  const r = state.results[+card.dataset.i];
+  if (e.target.classList.contains("more")) { card.classList.toggle("open"); e.target.textContent = card.classList.contains("open") ? "إخفاء" : "عرض النص كاملاً"; return; }
+  r.on = e.target.matches("input") ? e.target.checked : !r.on;
+  card.classList.toggle("on", r.on);
+  card.querySelector("input").checked = r.on;
+  $("#results-meta").textContent = `${state.results.length} نتيجة · المحدد ${state.results.filter((x) => x.on).length}`;
+});
+
+function selectedRefs() {
+  return state.results.filter((r) => r.on).map((r, i) => ({ ref: "R" + (i + 1), article: r.article }));
+}
+
+function updateAiHint() {
+  const h = $("#ai-hint"), b = $("#btn-ai");
+  if (!h) return;
+  if (cap.sample) { h.textContent = "مجاناً عبر حسابك في Claude — ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
+  if (!settings.key) { h.textContent = "الصياغة التلقائية تحتاج مفتاح API (اختياري). مجاناً: استخدم «الصياغة المجانية» أدناه أو القالب."; b.disabled = true; }
+  else if (!navigator.onLine) { h.textContent = "لا يوجد اتصال بالإنترنت — استخدم القالب الآن، وأعد الصياغة عند الاتصال."; b.disabled = true; }
+  else { h.textContent = "ستُرسل الواقعة والمواد المحددة فقط."; b.disabled = false; }
+}
+
+/* ---------------- المذكرة ---------------- */
+function snapshotRefs(refs) {
+  return refs.map((r) => {
+    const d = state.docs.get(r.article.docId) || {};
+    return { ref: r.ref, articleId: r.article.id, docTitle: d.title || "", docRef: d.ref || "", label: r.article.label, chunk: !!r.article.chunk, page: !!r.article.page, pagesRef: r.article.pagesRef || "", text: r.article.text };
+  });
+}
+function refMapFrom(snap) {
+  return new Map(snap.map((s) => [s.ref, { ...s, title: `${articleLabel(s)} — ${s.docTitle}`, short: `${articleLabel(s).replace("المادة", "م")} · ${shortTitle(s.docTitle, 22)}` }]));
+}
+
+function renderMemo(streaming = false) {
+  const m = state.memo; if (!m) return;
+  const out = $("#output");
+  out.innerHTML = renderMarkdown(m.md, refMapFrom(m.refs));
+  out.classList.toggle("cursor", streaming);
+  $("#out-meta").textContent = (m.mode === "ai" ? "صياغة: " + m.model : "قالب بدون إنترنت") + (m.saved ? " · محفوظة" : "");
+}
+
+function showVerify() {
+  const m = state.memo, v = $("#verify");
+  if (!m || m.mode !== "ai") { v.hidden = true; return; }
+  const r = verifyRefs(m.md, m.refs);
+  v.hidden = false;
+  if (r.unknown.length) {
+    v.className = "verify bad";
+    v.textContent = `⚠ تحذير: وردت إحالات غير موجودة ضمن المواد المرسلة (${r.unknown.join("، ")}). لا تعتمد عليها قبل التحقق.`;
+  } else if (!r.used.length) {
+    v.className = "verify bad";
+    v.textContent = "⚠ لم تتضمن المذكرة إحالات موثقة إلى المواد. راجعها بعناية.";
+  } else {
+    v.className = "verify";
+    v.textContent = `✓ تحقّق آلي: جميع الإحالات (${r.used.length}) تطابق مواد موجودة فعلاً في المكتبة.` + (r.unused.length ? ` لم يُستند إلى: ${r.unused.join("، ")}.` : "");
+  }
+}
+
+function startMemo(mode, refs) {
+  const facts = $("#facts").value.trim();
+  state.memo = { id: uid(), facts, md: "", refs: snapshotRefs(refs), mode, model: mode === "ai" ? settings.model : "", createdAt: Date.now(), saved: false,
+    attachments: $("#cmp-attach")?.checked ? state.attachments.slice() : [], category: state.category?.name || "" };
+  setEditing(false);
+  $("#output-wrap").hidden = false;
+  $("#verify").hidden = true;
+  $("#output-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  return facts;
+}
+
+$("#btn-offline").addEventListener("click", () => {
+  const refs = selectedRefs();
+  if (!refs.length) return toast("حدد مادة واحدة على الأقل");
+  const facts = startMemo("offline", refs);
+  state.memo.md = buildOfflineMemo(facts, refs, state.docs);
+  renderMemo();
+});
+
+$("#btn-ai").addEventListener("click", async () => {
+  const refs = selectedRefs();
+  if (!refs.length) return toast("حدد مادة واحدة على الأقل");
+  if (cap.sample) return runSample(refs);
+  if (!settings.key) { show("settings"); return toast("أضف مفتاح API أولاً"); }
+  const facts = startMemo("ai", refs);
+  const ai = await import("../vendor/ai.bundle.js");
+  state.abort = new AbortController();
+  $("#btn-stop").hidden = false; $("#btn-ai").disabled = true;
+  let pendingRender = false;
+  renderMemo(true);
+  try {
+    const res = await ai.streamTayyeef({
+      apiKey: settings.key, model: settings.model, system: SYSTEM_PROMPT,
+      user: buildUserPrompt(facts, refs, state.docs), signal: state.abort.signal,
+      onText: (t) => {
+        state.memo.md += t;
+        if (!pendingRender) { pendingRender = true; requestAnimationFrame(() => { pendingRender = false; renderMemo(true); }); }
+      },
+    });
+    state.memo.model = res.model || state.memo.model;
+    if (res.stopReason === "refusal") state.memo.md += "\n\n> تعذّر على النموذج إكمال الصياغة لهذا الطلب. جرّب إعادة صياغة الواقعة أو استخدم القالب.";
+    if (res.stopReason === "max_tokens") state.memo.md += "\n\n> توقفت الصياغة لبلوغ الحد الأقصى للطول.";
+  } catch (err) {
+    const ai2 = await import("../vendor/ai.bundle.js");
+    const msg = ai2.describeError(err);
+    state.memo.md += (state.memo.md ? "\n\n" : "") + "> " + msg;
+    toast(msg, 4000);
+  } finally {
+    state.abort = null;
+    $("#btn-stop").hidden = true; updateAiHint();
+    renderMemo(false); showVerify();
+  }
+});
+$("#btn-stop").addEventListener("click", () => state.abort?.abort());
+
+// الصياغة المجانية التلقائية عبر حساب Claude للمستخدم (داخل claude.ai)
+const SAMPLE_ERR = {
+  not_granted: "لم يُسمح للتطبيق باستخدام Claude. استخدم القالب أو «الصياغة المجانية» اليدوية.",
+  rate_limited: "تم بلوغ حد الاستخدام مؤقتاً — حاول بعد قليل.",
+  session_expired: "انتهت الجلسة — سجّل الدخول إلى Claude مجدداً.",
+  prompt_too_large: "الطلب طويل جداً — قلّل عدد المواد المحددة.",
+  refused: "تعذّر إكمال الصياغة لهذا الطلب. أعد صياغة الواقعة أو استخدم القالب.",
+  sampling_disabled: "Claude غير متاح لهذا الحساب.",
+};
+async function runSample(refs) {
+  const facts = startMemo("ai", refs);
+  state.memo.model = "Claude (حسابك)";
+  state.abort = new AbortController();
+  $("#btn-stop").hidden = false; $("#btn-ai").disabled = true;
+  state.memo.md = "";
+  $("#output").innerHTML = `<p class="muted">جاري التفكير والصياغة… (قد يستغرق دقيقة)</p>`;
+  const input = SYSTEM_PROMPT + "\n\n---\n\n" + buildUserPrompt(facts, refs, state.docs) +
+    "\n\nاكتب المذكرة مباشرة بصيغة Markdown دون أي مقدمة أو تعليق خارجها.";
+  let pending = false;
+  try {
+    const res = await cap.sample(input, {
+      modelTier: "complex", cache: false, signal: state.abort.signal,
+      onText: ({ text }) => {
+        state.memo.md = text;
+        if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; renderMemo(true); }); }
+      },
+    });
+    state.memo.md = res.text;
+    if (res.truncated) state.memo.md += "\n\n> توقفت الصياغة لبلوغ الحد الأقصى للطول.";
+  } catch (e) {
+    if (e?.code === "refused") state.memo.md = "";
+    else state.memo.md = e?.text || state.memo.md || "";
+    if (e?.code !== "cancelled") {
+      const msg = SAMPLE_ERR[e?.code] || "تعذّر الاتصال بـ Claude — أعد المحاولة.";
+      state.memo.md += (state.memo.md ? "\n\n" : "") + "> " + msg;
+      toast(msg, 4500);
+      if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled"].includes(e?.code)) { cap.sample = null; }
+    }
+  } finally {
+    state.abort = null;
+    $("#btn-stop").hidden = true; updateAiHint();
+    renderMemo(false); showVerify();
+  }
+}
+
+// الوضع المجاني: نسخ طلب التكييف للصقه في أي محادثة ذكاء اصطناعي مجانية، ثم لصق الرد هنا
+$("#btn-copy-prompt").addEventListener("click", async () => {
+  const refs = selectedRefs();
+  if (!refs.length) return toast("حدد مادة واحدة على الأقل");
+  const text = SYSTEM_PROMPT + "\n\n---\n\n" + buildUserPrompt($("#facts").value.trim(), refs, state.docs);
+  state.freeRefs = refs;
+  let copied = true;
+  try { await navigator.clipboard.writeText(text); } catch { copied = false; }
+  if (!copied) { const ta = $("#paste-result"); $("#paste-wrap").hidden = false; ta.value = text; ta.select(); toast("انسخ النص المحدد يدوياً، ثم امسحه والصق الرد مكانه", 6000); return; }
+  $("#paste-wrap").hidden = false;
+  toast("تم نسخ الطلب. الصقه في محادثة Claude المجانية ثم الصق الرد في الخانة أدناه", 5000);
+});
+$("#btn-paste-apply").addEventListener("click", () => {
+  const md = $("#paste-result").value.trim();
+  if (!md) return toast("الصق رد الذكاء الاصطناعي أولاً");
+  const refs = state.freeRefs || selectedRefs();
+  startMemo("ai", refs);
+  state.memo.model = "محادثة خارجية";
+  state.memo.md = md;
+  renderMemo(); showVerify();
+  $("#paste-result").value = ""; $("#paste-wrap").hidden = true;
+});
+
+function setEditing(on) {
+  const ta = $("#output-edit");
+  if (on) { ta.value = state.memo?.md || ""; }
+  else if (!ta.hidden && state.memo) { state.memo.md = ta.value; state.memo.saved = false; renderMemo(); showVerify(); }
+  ta.hidden = !on; $("#output").hidden = on;
+  $("#btn-edit").textContent = on ? "إنهاء التعديل" : "تعديل";
+}
+$("#btn-edit").addEventListener("click", () => setEditing($("#output-edit").hidden));
+
+function currentMd() { if (!$("#output-edit").hidden) setEditing(false); return state.memo?.md || ""; }
+function plain(md) { return md.replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").replace(/^>\s?/gm, ""); }
+
+$("#btn-copy").addEventListener("click", async () => {
+  const md = currentMd(); if (!md) return;
+  const m = state.memo;
+  const model = buildFinalModel();
+  const text = plain(model.md).replace(/⟦([^⟧]+)⟧/g, "[$1]") + (model.annex.length ? "\n\nملحق: المقتطفات المنطبقة من المواد المستند إليها\n" + model.annex.map((a) => `\n[${a.n}] ${a.head}\n${a.text}`).join("\n") : "");
+  try { await navigator.clipboard.writeText(text); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
+});
+
+$("#btn-save").addEventListener("click", async () => {
+  const md = currentMd(); if (!md) return;
+  state.memo.saved = true;
+  await db.put("history", { ...state.memo });
+  renderMemo(); toast("تم الحفظ في المحفوظات");
+});
+
+/* ---------------- المذكرة النهائية: طباعة / Word / PDF ---------------- */
+const DISCLAIMER = "أُعدّت هذه المذكرة بمساعدة تطبيق «سَنَد» استناداً إلى نصوص الأنظمة واللوائح المخزنة فيه، ويلزم التحقق من سريانها وتعديلاتها قبل الاعتماد الرسمي.";
+const CREDIT = "تطبيق «سَنَد» — جميع الحقوق محفوظة © 2026 — فكرة وتنفيذ / مشاعل محمد العنزي — فرع وزارة الصحة بحفر الباطن — الإدارة المساعدة للأداء والالتزام";
+
+function memoNo(m) { return new Date(m.createdAt).toISOString().slice(0, 10).replace(/-/g, "") + "-" + m.id.slice(-4).toUpperCase(); }
+function dateLine(ts) {
+  const d = new Date(ts);
+  const h = d.toLocaleDateString("ar-SA-u-ca-islamic-umalqura-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+  const g = d.toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+  return `${h} الموافق ${g}`;
+}
+
+function buildFinalModel() {
+  const md0 = currentMd(), m = state.memo;
+  // إزالة العنوان والتاريخ من بداية قالب المذكرة (يظهران في الترويسة)
+  let md = md0.replace(/^\s*#\s+[^\n]*\n/, "").replace(/^\s*\*\*التاريخ:\*\*[^\n]*\n/m, "");
+  const order = [];
+  md = md.replace(/\[(R\d+)\]/g, (x, id) => {
+    if (!m.refs.some((r) => r.ref === id)) return "⟦؟⟧";
+    let n = order.indexOf(id); if (n < 0) { order.push(id); n = order.length - 1; }
+    return `⟦${n + 1}⟧`;
+  });
+  const annex = order.map((id, i) => {
+    const r = m.refs.find((x) => x.ref === id);
+    return { n: i + 1, head: `${articleLabel(r)} — ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: relevantExcerpt(r.text, m.facts, 3) };
+  });
+  const author = localStorage.getItem("author") || "", org = localStorage.getItem("org") || "";
+  return {
+    title: "مذكرة تكييف نظامي",
+    subtitle: org,
+    meta: [["رقم المذكرة", memoNo(m)], ["التاريخ", dateLine(m.createdAt)], ["المُعِد", author], ["تصنيف الموضوع", m.category || ""], ["الموضوع", m.facts.replace(/\s+/g, " ").slice(0, 160) + (m.facts.length > 160 ? "…" : "")]],
+    md, annex,
+    signature: [["المُعِد", author], ["التوقيع", ""], ["التاريخ", ""]],
+    attachments: m.attachments || [],
+    disclaimer: DISCLAIMER,
+    credit: CREDIT,
+  };
+}
+
+function finalHtml(model) {
+  return `<div class="final-doc">
+    <div class="fd-head"><div class="fd-title">${esc(model.title)}</div>${model.subtitle ? `<div class="fd-sub">${esc(model.subtitle)}</div>` : ""}</div>
+    <div class="fd-meta">${model.meta.filter(([, v]) => v).map(([k, v]) => `<div class="meta-row"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("")}</div>
+    <div class="fd-body">${renderMarkdown(model.md)}</div>
+    ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><b><span class="fn">[${a.n}]</span> ${esc(a.head)}</b><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
+    <div class="fd-sig">${model.signature.map(([k, v]) => `<div class="sig-row"><b>${esc(k)}:</b> <span>${v ? esc(v) : ""}</span></div>`).join("")}</div>
+    <p class="fd-disc">${esc(model.disclaimer)}</p>
+    <p class="fd-credit">${esc(model.credit)}</p>
+    ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
+  </div>`;
+}
+
+function fileBase() { const m = state.memo; return `Takyeef-${new Date(m.createdAt).toISOString().slice(0, 10)}-${m.id.slice(-4).toUpperCase()}`; }
+
+async function exportWord() {
+  if (!state.memo) return;
+  toast("جاري إنشاء ملف Word...");
+  try {
+    const ex = await import("../vendor/export.bundle.js");
+    if (await download(fileBase() + ".docx", await ex.buildDocx(buildFinalModel()))) toast("تم حفظ ملف Word");
+  } catch (err) { toast("تعذّر إنشاء ملف Word: " + err.message, 4000); }
+}
+
+async function exportPdf() {
+  if (!state.memo) return;
+  const stage = $("#pdf-stage");
+  stage.innerHTML = finalHtml(buildFinalModel());
+  toast("جاري إنشاء ملف PDF...", 8000);
+  try {
+    const ex = await import("../vendor/export.bundle.js");
+    await document.fonts?.ready;
+    const blob = await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => toast(m, 8000) });
+    if (await download(fileBase() + ".pdf", blob)) toast(IN_CLAUDE ? "تم حفظ PDF — افتحه واطبعه من جهازك" : "تم حفظ ملف PDF");
+  } catch (err) { toast("تعذّر إنشاء PDF: " + err.message, 4000); }
+  finally { stage.innerHTML = ""; }
+}
+
+function printFinal() {
+  if (!state.memo) return;
+  if (IN_CLAUDE) { toast("الطباعة المباشرة غير متاحة هنا — سيُنشأ ملف PDF جاهز للطباعة", 4000); return exportPdf(); }
+  $("#print-area").innerHTML = finalHtml(buildFinalModel());
+  const old = document.title; document.title = fileBase();
+  window.print();
+  setTimeout(() => { document.title = old; }, 1000);
+}
+
+function openFinal() {
+  if (!state.memo || !currentMd()) return;
+  if (!localStorage.getItem("author")) toast("تلميح: أضف اسم المُعِد من الإعدادات ليظهر في المذكرة", 3500);
+  $("#fd-paper").innerHTML = finalHtml(buildFinalModel());
+  $("#final-dialog").showModal();
+}
+
+$("#btn-final").addEventListener("click", openFinal);
+$("#btn-word").addEventListener("click", exportWord);
+$("#btn-pdf").addEventListener("click", exportPdf);
+$("#fd-print").addEventListener("click", () => { $("#final-dialog").close(); printFinal(); });
+$("#fd-pdf").addEventListener("click", exportPdf);
+$("#fd-word").addEventListener("click", exportWord);
+$("#fd-close").addEventListener("click", () => $("#final-dialog").close());
+
+$("#output").addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-ref]"); if (!chip || !state.memo) return;
+  const s = state.memo.refs.find((r) => r.ref === chip.dataset.ref);
+  if (s) openArticle({ label: s.label, chunk: s.chunk, page: s.page, text: s.text }, s.docTitle + (s.docRef ? " — " + s.docRef : ""));
+});
+
+/* ---------------- الشكاوى الورقية: تصوير / رفع ← قراءة ← تصنيف ---------------- */
+async function addIntakeFiles(files) {
+  const ocr = await import("./ocr.js");
+  const status = $("#cmp-status");
+  $("#cmp-panel").hidden = false;
+  for (const f of files) {
+    try {
+      if (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) {
+        status.textContent = "تجهيز صفحات الملف...";
+        const { canvases } = await ocr.pdfPagesToCanvases(f, { maxPages: 15, onProgress: (m) => (status.textContent = m) });
+        canvases.forEach((c, i) => state.intake.push({ name: `${f.name} — ص${i + 1}`, canvas: c }));
+      } else {
+        const bmp = await createImageBitmap(f);
+        const c = document.createElement("canvas");
+        const sc = Math.min(1, 2600 / bmp.width);
+        c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        state.intake.push({ name: f.name, canvas: c });
+      }
+    } catch (err) { toast("تعذّر فتح الملف: " + err.message, 4000); }
+  }
+  state.attachments = state.intake.map((p) => ({ name: p.name, ...ocr.canvasToJpeg(p.canvas) }));
+  $("#cmp-thumbs").innerHTML = state.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("");
+  status.textContent = `${state.intake.length} صفحة جاهزة.`;
+  if ($("#cmp-copytext").checked) readIntake();
+}
+
+async function readIntake() {
+  if (!state.intake.length) return toast("أضف صورة الشكوى أولاً");
+  const ocr = await import("./ocr.js");
+  const status = $("#cmp-status"), btn = $("#cmp-read");
+  btn.disabled = true;
+  try {
+    const parts = [];
+    for (let i = 0; i < state.intake.length; i++) {
+      const pre = await ocr.prepareImage(state.intake[i].canvas);
+      parts.push(await ocr.ocrCanvas(pre, (m) => (status.textContent = `الصفحة ${i + 1} من ${state.intake.length}: ${m}`)));
+    }
+    const text = parts.join("\n\n").trim();
+    if ($("#cmp-copytext").checked && text) {
+      const f = $("#facts");
+      f.value = f.value.trim() ? f.value.trim() + "\n\n" + text : text;
+    }
+    status.textContent = text ? "تمت القراءة. راجع النص في خانة الواقعة وصحّح أي كلمة غير دقيقة." : "لم يُقرأ نص واضح؛ جرّب صورة أوضح وإضاءة أفضل.";
+    showClassification(text || $("#facts").value);
+  } catch (err) {
+    status.textContent = "تعذّرت القراءة: " + err.message;
+  } finally { btn.disabled = false; }
+}
+
+function showClassification(text) {
+  const res = classify(text);
+  const box = $("#cls");
+  state.category = res[0] || null;
+  if (!res.length) { box.hidden = true; return; }
+  const annexBtns = [...new Set(res.flatMap((r) => r.annexes))]
+    .filter((n) => state.docs.has("annex-" + n))
+    .map((n) => `<button type="button" class="annex" data-doc="annex-${n}">المرفق ${n}</button>`).join("");
+  box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
+    ${annexBtns ? `<div style="margin-top:4px"><b>ابحث في:</b> ${annexBtns}<button type="button" class="annex" data-doc="">كل الأنظمة</button></div>` : ""}`;
+  box.hidden = false;
+}
+
+$("#cmp-camera").addEventListener("change", (e) => { addIntakeFiles([...e.target.files]); e.target.value = ""; });
+$("#cmp-file").addEventListener("change", (e) => { addIntakeFiles([...e.target.files]); e.target.value = ""; });
+$("#cmp-read").addEventListener("click", readIntake);
+$("#cmp-clear").addEventListener("click", () => {
+  state.intake = []; state.attachments = [];
+  $("#cmp-thumbs").innerHTML = ""; $("#cmp-status").textContent = ""; $("#cmp-panel").hidden = true;
+});
+$("#cls").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-doc]"); if (!b) return;
+  $("#doc-filter").value = b.dataset.doc;
+  $("#btn-search").click();
+});
+
+/* ---------------- نافذة المادة ---------------- */
+function openArticle(a, docLine) {
+  if (!a) return;
+  $("#art-title").textContent = articleLabel(a);
+  const d = state.docs.get(a.docId);
+  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "");
+  $("#art-text").textContent = a.text;
+  $("#art-copy").onclick = async () => { try { await navigator.clipboard.writeText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`); toast("تم النسخ"); } catch {} };
+  $("#art-dialog").showModal();
+}
+
+/* ---------------- المحفوظات ---------------- */
+async function renderHistory() {
+  const items = (await db.getAll("history")).sort((a, b) => b.createdAt - a.createdAt);
+  const box = $("#history");
+  if (!items.length) { box.innerHTML = `<p class="hint">لا توجد مذكرات محفوظة.</p>`; return; }
+  box.innerHTML = items.map((h) => `<div class="hist" data-id="${esc(h.id)}">
+    <div><div class="t">${esc(h.facts.slice(0, 140))}</div><div class="muted small">${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${h.refs.length} مادة</div></div>
+    <div class="acts row" style="margin:0"><button data-act="open">فتح</button><button data-act="del">حذف</button></div></div>`).join("");
+}
+$("#history").addEventListener("click", async (e) => {
+  const btn = e.target.closest("button"); const row = e.target.closest(".hist"); if (!btn || !row) return;
+  if (btn.dataset.act === "del") { if (await askConfirm("حذف هذه المذكرة؟")) { await db.del("history", row.dataset.id); renderHistory(); } return; }
+  const h = await db.get("history", row.dataset.id);
+  state.memo = h;
+  $("#facts").value = h.facts;
+  show("tayyeef");
+  $("#results-wrap").hidden = true;
+  $("#output-wrap").hidden = false;
+  setEditing(false); renderMemo(); showVerify();
+});
+
+/* ---------------- الإعدادات والنسخ الاحتياطي ---------------- */
+function loadSettingsForm() {
+  $("#set-key").value = settings.key;
+  $("#set-model").value = settings.model;
+  $("#set-topk").value = settings.topk;
+  $("#set-author").value = localStorage.getItem("author") || "";
+  $("#set-org").value = localStorage.getItem("org") || "";
+}
+$("#set-save2").addEventListener("click", () => {
+  localStorage.setItem("author", $("#set-author").value.trim());
+  localStorage.setItem("org", $("#set-org").value.trim());
+  toast("تم الحفظ");
+});
+$("#set-save").addEventListener("click", () => {
+  localStorage.setItem("apiKey", $("#set-key").value.trim());
+  localStorage.setItem("model", $("#set-model").value);
+  localStorage.setItem("topk", String(Math.max(1, Math.min(40, parseInt($("#set-topk").value, 10) || 4))));
+  updateAiHint(); toast("تم الحفظ");
+});
+$("#set-clear-key").addEventListener("click", () => { localStorage.removeItem("apiKey"); $("#set-key").value = ""; updateAiHint(); toast("تم حذف المفتاح"); });
+
+$("#bk-export").addEventListener("click", async () => {
+  const data = await db.exportAll();
+  download(`Sanad-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), "application/json");
+});
+$("#bk-import").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.app !== "tayyeef") throw new Error("ملف غير صالح");
+    await db.importAll(data); await loadLibrary();
+    $("#bk-status").textContent = `تم الاستيراد: ${data.docs.length} نظام، ${data.articles.length} مادة، ${data.history.length} مذكرة.`;
+  } catch (err) { $("#bk-status").textContent = "فشل الاستيراد: " + err.message; }
+});
+$("#bk-bundled").addEventListener("click", async () => {
+  const n = await loadBundled(true);
+  if (n === false) return toast("لا توجد مكتبة مدمجة متاحة");
+  await loadLibrary(); toast(`تم تحميل ${n} نظام/لائحة`);
+});
+
+/* ---------------- خط المذكرات ---------------- */
+async function applyFont(buf) {
+  try {
+    const face = new FontFace("Majalla", buf);
+    await face.load(); document.fonts.add(face);
+    const bold = new FontFace("Majalla", buf, { weight: "700" });
+    await bold.load(); document.fonts.add(bold);
+    return true;
+  } catch { return false; }
+}
+async function fontStatus() {
+  const saved = await db.getMeta("fontData");
+  const local = document.fonts.check('16px "Sakkal Majalla"');
+  $("#font-status").textContent = saved ? "✓ الخط محفوظ على هذا الجهاز ومُفعّل." : local ? "✓ الخط مثبّت على الجهاز ومُفعّل." : "الخط غير موجود على هذا الجهاز — يُستخدم خط بديل.";
+}
+$("#set-font").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const buf = await f.arrayBuffer();
+  if (!(await applyFont(buf.slice(0)))) return toast("ملف خط غير صالح", 3500);
+  await db.setMeta("fontData", buf); toast("تم تثبيت الخط"); fontStatus();
+});
+$("#set-font-clear").addEventListener("click", async () => { await db.setMeta("fontData", null); toast("أُزيل الخط المحفوظ (يُطبّق بعد إعادة الفتح)"); fontStatus(); });
+
+let installEvt = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#btn-install").hidden = false; });
+$("#btn-install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#btn-install").hidden = true; });
+
+/* ---------------- التشغيل ---------------- */
+(async function init() {
+  $("#version-line").textContent = `الإصدار ${APP_VERSION}`;
+  loadSettingsForm();
+  updateNet();
+  if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+  db.getMeta("fontData").then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
+  state.loading = true;
+  const lb = $("#lib-loading"); lb.hidden = false;
+  try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
+})();

@@ -1,0 +1,237 @@
+// محرك النصوص العربية: التطبيع، تقسيم المواد، البحث (BM25)
+
+const TASHKEEL = /[ؐ-ًؚ-ٰٟۖ-ۭـ]/g;
+
+export function toWesternDigits(s) {
+  return s
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+// تطبيع للبحث فقط (لا يغيّر النص المعروض)
+export function norm(s) {
+  return toWesternDigits(String(s || "").normalize("NFKC"))
+    .replace(TASHKEEL, "")
+    .replace(/[إأآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
+    .toLowerCase();
+}
+
+const STOP = new Set(
+  "في من على الى إلى عن مع او أو و ثم ان أن إن كان كانت يكون تكون هذا هذه ذلك تلك التي الذي الذين اللذين اللتين ما ماذا لا لم لن قد كل اي أي بين حتى عند غير بعد قبل منه منها فيه فيها عليه عليها له لها به بها هو هي هم هن نحن انا أنا انت هل كيف متى اين لماذا اذا إذا وقد ولا ولم وهو وهي او كما ايضا أيضا يتم تم حيث فقط مثل لدى لدي حول ضد دون عبر خلال وفق وفقا طبقا بشأن شأن بدون الا إلا وان وإن فان فإن".split(" ").map(norm)
+);
+
+const PREFIXES = ["وبال", "وكال", "فبال", "وال", "بال", "كال", "فال", "لل", "ال", "وب", "ول", "فل", "و", "ف", "ب", "ل"];
+const SUFFIXES = ["يات", "ات", "ون", "ين", "ان", "تين", "تان", "ها", "هم", "هن", "كم", "نا", "يه", "ه", "ي", "ا"];
+
+export function stem(w) {
+  let t = w;
+  for (const p of PREFIXES) {
+    if (t.startsWith(p) && t.length - p.length >= 3) { t = t.slice(p.length); break; }
+  }
+  for (const s of SUFFIXES) {
+    if (t.endsWith(s) && t.length - s.length >= 3) { t = t.slice(0, -s.length); break; }
+  }
+  return t;
+}
+
+export function tokenize(s) {
+  const out = [];
+  for (const raw of norm(s).split(/[^\p{L}\p{N}]+/u)) {
+    if (!raw || raw.length < 2 || STOP.has(raw)) continue;
+    out.push(stem(raw));
+  }
+  return out;
+}
+
+/* ---------- الأعداد الترتيبية العربية ---------- */
+const UNITS = {
+  اول: 1, اولي: 1, حادي: 1, حاديه: 1, واحد: 1,
+  ثاني: 2, ثانيه: 2, ثالث: 3, ثالثه: 3, رابع: 4, رابعه: 4,
+  خامس: 5, خامسه: 5, سادس: 6, سادسه: 6, سابع: 7, سابعه: 7,
+  ثامن: 8, ثامنه: 8, تاسع: 9, تاسعه: 9, عاشر: 10, عاشره: 10,
+};
+const TENS = {
+  عشرون: 20, عشرين: 20, ثلاثون: 30, ثلاثين: 30, اربعون: 40, اربعين: 40,
+  خمسون: 50, خمسين: 50, ستون: 60, ستين: 60, سبعون: 70, سبعين: 70,
+  ثمانون: 80, ثمانين: 80, تسعون: 90, تسعين: 90,
+  مائه: 100, مئه: 100, ماءه: 100, مايه: 100, مائتان: 200, مائتين: 200, مئتان: 200, مئتين: 200,
+};
+
+const N_UNITS = Object.fromEntries(Object.entries(UNITS).map(([k, v]) => [norm(k), v]));
+const N_TENS = Object.fromEntries(Object.entries(TENS).map(([k, v]) => [norm(k), v]));
+
+function bareWord(w) {
+  let t = norm(w).replace(/[^\p{L}\p{N}]/gu, "");
+  if (t.startsWith("وال")) t = t.slice(3);
+  else if (t.startsWith("ال")) t = t.slice(2);
+  else if (t.startsWith("و") && t.length > 3) t = t.slice(1);
+  return t;
+}
+
+function isOrdinalWord(w) {
+  const b = bareWord(w);
+  return b in N_UNITS || b in N_TENS || b === "عشر" || b === "عشره" || b === "بعد";
+}
+
+export function ordinalToNumber(words) {
+  let total = 0, unit = 0, any = false;
+  for (const w of words) {
+    const b = bareWord(w);
+    if (b in N_UNITS) { unit = N_UNITS[b]; total += unit; any = true; }
+    else if (b === "عشر" || b === "عشره") { total += 10; any = true; }
+    else if (b in N_TENS) { total += N_TENS[b]; any = true; }
+  }
+  return any ? total : null;
+}
+
+/* ---------- تقسيم النص إلى مواد ---------- */
+const HEAD_RE = /^[\s\(\[«"]*(?:ال)?ماد[ةه]\s*[\(\[]?\s*(.*)$/;
+
+export function parseHeading(line) {
+  const n = line.normalize("NFKC").replace(TASHKEEL, "").trim();
+  const m = n.match(HEAD_RE);
+  if (!m) return null;
+  let rest = toWesternDigits(m[1]).trim();
+  let num = null, label = "";
+
+  const dm = rest.match(/^(\d{1,4})(\s*(?:مكرر(?:ة|ه)?|\/\s*\d+))?/);
+  if (dm) {
+    num = parseInt(dm[1], 10);
+    label = dm[0].trim();
+    rest = rest.slice(dm[0].length);
+  } else {
+    const words = rest.split(/\s+/);
+    const used = [];
+    for (const w of words) {
+      const clean = w.replace(/[\(\)\[\]:：\-–—،,.]/g, "");
+      if (clean && isOrdinalWord(clean) && used.length < 7) used.push(clean);
+      else break;
+    }
+    num = ordinalToNumber(used);
+    if (num == null) return null;
+    label = used.join(" ");
+    // إزالة الكلمات المستخدمة من بقية السطر
+    let idx = 0;
+    for (const u of used) idx = rest.indexOf(u, idx) + u.length;
+    rest = rest.slice(idx);
+    const mk = rest.match(/^\s*(مكرر(?:ة|ه)?)/);
+    if (mk) { label += " " + mk[1]; rest = rest.slice(mk[0].length); }
+  }
+  const hadDelimiter = /^\s*[\)\]»"]?\s*[:：\-–—]/.test(rest) || /^\s*[\)\]]/.test(rest);
+  rest = rest.replace(/^\s*[\)\]»"]?\s*[:：\-–—]?\s*/, "");
+  // استبعاد الإحالات داخل الجمل: "المادة الثالثة من هذا النظام ..."
+  if (!hadDelimiter && rest && /^(من|في|من هذا|من هذه|بعد|الواردة|المشار|السابقة|المذكورة|اعلاه|أعلاه)(?=\s|$|[،,.])/.test(rest)) return null;
+  if (!hadDelimiter && rest.length > 0 && rest.length < 4) return null;
+  return { num, label, rest };
+}
+
+export function splitArticles(text) {
+  const lines = String(text).replace(/\r/g, "").split("\n");
+  const articles = [];
+  let preamble = [];
+  let cur = null, lastNum = 0;
+  for (const line of lines) {
+    const h = line.trim().length < 400 ? parseHeading(line) : null;
+    const accept = h && (lastNum === 0 || h.num > lastNum || h.num === 1 || /مكرر|\//.test(h.label));
+    if (accept) {
+      if (cur) articles.push(cur);
+      cur = { num: h.num, label: h.label, lines: h.rest ? [h.rest] : [] };
+      lastNum = h.num;
+    } else if (cur) cur.lines.push(line);
+    else preamble.push(line);
+  }
+  if (cur) articles.push(cur);
+  return {
+    preamble: cleanText(preamble.join("\n")),
+    articles: articles.map((a) => ({ num: a.num, label: a.label, text: cleanText(a.lines.join("\n")) })).filter((a) => a.text.length > 0),
+  };
+}
+
+export function cleanText(t) {
+  return t.replace(/[ \t ]+/g, " ").replace(/\n{3,}/g, "\n\n").split("\n").map((l) => l.trim()).join("\n").trim();
+}
+
+/* ---------- فهرس البحث BM25 ---------- */
+export class SearchIndex {
+  constructor() { this.clear(); }
+  clear() { this.docs = []; this.post = new Map(); this.lens = []; this.avg = 1; this.titleTok = []; }
+
+  build(articles, docTitles) {
+    this.clear();
+    let total = 0;
+    articles.forEach((a, i) => {
+      const toks = tokenize(a.text);
+      this.docs.push(a);
+      this.lens.push(toks.length);
+      total += toks.length;
+      this.titleTok.push(new Set(tokenize(docTitles.get(a.docId) || "")));
+      const tf = new Map();
+      for (const t of toks) tf.set(t, (tf.get(t) || 0) + 1);
+      for (const [t, c] of tf) {
+        let arr = this.post.get(t);
+        if (!arr) this.post.set(t, (arr = []));
+        arr.push(i, c);
+      }
+    });
+    this.avg = articles.length ? total / articles.length : 1;
+    this.normTexts = articles.map((a) => norm(a.text));
+  }
+
+  search(query, { limit = 25, docIds = null, boostDocs = null } = {}) {
+    const qt = [...new Set(tokenize(query))];
+    if (!qt.length || !this.docs.length) return [];
+    const N = this.docs.length, k1 = 1.4, b = 0.75;
+    const scores = new Map();
+    const matched = new Map();
+    for (const t of qt) {
+      // مطابقة كاملة + مطابقة بالبادئة للكلمات الطويلة
+      const keys = [t];
+      if (t.length >= 4) for (const k of this.post.keys()) if (k !== t && k.startsWith(t)) keys.push(k);
+      for (const key of keys) {
+        const arr = this.post.get(key);
+        if (!arr) continue;
+        const df = arr.length / 2;
+        const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5)) * (key === t ? 1 : 0.6);
+        for (let j = 0; j < arr.length; j += 2) {
+          const i = arr[j], tf = arr[j + 1];
+          const s = idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * this.lens[i]) / this.avg)));
+          scores.set(i, (scores.get(i) || 0) + s);
+          if (!matched.has(i)) matched.set(i, new Set());
+          matched.get(i).add(t);
+        }
+      }
+    }
+    const nq = norm(query).trim();
+    const out = [];
+    for (const [i, s0] of scores) {
+      const a = this.docs[i];
+      if (docIds && !docIds.has(a.docId)) continue;
+      let s = s0;
+      const cover = matched.get(i).size / qt.length;
+      s *= 0.6 + cover; // مكافأة تغطية كلمات الاستعلام
+      for (const t of qt) if (this.titleTok[i].has(t)) s += 0.4;
+      if (nq.length > 6 && this.normTexts[i].includes(nq)) s *= 1.5;
+      if (boostDocs && boostDocs.has(a.docId)) s *= 1.35;
+      out.push({ article: a, score: s, terms: [...matched.get(i)] });
+    }
+    out.sort((x, y) => y.score - x.score);
+    return out.slice(0, limit);
+  }
+}
+
+// إبراز كلمات البحث داخل نص معروض (بعد الهروب من HTML)
+export function highlight(escapedText, terms) {
+  if (!terms || !terms.length) return escapedText;
+  const words = escapedText.split(/([\p{L}\p{N}ً-ٰٟ]+)/u);
+  const set = new Set(terms);
+  return words.map((w) => {
+    if (!/[\p{L}\p{N}]/u.test(w)) return w;
+    const s = stem(norm(w));
+    for (const t of set) if (s === t || (t.length >= 4 && s.startsWith(t))) return `<mark>${w}</mark>`;
+    return w;
+  }).join("");
+}

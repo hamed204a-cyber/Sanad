@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سَنَد — التكييف النظامي الصحي</title>
+<meta name="claude:search" content="تكييف نظامي لشكاوى ومواضيع صحية وفق لوائح وزارة الصحة السعودية مع إحالات المواد وتصدير Word وPDF">
+<meta name="theme-color" content="#00817a">
+<meta name="description" content="تكييف نظامي للوقائع وفق الأنظمة واللوائح الصحية، يعمل على كل الأجهزة وبدون إنترنت">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="سَنَد">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="" width="32" height="32">
+    <div>
+      <strong>سَنَد</strong>
+      <small>التكييف النظامي للأنظمة الصحية</small>
+    </div>
+  </div>
+  <span id="net" class="net" title="حالة الاتصال"></span>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button data-view="tayyeef" class="active"><span class="ico">⚖</span><span>تكييف</span></button>
+  <button data-view="library"><span class="ico">📚</span><span>المكتبة</span></button>
+  <button data-view="history"><span class="ico">🗂</span><span>المحفوظات</span></button>
+  <button data-view="settings"><span class="ico">⚙</span><span>الإعدادات</span></button>
+</nav>
+
+<main>
+  <!-- ========== التكييف ========== -->
+  <section id="view-tayyeef" class="view active">
+    <div class="card">
+      <div class="row between intake-head">
+        <label for="facts" class="lbl">الواقعة أو الموضوع</label>
+        <div class="row wrap" style="margin:0">
+          <label class="btn-like">📷 تصوير شكوى ورقية<input id="cmp-camera" type="file" accept="image/*" capture="environment" hidden></label>
+          <label class="btn-like">📄 رفع شكوى (صورة / PDF)<input id="cmp-file" type="file" accept="image/*,application/pdf" multiple hidden></label>
+        </div>
+      </div>
+      <div id="cmp-panel" class="cmp-panel" hidden>
+        <div id="cmp-thumbs" class="thumbs"></div>
+        <label class="chk"><input type="checkbox" id="cmp-copytext" checked> نسخ محتوى الورقة نصاً إلى خانة الواقعة (قابل للتعديل)</label>
+        <label class="chk"><input type="checkbox" id="cmp-attach" checked> إرفاق الشكوى كما هي (صورة الورقة) في المذكرة النهائية</label>
+        <div class="row wrap"><button id="cmp-read" class="primary">قراءة الشكوى وتصنيفها</button><button id="cmp-clear">إزالة الشكوى</button></div>
+        <p id="cmp-status" class="hint"></p>
+      </div>
+      <textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea>
+      <div class="row">
+        <button id="btn-search" class="primary">ابحث في الأنظمة</button>
+        <select id="doc-filter" aria-label="تصفية حسب النظام"><option value="">كل الأنظمة واللوائح</option></select>
+      </div>
+      <div id="cls" class="cls" hidden></div>
+      <p id="lib-loading" class="hint" hidden>⏳ جاري تجهيز مكتبة الأنظمة على هذا الجهاز (أول مرة فقط)...</p>
+      <p id="lib-empty" class="hint warn" hidden>المكتبة فارغة. أضف الأنظمة واللوائح من تبويب «المكتبة» أولاً.</p>
+    </div>
+
+    <div id="results-wrap" class="card" hidden>
+      <div class="row between">
+        <h3>المواد ذات الصلة</h3>
+        <small id="results-meta" class="muted"></small>
+      </div>
+      <p class="hint">المواد المحددة ✓ هي التي سيُبنى عليها التكييف. عدّل الاختيار حسب الحاجة.</p>
+      <div id="results"></div>
+      <div class="row">
+        <input id="extra-q" type="search" placeholder="بحث إضافي (مثلاً: العقوبة، اللجنة المختصة)">
+        <button id="btn-extra">أضف نتائج</button>
+      </div>
+      <div class="row sticky-actions">
+        <button id="btn-ai" class="primary">✦ صياغة التكييف بالذكاء الاصطناعي</button>
+        <button id="btn-offline">قالب تكييف (بدون إنترنت)</button>
+      </div>
+      <p id="ai-hint" class="hint"></p>
+      <details class="free-box">
+        <summary>✦ صياغة مجانية بدون مفتاح API</summary>
+        <ol class="hint">
+          <li>اضغط «نسخ طلب التكييف».</li>
+          <li>افتح claude.ai (الحساب المجاني يكفي) والصق الطلب في محادثة جديدة.</li>
+          <li>انسخ الرد كاملاً والصقه هنا، ثم اضغط «اعتماد الرد». يتحقق التطبيق من الإحالات تلقائياً.</li>
+        </ol>
+        <button id="btn-copy-prompt">نسخ طلب التكييف</button>
+        <div id="paste-wrap" hidden>
+          <textarea id="paste-result" rows="6" placeholder="الصق رد الذكاء الاصطناعي هنا"></textarea>
+          <button id="btn-paste-apply" class="primary">اعتماد الرد</button>
+        </div>
+      </details>
+    </div>
+
+    <div id="output-wrap" class="card" hidden>
+      <div class="row between">
+        <h3>مذكرة التكييف</h3>
+        <small id="out-meta" class="muted"></small>
+      </div>
+      <div id="verify" class="verify" hidden></div>
+      <div id="output" class="memo"></div>
+      <textarea id="output-edit" class="memo-edit" hidden></textarea>
+      <div class="row wrap">
+        <button id="btn-stop" hidden>إيقاف</button>
+        <button id="btn-edit">تعديل</button>
+        <button id="btn-copy">نسخ</button>
+        <button id="btn-save">حفظ</button>
+        <button id="btn-final" class="primary">🖨 الطباعة النهائية</button>
+        <button id="btn-word">Word</button>
+        <button id="btn-pdf">PDF</button>
+      </div>
+      <p class="hint small">المذكرة مساعدة قانونية مبنية على النصوص المخزنة في المكتبة؛ تحقّق من سريان النصوص وتعديلاتها قبل الاعتماد الرسمي.</p>
+    </div>
+  </section>
+
+  <!-- ========== المكتبة ========== -->
+  <section id="view-library" class="view">
+    <div class="card">
+      <div class="row between"><h3>الأنظمة واللوائح</h3><small id="lib-stats" class="muted"></small></div>
+      <div id="docs"></div>
+    </div>
+    <div class="card">
+      <h3>إضافة نظام أو لائحة</h3>
+      <p class="hint">أي نظام أو لائحة أو تعميم تضيفه هنا يُقرأ ويُرقّم بالمواد ويدخل في البحث والتكييف فوراً. الملفات المصوّرة تُقرأ ضوئياً داخل الجهاز.</p>
+      <div class="grid2">
+        <label>اسم النظام / اللائحة<input id="imp-title" placeholder="مثال: نظام مزاولة المهن الصحية"></label>
+        <label>أداة الإصدار (اختياري)<input id="imp-ref" placeholder="مثال: المرسوم الملكي رقم (م/59) وتاريخ 4/11/1426هـ"></label>
+      </div>
+      <label class="file">
+        <input id="imp-file" type="file" accept=".pdf,.docx,.txt,.md,image/*" multiple>
+        <span>اختر ملف PDF أو Word أو نص أو صورة — يُقسَّم إلى مواد ويُضاف للبحث تلقائياً</span>
+      </label>
+      <details><summary>أو الصق النص مباشرة</summary>
+        <textarea id="imp-text" rows="8" placeholder="الصق نص النظام كاملاً هنا (كل مادة تبدأ بسطر: المادة الأولى / المادة (1) ...)"></textarea>
+        <button id="imp-parse-text">تحليل النص</button>
+      </details>
+      <p id="imp-status" class="hint"></p>
+      <div id="imp-preview" hidden>
+        <p id="imp-summary"></p>
+        <ol id="imp-list" class="imp-list"></ol>
+        <div class="row"><button id="imp-save" class="primary">حفظ في المكتبة</button><button id="imp-cancel">إلغاء</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== المحفوظات ========== -->
+  <section id="view-history" class="view">
+    <div class="card">
+      <h3>المذكرات المحفوظة</h3>
+      <div id="history"></div>
+    </div>
+  </section>
+
+  <!-- ========== الإعدادات ========== -->
+  <section id="view-settings" class="view">
+    <div class="card">
+      <h3>الصياغة التلقائية (اختيارية — يحتاج إنترنت)</h3>
+      <p class="hint">التطبيق مجاني بالكامل. هذا الخيار فقط يتطلب مفتاح API بالدفع حسب الاستخدام (ليس اشتراكاً). إن لم ترغب به استخدم «الصياغة المجانية» من شاشة التكييف أو القالب.</p>
+      <label>مفتاح Anthropic API
+        <input id="set-key" type="password" autocomplete="off" placeholder="sk-ant-...">
+      </label>
+      <label>النموذج
+        <select id="set-model">
+          <option value="claude-opus-5-5">Claude Opus 5.5 — الأدق (موصى به)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — أسرع وأرخص</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 — الأرخص</option>
+        </select>
+      </label>
+      <label>عدد المواد المرسلة افتراضياً
+        <input id="set-topk" type="number" min="1" max="40" value="4">
+      </label>
+      <div class="row"><button id="set-save" class="primary">حفظ</button><button id="set-clear-key">حذف المفتاح</button></div>
+      <p class="hint small">يُحفظ المفتاح على هذا الجهاز فقط، ولا يُرسل إلا إلى خوادم Anthropic عند طلب الصياغة. يُرسل مع كل طلب: الواقعة والمواد المختارة فقط.</p>
+    </div>
+    <div class="card">
+      <h3>بيانات المذكرة النهائية</h3>
+      <div class="grid2">
+        <label>اسم المُعِد<input id="set-author" placeholder="يظهر في المذكرة المطبوعة"></label>
+        <label>الجهة / الإدارة (اختياري)<input id="set-org" placeholder="مثال: الإدارة القانونية"></label>
+      </div>
+      <button id="set-save2" class="primary">حفظ</button>
+    </div>
+    <div class="card">
+      <h3>خط المذكرات (Sakkal Majalla)</h3>
+      <p class="hint">يُستخدم الخط تلقائياً إن كان مثبتاً على الجهاز (مثل ويندوز). على الجوال: اختر ملف الخط <b>majalla.ttf</b> مرة واحدة ويبقى محفوظاً على هذا الجهاز دائماً.</p>
+      <div class="row wrap">
+        <label class="btn-like">اختيار ملف الخط<input id="set-font" type="file" accept=".ttf,.otf,font/ttf,font/otf" hidden></label>
+        <button id="set-font-clear">إزالة الخط المحفوظ</button>
+      </div>
+      <p id="font-status" class="hint"></p>
+    </div>
+    <div class="card">
+      <h3>النسخ الاحتياطي والنقل بين الأجهزة</h3>
+      <p class="hint">كل جهاز يحفظ بياناته محلياً. لنقل مكتبتك ومحفوظاتك لجهاز آخر: صدّر نسخة هنا، ثم استوردها على الجهاز الآخر.</p>
+      <div class="row wrap">
+        <button id="bk-export">تصدير نسخة احتياطية</button>
+        <label class="btn-like">استيراد نسخة<input id="bk-import" type="file" accept=".json" hidden></label>
+        <button id="bk-bundled">إعادة تحميل المكتبة المدمجة</button>
+      </div>
+      <p id="bk-status" class="hint"></p>
+    </div>
+    <div class="card">
+      <h3>تثبيت التطبيق</h3>
+      <ul class="install">
+        <li><b>آيفون / آيباد:</b> افتح الرابط في Safari ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية».</li>
+        <li><b>أندرويد:</b> افتح الرابط في Chrome ← القائمة ⋮ ← «تثبيت التطبيق».</li>
+        <li><b>ويندوز / ماك:</b> افتح الرابط في Chrome أو Edge ← أيقونة التثبيت في شريط العنوان. وفي Safari على ماك: ملف ← «إضافة إلى Dock».</li>
+      </ul>
+      <button id="btn-install" class="primary" hidden>تثبيت الآن</button>
+      <p class="hint small" id="version-line"></p>
+    </div>
+    <div class="card about">
+      <h3>حول التطبيق</h3>
+      <p><b>سَنَد</b> — التكييف النظامي للأنظمة واللوائح الصحية.</p>
+      <p>فكرة وتنفيذ / <b>مشاعل محمد العنزي</b><br>فرع وزارة الصحة بحفر الباطن — الإدارة المساعدة للأداء والالتزام</p>
+      <p class="hint small">جميع الحقوق محفوظة © ٢٠٢٦. المكتبة المدمجة مأخوذة من مرفقات اللائحة التنفيذية لنظام المؤسسات الصحية الخاصة المنشورة على موقع وزارة الصحة، والمرجع النهائي هو النصوص الرسمية.</p>
+    </div>
+  </section>
+</main>
+
+<!-- نافذة عرض المادة -->
+<dialog id="art-dialog">
+  <form method="dialog">
+    <h3 id="art-title"></h3>
+    <p id="art-doc" class="muted"></p>
+    <div id="art-text" class="art-text"></div>
+    <div class="row"><button id="art-copy" type="button">نسخ النص</button><button value="close" class="primary">إغلاق</button></div>
+  </form>
+</dialog>
+
+<!-- معاينة المذكرة النهائية -->
+<dialog id="final-dialog" class="final-dialog">
+  <div class="final-bar">
+    <b>المعاينة النهائية</b>
+    <div class="row wrap" style="margin:0">
+      <button id="fd-print" class="primary">طباعة</button>
+      <button id="fd-pdf">حفظ PDF</button>
+      <button id="fd-word">حفظ Word</button>
+      <button id="fd-close">إغلاق</button>
+    </div>
+  </div>
+  <div class="paper-wrap"><div id="fd-paper" class="paper"></div></div>
+</dialog>
+<div id="pdf-stage" aria-hidden="true"></div>
+
+<footer class="app-foot">
+  <div>جميع الحقوق محفوظة © ٢٠٢٦</div>
+  <div>فكرة وتنفيذ / <b>مشاعل محمد العنزي</b></div>
+  <div>فرع وزارة الصحة بحفر الباطن — الإدارة المساعدة للأداء والالتزام</div>
+</footer>
+
+<div id="toast" class="toast" role="status"></div>
+<div id="print-area" class="memo"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
