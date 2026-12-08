@@ -391,3 +391,61 @@ button, .btn-like, .tabs button, .qs-chips button,
   font-family: var(--font); font-synthesis: auto;
 }
 .memo h1, .memo h2, .memo h3, .memo h4, .final-doc h2, .final-doc h3, .final-doc h4, .final-doc .fd-title { font-weight: 700; }
+/* ===== المذكرة النهائية / PDF — تصميم رسمي (1.9.0) ===== */
+.final-doc { font-size: 19px; line-height: 1.85; color: #1b2422; }
+.final-doc .fd-lh { display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 4px 0 14px; border-bottom: 2px solid #0f6e69; position: relative; }
+.final-doc .fd-lh::after { content: ""; position: absolute; inset-inline: 0; bottom: -6px; border-bottom: 1px solid #8cc56a; }
+.final-doc .lh-brand { display: flex; flex-direction: column; line-height: 1.35; }
+.final-doc .lh-logo { font-family: var(--display); font-size: 34px; color: #0f6e69; line-height: 1.1; }
+.final-doc .lh-tag { font-size: 14px; color: #5b6b68; }
+.final-doc .lh-org { font-size: 15px; color: #1d4f91; font-weight: 700; }
+.final-doc .lh-info { display: grid; gap: 4px; font-size: 15px; line-height: 1.5; }
+.final-doc .lh-info div { display: flex; gap: 8px; align-items: baseline; }
+.final-doc .lh-info b { color: #0f6e69; min-width: 74px; font-weight: 700; }
+.final-doc .lh-info span { color: #1b2422; }
+.final-doc .fd-head { text-align: center; padding: 22px 0 12px; }
+.final-doc .fd-title { font-family: var(--display) !important; font-weight: 400 !important; font-size: 32px; color: #1d4f91;
+  display: inline-block; padding: 0 22px 6px; border-bottom: 3px double #8cc56a; }
+.final-doc table.fd-meta { width: 100%; border-collapse: collapse; margin: 6px 0 18px; font-size: 17px; border: 1px solid #cfe0de; }
+.final-doc .fd-meta th { width: 130px; text-align: start; vertical-align: top; background: #edf6f5; color: #0f6e69; font-weight: 700;
+  padding: 6px 12px; border: 1px solid #cfe0de; white-space: nowrap; }
+.final-doc .fd-meta td { padding: 6px 12px; border: 1px solid #cfe0de; line-height: 1.6; }
+.final-doc .fd-body h2, .final-doc .fd-body h3, .final-doc .fd-body h4, .final-doc .fd-annex h3, .final-doc .fd-attach h3 {
+  font-family: var(--display) !important; font-weight: 400 !important; font-size: 21px; color: #0f5e5a; line-height: 1.5;
+  background: linear-gradient(to left, #e3f1ef, #f7fbfa 70%, #fff); border: none; border-inline-start: 5px solid #0f6e69;
+  border-radius: 4px; padding: 5px 14px; margin: 22px 0 10px; }
+.final-doc p { margin: 4px 0 8px; text-align: justify; }
+.final-doc li { padding-inline-start: 24px; margin: 6px 0; text-align: justify; }
+.final-doc ul > li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: #6ab04c; right: 4px; top: .8em; }
+.final-doc sup.fn, .final-doc .fn { font-family: var(--font); font-size: 12px; color: #0f6e69; }
+.final-doc .fd-annex { margin-top: 26px; }
+.final-doc .annex-item { margin: 10px 0; padding: 8px 14px 6px; border: 1px solid #dbe7e5; border-radius: 8px; background: #fafcfc; font-size: 16.5px; line-height: 1.75; }
+.final-doc .annex-item .ai-head { display: flex; gap: 10px; align-items: flex-start; color: #1d4f91; }
+.final-doc .annex-item .ai-head .fn { flex: none; min-width: 24px; height: 24px; margin-top: 3px; border-radius: 50%; background: #0f6e69; color: #fff;
+  font-size: 13px; line-height: 24px; text-align: center; }
+.final-doc .annex-item p { margin: 4px 34px 0 0; color: #2b3634; }
+.final-doc .fd-sig { margin: 36px 0 0 0; margin-inline-start: auto; width: 340px; max-width: 100%; gap: 16px;
+  padding: 14px 18px; border: 1px solid #cfe0de; border-radius: 10px; background: #fbfdfd; }
+.final-doc .sig-row { align-items: baseline; }
+.final-doc .sig-row b { color: #0f6e69; min-width: 60px; }
+.final-doc .sig-row span { border-bottom: 1px dotted #8a9895; }
+.final-doc .fd-foot { margin-top: 30px; border-top: 2px solid #0f6e69; padding-top: 8px; }
+.final-doc .fd-disc { margin: 0; border: none; padding: 0; font-size: 13.5px; line-height: 1.7; color: #5b6b68; text-align: center; }
+.final-doc .fd-credit { font-size: 12.5px; color: #8a9895; margin-top: 2px; }
+#pdf-stage .final-doc { padding: 0 54px; }
+/* شريط التبويبات: أيقونات خطية موحّدة وأسماء لا تُقص */
+.tabs button { min-width: 0; font-size: .78rem; white-space: nowrap; padding: 7px 2px 9px; gap: 3px; }
+.tabs button > span { overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tabs button svg.ico { width: 24px; height: 24px; padding: 3px 14px; box-sizing: content-box; border-radius: 99px; }
+.tabs button.active svg.ico { background: var(--brand-soft); padding: 3px 14px; }
+@media (min-width: 900px) { .tabs button svg.ico { width: 20px; height: 20px; padding: 0; } .tabs button.active svg.ico { background: none; padding: 0; } .tabs button { font-size: .95rem; padding: 8px 18px; } }
+/* اعتماد التطبيق: كل جزء في سطر مستقل وبالتوسيط */
+.credit-block { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; margin: 14px 0; padding: 12px 10px;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); line-height: 1.6; }
+.credit-block .cb-lbl { font-size: .85rem; color: var(--muted); }
+.credit-block .cb-name { font-size: 1.15rem; margin-bottom: 4px; }
+.about .hint.small { text-align: center; }
+.app-foot div { text-align: center; }
+.final-doc .fd-credit { text-align: center; line-height: 1.6; }
+.final-doc .fd-credit b { color: #5b6b68; }

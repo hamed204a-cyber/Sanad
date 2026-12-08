@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.9";
+const APP_VERSION = "1.9.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -752,14 +752,20 @@ function buildFinalModel() {
 }
 
 function finalHtml(model) {
+  const meta = Object.fromEntries(model.meta);
+  const rest = model.meta.filter(([k, v]) => v && k !== "رقم المذكرة" && k !== "التاريخ");
   return `<div class="final-doc">
-    <div class="fd-head"><div class="fd-title">${esc(model.title)}</div>${model.subtitle ? `<div class="fd-sub">${esc(model.subtitle)}</div>` : ""}</div>
-    <div class="fd-meta">${model.meta.filter(([, v]) => v).map(([k, v]) => `<div class="meta-row"><b>${esc(k)}:</b> ${esc(v)}</div>`).join("")}</div>
+    <div class="fd-lh">
+      <div class="lh-brand"><span class="lh-logo">سَنَد</span><span class="lh-tag">التكييف النظامي للأنظمة الصحية</span>${model.subtitle ? `<span class="lh-org">${esc(model.subtitle)}</span>` : ""}</div>
+      <div class="lh-info"><div><b>رقم المذكرة</b><span>${esc(meta["رقم المذكرة"] || "")}</span></div><div><b>التاريخ</b><span>${esc(meta["التاريخ"] || "")}</span></div></div>
+    </div>
+    <div class="fd-head"><div class="fd-title">${esc(model.title)}</div></div>
+    ${rest.length ? `<table class="fd-meta">${rest.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
     <div class="fd-body">${renderMarkdown(model.md)}</div>
-    ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><b><span class="fn">[${a.n}]</span> ${esc(a.head)}</b><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
-    <div class="fd-sig">${model.signature.map(([k, v]) => `<div class="sig-row"><b>${esc(k)}:</b> <span>${v ? esc(v) : ""}</span></div>`).join("")}</div>
-    <p class="fd-disc">${esc(model.disclaimer)}</p>
-    <p class="fd-credit">${esc(model.credit)}</p>
+    ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><div class="ai-head"><span class="fn">${a.n}</span><b>${esc(a.head)}</b></div><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
+    <div class="fd-sig">${model.signature.map(([k, v]) => `<div class="sig-row"><b>${esc(k)}</b><span>${v ? esc(v) : ""}</span></div>`).join("")}</div>
+    <div class="fd-foot"><p class="fd-disc">${esc(model.disclaimer)}</p>
+    <div class="fd-credit"><div>تطبيق «سَنَد» — جميع الحقوق محفوظة © 2026 — فكرة وتنفيذ / <b>مشاعل محمد العنزي</b></div><div>فرع وزارة الصحة بحفر الباطن</div><div>الإدارة المساعدة للأداء والالتزام</div></div></div>
     ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
   </div>`;
 }
