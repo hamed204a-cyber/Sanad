@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.6";
+const APP_VERSION = "1.8.7";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -409,8 +409,12 @@ $("#btn-search").addEventListener("click", () => {
   if (!state.articles.length) return toast("المكتبة فارغة — أضف الأنظمة أولاً");
   runSearch(q);
   showClassification(q);
-  $("#results-wrap").hidden = false;
+  $("#results-wrap").hidden = false; $("#ty-home").hidden = true;
   $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$("#ty-home .ty-chips").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("#facts").value = b.dataset.q; $("#btn-search").click();
 });
 $("#scope-note").addEventListener("click", (e) => {
   const b = e.target.closest("[data-scope]"); if (!b) return;
