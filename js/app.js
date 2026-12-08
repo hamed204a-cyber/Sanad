@@ -3,9 +3,10 @@ import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
 import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor } from "./classify.js";
+import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.4.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -106,9 +107,10 @@ async function loadLibrary() {
   state.index.build(arts, new Map(docs.map((d) => [d.id, d.title])));
   $("#lib-empty").hidden = arts.length > 0;
   const sel = $("#doc-filter"), cur = sel.value;
-  sel.innerHTML = `<option value="">كل الأنظمة واللوائح (${docs.length})</option>` +
+  sel.innerHTML = `<option value="">كل الأنظمة والمرفقات (${docs.length}) — الأقرب للمخالفة أولاً</option>` +
+    `<option value="__wide">بحث شامل في كل الأنظمة والمرفقات (بلا أولوية)</option>` +
     docs.sort((a, b) => a.title.localeCompare(b.title, "ar")).map((d) => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join("");
-  sel.value = state.docs.has(cur) ? cur : "";
+  sel.value = cur === "__wide" || state.docs.has(cur) ? cur : "";
 }
 
 async function loadBundled(force = false) {
@@ -248,28 +250,53 @@ $("#imp-save").addEventListener("click", async () => {
 $("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp-preview").hidden = true; nextImport(); });
 
 /* ---------------- البحث ---------------- */
-function runSearch(q, append = false) {
-  const filter = $("#doc-filter").value;
+function runSearch(q, append = false, limit = 30) {
+  const sv = $("#doc-filter").value, wide = sv === "__wide", filter = wide ? "" : sv;
+  if (!append) { state.lastQ = q; state.limit = limit; }
   const cats = classify(q);
-  const boost = new Set(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => "annex-" + n), ...c.docs]));
-  let found = state.index.search(q, { limit: 30, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
+  // الشامل: كل الوثائق بوزن متساوٍ وعدد نتائج أكبر؛ الافتراضي: كل الوثائق مع تقديم الأنسب لنوع المخالفة
+  const ax = annexesFor(q).filter((n) => state.docs.has("annex-" + n)).slice(0, 4);
+  let boost = null;
+  if (!wide) {
+    boost = new Map(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => ["annex-" + n, 1.35]), ...c.docs.map((d) => [d, 1.35])]));
+    for (const n of ax) boost.set("annex-" + n, 1.7); // المرفق الخاص بالنشاط المذكور في الواقعة
+  }
+  let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
   const pinned = pinsFor(cats)
     .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))
     .filter((a) => a && (!filter || a.docId === filter));
-  const pinIds = new Set(pinned.map((a) => a.id));
-  if (!append && pinned.length) found = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true })), ...found.filter((r) => !pinIds.has(r.article.id))];
+  // أقرب مادة من كل مرفق مختص بالنشاط (حتى لو لم تتصدر الترتيب العام)
+  const picks = [];
+  if (!append) for (const [i, n] of ax.slice(0, 3).entries()) {
+    const id = "annex-" + n;
+    if (filter && filter !== id) continue;
+    const hit = state.index.search(q, { limit: 2, docIds: new Set([id]) });
+    const arts = hit.length ? hit.filter((h, j) => j === 0 || h.score >= hit[0].score * 0.8) : [];
+    const list = arts.length ? arts : [{ article: state.articles.find((a) => a.docId === id), terms: [] }];
+    for (const [j, h] of list.entries()) if (h.article) picks.push({ article: h.article, score: null, terms: h.terms || [], pinned: true, annex: true, onDef: i < 2 && j === 0 && arts.length > 0 });
+  }
+  // مرفق نشاط بلا مواد نظامية مثبّتة: تُقترح مادة العقوبة العامة في نظام المؤسسات الصحية الخاصة (غير محددة؛ للمراجعة)
+  if (picks.length && !pinned.some((a) => a.docId.startsWith("law-")) && (!filter || filter === "law-phi")) {
+    const p21 = state.articles.find((a) => a.docId === "law-phi" && a.num === 21);
+    if (p21) picks.push({ article: p21, score: null, terms: [], pinned: true, penalty: true, onDef: false });
+  }
+  const pinIds = new Set([...pinned.map((a) => a.id)]);
+  const all = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: true })), ...picks.filter((p) => !pinIds.has(p.article.id) && pinIds.add(p.article.id))];
+  if (!append && all.length) found = [...all, ...found.filter((r) => !pinIds.has(r.article.id))];
   if (!append) {
     const k = settings.topk;
     // تحديد الأقرب صلة فقط افتراضياً (حتى لا يتشعب التكييف إلى ما لا يخدم الشكوى)
     const rest = found.filter((r) => !r.pinned);
     const top = rest[0]?.score || 0;
-    const restOn = new Set(rest.filter((r, i) => i < Math.max(1, k - pinned.length) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
-    state.results = found.map((r) => ({ ...r, on: !!r.pinned || restOn.has(r.article.id) }));
+    const used = found.filter((r) => r.pinned && r.onDef).length;
+    const restOn = new Set(rest.filter((r, i) => i < Math.max(1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
+    state.results = found.map((r) => ({ ...r, on: r.pinned ? !!r.onDef : restOn.has(r.article.id) }));
   } else {
     const have = new Set(state.results.map((r) => r.article.id));
     const add = found.filter((r) => !have.has(r.article.id)).slice(0, 10).map((r, i) => ({ ...r, on: i < 3 }));
-    state.results.push(...add);
+    // ما يُضاف من البحث الإضافي يظهر أولاً حتى لا يضيع أسفل القائمة
+    state.results = state.results.filter((r) => r.pinned).concat(add, state.results.filter((r) => !r.pinned));
     toast(add.length ? `أُضيفت ${add.length} نتيجة` : "لا نتائج جديدة");
   }
   renderResults();
@@ -285,20 +312,46 @@ $("#btn-search").addEventListener("click", () => {
   $("#results-wrap").hidden = false;
   $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
 });
+$("#scope-note").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-scope]"); if (!b) return;
+  $("#doc-filter").value = b.dataset.scope; $("#btn-search").click();
+});
+$("#btn-more").addEventListener("click", () => {
+  if (!state.lastQ) return;
+  const keep = new Map(state.results.map((r) => [r.article.id, r.on])), n = state.results.length;
+  runSearch(state.lastQ, false, (state.limit || 30) + 30);
+  state.results.forEach((r) => { if (keep.has(r.article.id)) r.on = keep.get(r.article.id); else r.on = false; });
+  renderResults();
+  toast(state.results.length > n ? `أُضيفت ${state.results.length - n} نتيجة (غير محددة)` : "لا توجد نتائج أخرى");
+});
 $("#btn-extra").addEventListener("click", () => { const q = $("#extra-q").value.trim(); if (q) runSearch(q, true); });
 $("#extra-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-extra").click(); });
+
+function scopeNote() {
+  const v = $("#doc-filter").value;
+  const counts = new Map();
+  for (const r of state.results) counts.set(r.article.docId, (counts.get(r.article.docId) || 0) + 1);
+  const from = [...counts].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(state.docs.get(id)?.title.replace(/:.*/, "") || id)} (${n})`).join("، ");
+  const scope = v === "__wide" ? "بحث شامل في كل الأنظمة والمرفقات (" + state.docs.size + ")"
+    : v ? "«" + esc(state.docs.get(v)?.title || v) + "» فقط"
+    : "كل الأنظمة والمرفقات (" + state.docs.size + ")، مع تقديم الأقرب لنوع المخالفة";
+  $("#scope-note").innerHTML = `<b>نطاق البحث:</b> ${scope}${v ? ' <button type="button" class="annex" data-scope="">ابحث في الكل</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث شامل بلا أولوية</button>'}`
+    + (from ? `<div class="muted">النتائج من: ${from}</div>` : "");
+}
 
 function renderResults() {
   const box = $("#results");
   const sel = state.results.filter((r) => r.on).length;
   $("#results-meta").textContent = `${state.results.length} نتيجة · المحدد ${sel}`;
+  scopeNote();
+  $("#btn-more").hidden = !state.results.length;
   if (!state.results.length) { box.innerHTML = `<p class="hint">لا توجد مواد مطابقة. جرّب كلمات أخرى أو صياغة أبسط.</p>`; return; }
   box.innerHTML = state.results.map((r, i) => {
     const d = state.docs.get(r.article.docId);
     return `<div class="res ${r.on ? "on" : ""}" data-i="${i}">
       <input type="checkbox" ${r.on ? "checked" : ""} aria-label="اختيار المادة">
       <div class="body">
-        <div class="head"><b>${esc(articleLabel(r.article))}</b><span class="doc">${esc(d?.title || "")}</span></div>
+        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة — راجِعها</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
         <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
         <button class="more" type="button">عرض النص كاملاً</button>
       </div></div>`;
@@ -715,12 +768,14 @@ function showClassification(text) {
   const res = classify(text);
   const box = $("#cls");
   state.category = res[0] || null;
-  if (!res.length) { box.hidden = true; return; }
-  const annexBtns = [...new Set(res.flatMap((r) => r.annexes))]
-    .filter((n) => state.docs.has("annex-" + n))
-    .map((n) => `<button type="button" class="annex" data-doc="annex-${n}">المرفق ${n}</button>`).join("");
-  box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
-    ${annexBtns ? `<div style="margin-top:4px"><b>ابحث في:</b> ${annexBtns}<button type="button" class="annex" data-doc="">كل الأنظمة</button></div>` : ""}`;
+  const act = annexesFor(text).filter((n) => state.docs.has("annex-" + n)).slice(0, 4);
+  const short = (n) => esc((state.docs.get("annex-" + n)?.title || "").replace(/^المرفق \(\d+\):\s*/, "").slice(0, 34));
+  const annexBtns = [...new Set([...act, ...res.flatMap((r) => r.annexes)])]
+    .filter((n) => state.docs.has("annex-" + n)).slice(0, 8)
+    .map((n) => `<button type="button" class="annex${act.includes(n) ? " act" : ""}" data-doc="annex-${n}" title="${short(n)}">المرفق ${n}${act.includes(n) ? " · " + short(n) : ""}</button>`).join("");
+  if (!res.length && !act.length) { box.hidden = true; return; }
+  box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.length ? "" : "—"}${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
+    <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بحث شامل</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
   box.hidden = false;
 }
 

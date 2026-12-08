@@ -236,7 +236,7 @@ export class SearchIndex {
       s *= 0.6 + cover; // مكافأة تغطية كلمات الاستعلام
       for (const t of qt) if (this.titleTok[i].has(t)) s += 0.4;
       if (nq.length > 6 && this.normTexts[i].includes(nq)) s *= 1.5;
-      if (boostDocs && boostDocs.has(a.docId)) s *= 1.35;
+      if (boostDocs) { const f = boostDocs instanceof Map ? boostDocs.get(a.docId) : boostDocs.has(a.docId) ? 1.35 : 0; if (f) s *= f; }
       for (const p of phrases) if (p.a.test(this.normTexts[i])) s *= 2;
       if (a.docId.startsWith("law-")) s *= 1.25; // النص النظامي الأصل مقدَّم على المرفقات
       out.push({ article: a, score: s, terms: [...matched.get(i)] });

@@ -56,7 +56,7 @@
       <textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea>
       <div class="row">
         <button id="btn-search" class="primary">ابحث في الأنظمة</button>
-        <select id="doc-filter" aria-label="تصفية حسب النظام"><option value="">كل الأنظمة واللوائح</option></select>
+        <select id="doc-filter" aria-label="تصفية حسب النظام"><option value="">كل الأنظمة والمرفقات</option></select>
       </div>
       <div id="cls" class="cls" hidden></div>
       <p id="lib-loading" class="hint" hidden>⏳ جاري تجهيز مكتبة الأنظمة على هذا الجهاز (أول مرة فقط)...</p>
@@ -68,8 +68,10 @@
         <h3>المواد ذات الصلة</h3>
         <small id="results-meta" class="muted"></small>
       </div>
+      <div id="scope-note" class="cls"></div>
       <p class="hint">المواد المحددة ✓ هي التي سيُبنى عليها التكييف. عدّل الاختيار حسب الحاجة.</p>
       <div id="results"></div>
+      <button id="btn-more" type="button" hidden>عرض نتائج أكثر</button>
       <div class="row">
         <input id="extra-q" type="search" placeholder="بحث إضافي (مثلاً: العقوبة، اللجنة المختصة)">
         <button id="btn-extra">أضف نتائج</button>
