@@ -4,7 +4,7 @@ import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMar
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify } from "./classify.js";
 
-const APP_VERSION = "1.2.6";
+const APP_VERSION = "1.2.7";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -249,13 +249,22 @@ $("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp
 /* ---------------- البحث ---------------- */
 function runSearch(q, append = false) {
   const filter = $("#doc-filter").value;
-  const boost = new Set(classify(q).slice(0, 2).flatMap((c) => [...c.annexes.map((n) => "annex-" + n), ...c.docs]));
-  const found = state.index.search(q, { limit: 30, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
+  const cats = classify(q);
+  const boost = new Set(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => "annex-" + n), ...c.docs]));
+  let found = state.index.search(q, { limit: 30, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
+  // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
+  const pinned = (cats[0]?.pins || [])
+    .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))
+    .filter((a) => a && (!filter || a.docId === filter));
+  const pinIds = new Set(pinned.map((a) => a.id));
+  if (!append && pinned.length) found = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true })), ...found.filter((r) => !pinIds.has(r.article.id))];
   if (!append) {
     const k = settings.topk;
     // تحديد الأقرب صلة فقط افتراضياً (حتى لا يتشعب التكييف إلى ما لا يخدم الشكوى)
-    const top = found[0]?.score || 0;
-    state.results = found.map((r, i) => ({ ...r, on: i < k && (i === 0 || (r.score ?? top) >= top * 0.6) }));
+    const rest = found.filter((r) => !r.pinned);
+    const top = rest[0]?.score || 0;
+    const restOn = new Set(rest.filter((r, i) => i < Math.max(1, k - pinned.length) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
+    state.results = found.map((r) => ({ ...r, on: !!r.pinned || restOn.has(r.article.id) }));
   } else {
     const have = new Set(state.results.map((r) => r.article.id));
     const add = found.filter((r) => !have.has(r.article.id)).slice(0, 10).map((r, i) => ({ ...r, on: i < 3 }));
