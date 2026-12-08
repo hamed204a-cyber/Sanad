@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.6.2";
+const APP_VERSION = "1.7.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -294,9 +294,14 @@ function runSearch(q, append = false, limit = 30) {
     for (const [j, h] of list.entries()) if (h.article) picks.push({ article: h.article, score: null, terms: h.terms || [], pinned: true, annex: true, onDef: i < 2 && j === 0 && arts.length > 0 });
   }
   // مرفق نشاط بلا مواد نظامية مثبّتة: تُقترح مادة العقوبة العامة في نظام المؤسسات الصحية الخاصة (غير محددة؛ للمراجعة)
-  if (picks.length && !pinned.some((a) => a.docId.startsWith("law-")) && (!filter || filter === "law-phi")) {
+  if (picks.length && cats[0]?.id !== "pharmacy" && !pinned.some((a) => a.docId.startsWith("law-")) && (!filter || filter === "law-phi")) {
     const p21 = state.articles.find((a) => a.docId === "law-phi" && a.num === 21);
     if (p21) picks.push({ article: p21, score: null, terms: [], pinned: true, penalty: true, onDef: false });
+  }
+  // مخالفة صيدلية: مادة العقوبة في نظام المنشآت والمستحضرات الصيدلانية (للمراجعة)
+  if (!append && cats[0]?.id === "pharmacy" && cats[0].clear && (!filter || filter === "law-pharm")) {
+    const p37 = state.articles.find((a) => a.docId === "law-pharm" && a.num === 37);
+    if (p37 && !picks.some((p) => p.article === p37)) picks.push({ article: p37, score: null, terms: [], pinned: true, penalty: true, onDef: false });
   }
   // نوع مخالفة واضح بمرفقات خاصة به (مثل التبليغ ← مرفق الأمراض المعدية/المواليد): أقرب مادة منها إن لم يُلتقط مرفق
   const own = cats[0]?.clear && cats[0].annexes.length && cats[0].annexes.length <= 3 ? cats[0].annexes.map((n) => "annex-" + n).filter((id) => state.docs.has(id) && (!filter || filter === id)) : [];

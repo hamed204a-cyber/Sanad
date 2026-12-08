@@ -29,6 +29,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 export function articleLabel(a) {
   if (a.chunk) return `المقطع (${a.label})`;
   if (a.page) return `الصفحة (${a.label})`;
+  if (a.unit) return `${a.unit} (${a.label})`;
   return `المادة (${a.label})`;
 }
 
@@ -134,7 +135,7 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   const date = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   const title = (r) => (docs.get(r.article.docId) || {}).title || "";
   const name = (r) => `${articleLabel(r.article)} من ${title(r)}`;
-  const pen = refs.filter((r) => PENALTY_RE.test(r.article.text));
+  const pen = refs.filter((r) => !r.article.docId.startsWith("pol-") && PENALTY_RE.test(r.article.text));
   const nonPen = refs.filter((r) => !pen.includes(r));
   const primary = nonPen.filter((r) => !r.article.page);
   // الاشتراط المحدد من المرفق (بند بعينه يطابق الواقعة) هو الأساس المباشر للمخالفة
@@ -173,6 +174,8 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   const bodies = [];
   if (cat?.id === "malpractice") bodies.push("الهيئة الصحية الشرعية المختصة بالنظر في الأخطاء المهنية الصحية وفق المادة (الرابعة والثلاثين) من نظام مزاولة المهن الصحية");
   if (pen.some((r) => r.article.docId === "law-phi")) bodies.push("لجنة النظر في مخالفات نظام المؤسسات الصحية الخاصة المنصوص عليها في المادة (الخامسة والعشرين) من النظام");
+  if (pen.some((r) => r.article.docId === "law-pharm")) bodies.push("اللجان المكونة وفقاً لنظام المؤسسات الصحية الخاصة للنظر في مخالفات نظام المنشآت والمستحضرات الصيدلانية وفق المادة (السابعة والثلاثين) منه");
+  if (refs.some((r) => r.article.docId === "tbl-muni9")) bodies.push("أعضاء الالتزام المسمَّين لضبط المخالفات البلدية وفق جدول الجزاءات عن المخالفات البلدية (جدول 9)، دون تكرار ضبط المخالفة نفسها بنظام آخر");
   if (pen.some((r) => r.article.docId === "law-hp") || (cat?.id !== "malpractice" && refs.some((r) => r.article.docId === "law-hp") && !bodies.length)) bodies.push("لجنة مخالفات نظام مزاولة المهن الصحية المنصوص عليها في المادة (الثامنة والثلاثين) من النظام");
   const rec = bodies.length
     ? `إحالة الواقعة إلى ${bodies.join("، وإلى ")}${pen.length ? "، للنظر في إيقاع العقوبة المقررة" : ""}، مع إلزام المخالف بتصحيح الوضع فوراً.`
