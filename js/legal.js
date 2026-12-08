@@ -55,7 +55,9 @@ export function relevantExcerpt(text, facts, max = 2) {
   // الجمل المشوّهة (خلايا جداول «|»، أو أغلبها حروف لاتينية وأرقام) لا تُعرض ما دام غيرها مطابقاً
   const bad = (x) => (x.match(/\|/g) || []).length >= 2 || (x.match(/[\u0600-\u06FF]/g) || []).length / (x.replace(/\s/g, "").length || 1) < 0.6;
   const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size - (bad(x) ? 10 : 0) }));
-  const best = scored.filter((o) => o.s > 0).sort((a, b) => b.s - a.s).slice(0, max).sort((a, b) => a.i - b.i);
+  // جملة إضافية لا تُقتبس إلا إذا قاربت الأفضل صلةً بالواقعة (لا بند مجاور يشترك معها في «المريض» فقط)
+  const top = Math.max(0, ...scored.map((o) => o.s));
+  const best = scored.filter((o) => o.s > 0 && o.s >= top * 0.5).sort((a, b) => b.s - a.s).slice(0, max).sort((a, b) => a.i - b.i);
   if (!best.length) return sents[0] + " …";
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");
 }
@@ -187,7 +189,7 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
     for (const r of restPages) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
     for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
     charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
-    sanad = nonPen.map((r) => `- **${name(r)}**: «${withRule(r.article, relevantExcerpt(r.article.text, facts))}» [${r.ref}]`).join("\n");
+    sanad = nonPen.map((r) => `- **${name(r)}**: «${withRule(r.article, relevantExcerpt(r.article.text, cat?.hint ? facts + " " + cat.hint : facts))}» [${r.ref}]`).join("\n");
   }
   if (!sanad) sanad = "- المواد المحددة كلها مواد عقوبة، وهي واردة في القسم التالي.";
   const bodies = [];
