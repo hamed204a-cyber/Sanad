@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.2";
+const APP_VERSION = "1.7.3";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -915,7 +915,7 @@ function qsTidy(x, max) {
 }
 // ترتيب البحث السريع: الأقرب نصاً أولاً (جملة فيها أكثر كلمات البحث)، ثم الترتيب النظامي.
 // المواد العامة التي لا تحوي شيئاً من كلمات البحث لا تُعرض ما دام هناك نص مطابق.
-function quickRank(q, list, n = 5) {
+function quickRank(q, list, n = 5, targets = null) {
   const W = qsWant(q), clear = !!classify(q)[0]?.clear;
   const scored = list.map((o, k) => {
     // البند المحدد من المرفق إن كان بقوة أفضل جملة في الصفحة، وإلا فالجملة الأقرب نفسها
@@ -925,11 +925,12 @@ function quickRank(q, list, n = 5) {
     const sent = useClause ? cs : as;
     // الدرجة: الجملة أولاً، ثم وجود الكلمات في المادة كلها، مع ترجيح المرفق المختص والمواد الأساسية لنوع المخالفة
     const whole = qsCover(o.a.text, W);
-    const bonus = o.tag === "البند المنطبق" ? 0.3 : o.tag && clear ? 0.2 : o.tag ? 0.1 : 0;
-    return { ...o, clause: useClause ? o.clause : null, k, sent, cov: 0.75 * sent.s + 0.25 * whole + bonus - Math.min(0.08, sent.x.length / 4000) };
+    const bonus = (targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0) + (o.tag === "البند المنطبق" ? 0.3 : o.tag && clear ? 0.2 : o.tag ? 0.1 : 0);
+    return { ...o, clause: useClause ? o.clause : null, k, sent, tb: targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0, cov: 0.75 * sent.s + 0.25 * whole + bonus - Math.min(0.08, sent.x.length / 4000) };
   });
-  const top = Math.max(0, ...scored.map((o) => o.cov));
-  const keep = top > 0 ? scored.filter((o) => o.cov >= top * 0.6) : scored;
+  // حدّ الإبقاء يُحسب دون ترجيح المادة المقصودة بالمعنى، كي لا تُقصي بقية النتائج القريبة
+  const top = Math.max(0, ...scored.map((o) => o.cov - o.tb));
+  const keep = top > 0 ? scored.filter((o) => o.tb || o.cov >= top * 0.6) : scored;
   // عند التقارب: مادة الحظر قبل العقوبة، والنظام والمرفق قبل سياسة الإجراءات، ثم الترتيب النظامي
   const pen = (o) => (o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
   const band = (o) => Math.round(o.cov * 12);
@@ -951,13 +952,34 @@ function quickLabel(o) {
   if (c?.item) return (`البند (${c.item}) من `) + (c.art ? `المادة (${c.art}) من ${t}` : c.head ? `«${c.head}» — ${t}` : `${articleLabel(o.a)} من ${t}`);
   return `${articleLabel(o.a)} من ${t}`;
 }
+// معانٍ لا تُفهم من الألفاظ وحدها: «يعمل في عيادتين» = العمل في مؤسسة صحية أخرى غير المرخَّص عليها (الندب)
+const QS_PLACES = "(عياد|مستشف|مجمع|مستوصف|منشأ|منشا|مؤسس|مكان|جه|صيدلي|مركز)";
+const QS_EXPAND = [
+  // استشاري أو نائب أول في عدة مؤسسات: الحد الأقصى ثلاث (اللائحة م8/2-ب)
+  { re: new RegExp(`(استشاري|نائب اول|نائب أول)[^.]{0,30}((ثلاث|ثلاثة|اربع|أربع|خمس|عدة|عده|اكثر من|أكثر من) ?${QS_PLACES}|${QS_PLACES}\\S*(ين|تين))`),
+    add: "يجوز للطبيب الاستشاري أو الطبيب النائب أول العمل في ثلاث مؤسسات صحية كحد أقصى", target: [["reg-phi", 8]] },
+  { re: new RegExp(`(عيادتين|مستشفيين|مستشفين|مجمعين|مستوصفين|منشأتين|منشاتين|مؤسستين|مكانين|جهتين|صيدليتين|مركزين)|(اكثر|أكثر) من ${QS_PLACES}|(عياده|عيادة|مستشفى|مجمع|مستوصف|منشأة|مكان|جهة|صيدلية|مركز) (ثاني|ثانية|ثانيه|اخرى|أخرى|ثانٍ)|(ثلاث|ثلاثة|اربع|أربع|خمس|عدة|عده) ${QS_PLACES}`),
+    add: "تشغيل الممارس الصحي الذي لديه ترخيص مزاولة مهنة على مؤسسة صحية أخرى الندب", target: [["reg-phi", 8, /^(?!.*(صيدل|صيادل))/], ["reg-pharm", 10, /صيدل|صيادل/]] },
+];
+// يعيد البحث موسَّعاً بالمعنى، والمواد المقصودة به
+function qsExpand(q) {
+  let x = q; const targets = new Set();
+  for (const e of QS_EXPAND) if (e.re.test(q)) { x += " " + e.add; for (const [d, n, need] of e.target) if (!need || need.test(q)) targets.add(d + ":" + n); break; }
+  return { q: x, targets };
+}
 let qsTimer = null;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
   const q = state.index.correct(q0);
   state.qsQuery = q;
-  state.qs = quickRank(q, quickResults(q), 4);
+  const qx = qsExpand(q);
+  const list = quickResults(qx.q);
+  for (const id of qx.targets) {
+    const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n);
+    if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
+  }
+  state.qs = quickRank(qx.q, list, 4, qx.targets);
   const fix = q !== q0 ? `<p class="hint qs-fix">بحثتُ عن: <b>${esc(q)}</b></p>` : "";
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
     const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
