@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -328,9 +328,11 @@ function runSearch(q, append = false, limit = 30) {
   }
   let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: F, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
-  const pinned = pinsFor(cats)
-    .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))
-    .filter((a) => a && inF(a.docId));
+  // الوقائع المحددة المعروفة (صيدلي في صيدليتين، صرف بلا وصفة، إفشاء سر…) ← المادة الحاكمة لها أولاً
+  const exact = append ? [] : [...qsExpand(q).targets].map((id) => { const [d, n] = id.split(":"); return state.articles.find((a) => a.docId === d && String(a.num) === n); });
+  const pinned = [...exact, ...pinsFor(cats)
+    .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))]
+    .filter((a, i, arr) => a && inF(a.docId) && arr.indexOf(a) === i);
   // أقرب مادة من كل مرفق مختص بالنشاط (حتى لو لم تتصدر الترتيب العام)
   const picks = [];
   if (!append) for (const [i, n] of ax.slice(0, 3).entries()) {
@@ -370,8 +372,16 @@ function runSearch(q, append = false, limit = 30) {
     const rest = found.filter((r) => !r.pinned);
     const top = rest[0]?.score || 0;
     const used = found.filter((r) => r.pinned && r.onDef).length;
-    const restOn = new Set(rest.filter((r, i) => i < Math.max(used ? 0 : 1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
-    state.results = found.map((r) => ({ ...r, on: r.pinned ? !!r.onDef : restOn.has(r.article.id) }));
+    const restOn = new Set(rest.filter((r, i) => (!exact.length || (i === 0 && r.article.docId.startsWith("annex-"))) && i < Math.max(used ? 0 : 1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
+    // غير المحدد: لا يُعرض إلا ما ورد فيه لفظ من الواقعة نفسها (لا مرادفه فقط) وكانت صلته قريبة من الأعلى، وبعدد محدود
+    let extra = 0;
+    const shown = found.filter((r) => {
+      if (r.pinned || restOn.has(r.article.id)) return true;
+      if (r.exact === 0 || r.score < top * 0.35) return false;
+      if (r.nq > 2 && r.exact < 2 && r.score < top * 0.6) return false;
+      return ++extra <= 8;
+    });
+    state.results = shown.map((r) => ({ ...r, on: r.pinned ? !!r.onDef : restOn.has(r.article.id) }));
   } else {
     const have = new Set(state.results.map((r) => r.article.id));
     const add = found.filter((r) => !have.has(r.article.id)).slice(0, 10).map((r, i) => ({ ...r, on: i < 3 }));
@@ -459,11 +469,11 @@ function updateAiHint() {
   if (!h) return;
   if (cap.sample) { h.textContent = "مجاناً عبر حسابك في Claude — ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
   if (!settings.key) {
-    b.textContent = "✦ صياغة مجانية عبر Claude";
+    b.querySelector("b").textContent = "صياغة مجانية"; b.querySelector("small").textContent = "عبر Claude · مذكرة نظامية";
     h.textContent = navigator.onLine ? "ينسخ التطبيق الطلب ويفتح Claude: الصقه هناك، ثم انسخ الرد والصقه هنا واضغط «اعتماد الرد»." : "لا يوجد اتصال بالإنترنت — استخدم القالب الآن.";
     b.disabled = !navigator.onLine; return;
   }
-  b.textContent = "✦ صياغة التكييف بالذكاء الاصطناعي";
+  b.querySelector("b").textContent = "صياغة بالذكاء الاصطناعي"; b.querySelector("small").textContent = "مذكرة بصياغة نظامية";
   if (!navigator.onLine) { h.textContent = "لا يوجد اتصال بالإنترنت — استخدم القالب الآن، وأعد الصياغة عند الاتصال."; b.disabled = true; }
   else { h.textContent = "ستُرسل الواقعة والمواد المحددة فقط."; b.disabled = false; }
 }
@@ -940,7 +950,8 @@ function qsSentences(text) {
     if (/[.:؛؟]$/.test(l)) flush();
   }
   flush();
-  return out.flatMap((x) => x.split(/(?<=[.؛؟])\s+(?=\S{3})/)).map((x) => x.trim()).filter((x) => x.length > 12);
+  // وتُفصل البنود المتتالية في سطر واحد («1 - … 2 - …») ليُعرض البند المطابق وحده
+  return out.flatMap((x) => x.split(/(?<=[.؛؟])\s+(?=\S{3})|\s+(?=\d{1,2}\s?[-–]\s)/)).map((x) => x.trim()).filter((x) => x.length > 12);
 }
 function qsCover(text, W) {
   const hit = new Map();
@@ -959,7 +970,16 @@ function qsQuality(x) {
 }
 function qsSentence(text, W) {
   let best = { x: "", s: 0, raw: 0 };
+  // بند تحت تمهيد ينتهي بنقطتين («يحظر على الصيدلي:») يُقرأ ويُعرض مع تمهيده
+  let lead = "";
+  const units = [];
   for (const x of qsSentences(text)) {
+    const isItem = /^(?:\d{1,2}|[أبجدهوز])\s?[-–).]\s/.test(x);
+    const isLead = /:$/.test(x) && x.length < 90;
+    if (isItem && lead && !isLead) units.push(lead + " " + x);
+    else { units.push(x); if (isLead) lead = x; else if (!isItem) lead = ""; }
+  }
+  for (const x of units) {
     const ar = (x.match(/[؀-ۿ]/g) || []).length / (x.replace(/\s/g, "").length || 1);
     if (ar < 0.6) continue;
     // كل كلمة من البحث تُحسب مرة واحدة: بوزنها كاملاً إن وردت بلفظها، و60٪ إن وردت بمرادف
@@ -1031,8 +1051,17 @@ const QS_EXPAND = [
   // استشاري أو نائب أول في عدة مؤسسات: الحد الأقصى ثلاث (اللائحة م8/2-ب)
   { re: new RegExp(`(استشاري|نائب اول|نائب أول)[^.]{0,30}((ثلاث|ثلاثة|اربع|أربع|خمس|عدة|عده|اكثر من|أكثر من) ?${QS_PLACES}|${QS_PLACES}\\S*(ين|تين))`),
     add: "يجوز للطبيب الاستشاري أو الطبيب النائب أول العمل في ثلاث مؤسسات صحية كحد أقصى", target: [["reg-phi", 8]] },
+  // صرف أو بيع دواء بلا وصفة ← «يحظر على الصيدلي أن يصرف أي دواء إلا بوصفة طبية» (مزاولة المهن م23)
+  { re: /(بدون|دون|بلا|من غير|بغير) (ال)?(وصف|روشت)/,
+    add: "يحظر على الصيدلي أن يصرف أي دواء إلا بوصفه طبية", target: [["law-hp", 23]] },
+  // إفشاء سر المريض ← الالتزام بحفظ الأسرار (مزاولة المهن م21)
+  { re: /(إفشاء|افشاء|أفشى|افشى|كشف|نشر|تسريب|سرب)[^.]{0,20}(سر|أسرار|اسرار|معلومات|بيانات|خصوصي)/,
+    add: "يجب على الممارس الصحي أن يحافظ على الأسرار التي علم بها عن طريق مهنته ولا يجوز له إفشاؤها", target: [["law-hp", 21]] },
+  // صيدلي في أكثر من صيدلية: الندب بين الصيدليات (لائحة المنشآت الصيدلانية 9/10) وحظر الإدارة في أكثر من منشأة (مزاولة المهن م23)
+  { re: new RegExp(`(صيدل|صيادل)[^.]{0,40}((صيدليتين|منشأتين|منشاتين|فرعين|مكانين)|(اكثر|أكثر) من (صيدلي|منشأ|منشا|فرع|مكان)|(صيدلية|منشأة|فرع|مكان) (ثاني|ثانية|ثانيه|اخرى|أخرى)|(ثلاث|اربع|أربع|عدة|عده) (صيدليات|منشآت|فروع))`),
+    add: "يجوز ندب الصيادلة وفنيي الصيدلة بين الصيدليات يحظر على الصيدلي أن يكون مديرا مسئولا في أكثر من منشأة صيدلية", target: [["reg-pharm", 10], ["law-hp", 23]] },
   { re: new RegExp(`(عيادتين|مستشفيين|مستشفين|مجمعين|مستوصفين|منشأتين|منشاتين|مؤسستين|مكانين|جهتين|صيدليتين|مركزين)|(اكثر|أكثر) من ${QS_PLACES}|(عياده|عيادة|مستشفى|مجمع|مستوصف|منشأة|مكان|جهة|صيدلية|مركز) (ثاني|ثانية|ثانيه|اخرى|أخرى|ثانٍ)|(ثلاث|ثلاثة|اربع|أربع|خمس|عدة|عده) ${QS_PLACES}`),
-    add: "تشغيل الممارس الصحي الذي لديه ترخيص مزاولة مهنة على مؤسسة صحية أخرى الندب", target: [["reg-phi", 8, /^(?!.*(صيدل|صيادل))/], ["reg-pharm", 10, /صيدل|صيادل/]] },
+    add: "تشغيل الممارس الصحي الذي لديه ترخيص مزاولة مهنة على مؤسسة صحية أخرى الندب", target: [["reg-phi", 8]] },
 ];
 // يعيد البحث موسَّعاً بالمعنى، والمواد المقصودة به
 function qsExpand(q) {

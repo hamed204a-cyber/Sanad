@@ -277,3 +277,51 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 #qs-scope-done { width: 100%; margin-top: 8px; }
 /* زر البحث تحت خانة البحث ونطاقه */
 .qs-go { width: 100%; margin-top: 10px; padding: 10px; font-size: 1rem; }
+
+/* ===== تحسين المظهر العام ===== */
+:root { --radius: 16px; --shadow: 0 1px 2px rgba(16,60,70,.05), 0 6px 18px -8px rgba(16,60,70,.16); }
+@media (prefers-color-scheme: dark) { :root { --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 20px -10px rgba(0,0,0,.6); } }
+body { background: radial-gradient(1200px 400px at 50% -120px, var(--brand-soft), transparent 70%) var(--bg) no-repeat; }
+.topbar { box-shadow: 0 2px 0 var(--leaf), 0 6px 16px -10px rgba(0,0,0,.35); }
+.card { border-color: transparent; box-shadow: var(--shadow); padding: 18px; }
+.card h3 { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
+.card h3::before { content: ""; width: 4px; height: 1.1em; border-radius: 4px; background: linear-gradient(var(--brand), var(--leaf)); flex: none; }
+input, select, textarea { background: var(--card); border-color: var(--line); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+button, .btn-like { border-radius: 12px; transition: border-color .15s, background .15s, transform .08s, box-shadow .15s; }
+button:active:not(:disabled) { transform: scale(.98); }
+button.primary { box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--brand) 60%, transparent); }
+button.primary:hover { filter: brightness(1.06); }
+.tabs { box-shadow: 0 -4px 14px -10px rgba(0,0,0,.25); }
+.tabs button.active .ico { background: var(--brand-soft); border-radius: 99px; padding: 2px 14px; }
+@media (min-width: 900px) { .tabs button.active .ico { background: none; padding: 0; } }
+
+/* أزرار التكييف: عنوان + وصف قصير */
+.sticky-actions { gap: 10px; padding: 10px 0 6px; border-top: 1px solid var(--line); margin-top: 14px; }
+.act-btn { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: start; padding: 10px 14px; white-space: normal; }
+.act-btn .ab-ico { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; font-size: 1.05rem; background: rgba(255,255,255,.2); }
+.act-btn .ab-txt { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
+.act-btn .ab-txt b { font-size: .98rem; }
+.act-btn .ab-txt small { font-size: .76rem; font-weight: 400; opacity: .85; }
+.act-btn.alt { background: var(--card); border: 1.5px solid var(--brand); color: var(--brand); font-weight: 700; }
+.act-btn.alt .ab-ico { background: var(--brand-soft); }
+.act-btn.alt small { color: var(--muted); opacity: 1; }
+.act-btn.alt:hover { background: var(--brand-soft); }
+@media (max-width: 640px) {
+  #view-tayyeef .sticky-actions { flex-wrap: nowrap; }
+  #view-tayyeef .sticky-actions > .act-btn { flex: 1 1 0; padding: 8px 10px; gap: 8px; }
+  .act-btn .ab-ico { display: none; }
+  .act-btn .ab-txt b { font-size: .88rem; }
+  .act-btn .ab-txt small { font-size: .7rem; }
+}
+
+/* بطاقات النتائج */
+.res { border-radius: 14px; padding: 12px 14px; transition: border-color .15s, background .15s; cursor: pointer; background: var(--card); }
+.res:hover { border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); }
+.res .head b { font-size: .98rem; }
+.res .tag, .qs-item .tag { font-weight: 600; padding: 1px 9px; }
+.qs-item { border-radius: 14px; transition: border-color .15s; }
+.qs-item.answer { box-shadow: var(--shadow); }
+.qs-item.more:hover { border-color: color-mix(in srgb, var(--brand) 50%, var(--line)); }
+.cls { border-radius: 12px; }
+.app-foot { border-top-width: 2px; }

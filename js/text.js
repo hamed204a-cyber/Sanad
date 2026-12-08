@@ -170,6 +170,8 @@ const SYN_WORDS = [
   "حراره تكييف",
   "سالب سلبي",
   "طوارئ طارئه اسعاف اسعافي",
+  "دواء ادويه",
+  "بيع يبيع تبيع صرف يصرف تصرف",
 ];
 const SYN = SYN_WORDS.map((g) => new Set(g.split(" ").map((w) => tokenize(w)[0]).filter(Boolean)));
 // كلمات الواقعة مع مرادفاتها، ومطابقة بالبادئة للكلمات الطويلة (حرار ← حرارته)
@@ -191,6 +193,9 @@ export function origMatcher(text) {
     if (!raw || STOP.has(raw)) continue;
     const st = stem(raw), bare = raw.replace(/^(وبال|وال|بال|فال|كال|لل|ال)(?=..)/, "");
     if (bare.length >= 4 && st.length < 4 && !map.has(bare)) map.set(bare, [st, false]);
+    // «وصفة» يقصّها الجذع إلى «صفه» (كأن الواو حرف عطف) بينما «الوصفة/بوصفه» ← «وصف»: يُضاف «وصف» أيضاً
+    const b2 = bare.replace(/ه$/, "");
+    if (b2 !== bare && b2.length >= 3 && st.length < 4 && st !== b2 && !map.has(b2)) map.set(b2, [st, false]);
   }
   const list = [...map.keys()];
   return (w) => { const k = list.find((t) => w === t || (t.length >= 4 && w.startsWith(t))); return k ? map.get(k) : null; };
@@ -293,6 +298,7 @@ export class SearchIndex {
     const N = this.docs.length, k1 = 1.4, b = 0.75;
     const scores = new Map();
     const matched = new Map();
+    const direct = new Map(); // مطابقة بلفظ الواقعة نفسه (لا بمرادف)
     // توسيع الاستعلام بمرادفات المصطلحات النظامية (منشأة ← مؤسسة، يعمل ← يزاول…)
     const terms = qt.map((t) => [t, t, 1]);
     for (const t of qt) for (const g of SYN) if (g.has(t)) for (const o of g) if (o !== t && !qt.includes(o)) terms.push([o, t, 0.7]);
@@ -311,6 +317,7 @@ export class SearchIndex {
           scores.set(i, (scores.get(i) || 0) + s);
           if (!matched.has(i)) matched.set(i, new Set());
           matched.get(i).add(orig);
+          if (w === 1) { if (!direct.has(i)) direct.set(i, new Set()); direct.get(i).add(orig); }
         }
       }
     }
@@ -332,7 +339,7 @@ export class SearchIndex {
       // كلمات البحث في عنوان الصفحة أو أولها (مثل «مراقبة غرفة الضغط السالب») ⇒ هي موضوعها
       const inHead = qt.filter((t) => this.heads[i].has(t)).length;
       if (qt.length > 1 && inHead >= Math.min(qt.length, 2)) s *= 1.3;
-      out.push({ article: a, score: s, terms: [...matched.get(i)] });
+      out.push({ article: a, score: s, terms: [...matched.get(i)], exact: direct.get(i)?.size || 0, nq: qt.length });
     }
     out.sort((x, y) => y.score - x.score);
     // تقارب الكلمات: إذا وردت كلمتان متتاليتان من الواقعة متجاورتين في النص (مثل «درجة حرارته») فهو أدق صلة
