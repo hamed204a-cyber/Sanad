@@ -105,7 +105,7 @@ export function bestClause(text, facts, docTitle = "") {
 }
 
 // نص العقوبة نفسه: جملة «يعاقب…» مع البنود المنطبقة (أو جميع البنود إن كانت هي العقوبات)
-export function penaltyText(text, facts) {
+export function penaltyText(text, facts, cited = []) {
   const ITEM = /^(\d+\s*[-–)]|[أبجدهوز]\s*[-–)])/;
   const lines = [];
   for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
@@ -122,6 +122,14 @@ export function penaltyText(text, facts) {
   let pick;
   if (/بالعقوبات|العقوبات (التالية|الآتية)|هي:?$/.test(head)) pick = items;
   else {
+    // البند الذي يُحيل إلى رقم المادة المخالَفة نفسها (مثل «خالف أحكام المواد: … (الثالثة والعشرين)») هو المنطبق
+    const forms = cited.flatMap((l) => [l, l.replace(/ون(?=$|\s)/g, "ين"), l.replace(/ين(?=$|\s)/g, "ون")]).filter(Boolean);
+    const hit = forms.length ? items.find((x) => forms.some((f) => x.includes(`(${f})`))) : null;
+    if (hit) {
+      const f = forms.find((g) => hit.includes(`(${g})`));
+      const short = hit.length > 170 ? `${hit.slice(0, hit.indexOf(":") + 1 || 40).trim()} … (${f}) … ${/من هذا النظام/.test(hit) ? "من هذا النظام." : ""}`.trim() : hit;
+      return [head, short].join(" ");
+    }
     const ft = new Set(tokenize(facts));
     const sc = items.map((x) => ({ x, s: tokenize(x).filter((t) => ft.has(t)).length }));
     const mx = Math.max(...sc.map((o) => o.s));
@@ -193,7 +201,7 @@ ${charge}
 ${sanad}
 
 ## رابعاً: العقوبة أو الأثر النظامي
-${pen.length ? pen.map((r) => `- **${name(r)}**: «${penaltyText(r.article.text, facts)}» [${r.ref}]`).join("\n") : "[لم تتضمن المواد المختارة نصاً على العقوبة]"}
+${pen.length ? pen.map((r) => `- **${name(r)}**: «${penaltyText(r.article.text, facts, nonPen.filter((x) => x.article.docId === r.article.docId).map((x) => x.article.label))}» [${r.ref}]`).join("\n") : "[لم تتضمن المواد المختارة نصاً على العقوبة]"}
 
 ## خامساً: التوصية
 ${rec}

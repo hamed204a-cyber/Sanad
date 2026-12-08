@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.8.2";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -329,7 +329,9 @@ function runSearch(q, append = false, limit = 30) {
   let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: F, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
   // الوقائع المحددة المعروفة (صيدلي في صيدليتين، صرف بلا وصفة، إفشاء سر…) ← المادة الحاكمة لها أولاً
-  const exact = append ? [] : [...qsExpand(q).targets].map((id) => { const [d, n] = id.split(":"); return state.articles.find((a) => a.docId === d && String(a.num) === n); });
+  const qx0 = append ? null : qsExpand(q), byId = (id) => { const [d, n] = id.split(":"); return state.articles.find((a) => a.docId === d && String(a.num) === n); };
+  const exact = qx0 ? [...qx0.targets].map(byId) : [];
+  const softArts = qx0 ? [...qx0.soft].map(byId).filter((a) => a && inF(a.docId)) : [];
   const pinned = [...exact, ...pinsFor(cats)
     .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))]
     .filter((a, i, arr) => a && inF(a.docId) && arr.indexOf(a) === i);
@@ -364,7 +366,10 @@ function runSearch(q, append = false, limit = 30) {
     if (h) picks.unshift({ article: h.article, score: null, terms: h.terms, pinned: true, annex: true, onDef: true });
   }
   const pinIds = new Set([...pinned.map((a) => a.id)]);
-  const all = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: true })), ...picks.filter((p) => !pinIds.has(p.article.id) && pinIds.add(p.article.id))];
+  const all = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: true })), ...picks.filter((p) => !pinIds.has(p.article.id) && pinIds.add(p.article.id)),
+    ...softArts.filter((a) => !pinIds.has(a.id) && pinIds.add(a.id)).map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: false, soft: true }))];
+  // واقعة محددة بمادتها (مثل صرف دواء بلا وصفة): مرفق النشاط لا يُحدَّد إلا إذا ذُكر ما يخصه (مخدر/مؤثر عقلي…)
+  if (exact.length && !/مخدر|مؤثر|موثر|منوم|مهدئ|مهدي|ترامادول|كبتاجون|مورفين|عقلي|نفسي/.test(q)) for (const p of all) if (p.annex) p.onDef = false;
   if (!append && all.length) found = [...all, ...found.filter((r) => !pinIds.has(r.article.id))];
   if (!append) {
     const k = settings.topk;
@@ -442,7 +447,7 @@ function renderResults() {
     return `<div class="res ${r.on ? "on" : ""}" data-i="${i}">
       <input type="checkbox" ${r.on ? "checked" : ""} aria-label="اختيار المادة">
       <div class="body">
-        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة — راجِعها</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
+        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة — راجِعها</span>' : r.soft ? '<span class="tag">استثناء — للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
         <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
         <button class="more" type="button">عرض النص كاملاً</button>
       </div></div>`;
@@ -1053,9 +1058,9 @@ const QS_EXPAND = [
     add: "يجوز للطبيب الاستشاري أو الطبيب النائب أول العمل في ثلاث مؤسسات صحية كحد أقصى", target: [["reg-phi", 8]] },
   // صرف أو بيع دواء بلا وصفة ← «يحظر على الصيدلي أن يصرف أي دواء إلا بوصفة طبية» (مزاولة المهن م23)
   { re: /(بدون|دون|بلا|من غير|بغير) (ال)?(وصف|روشت)/,
-    add: "يحظر على الصيدلي أن يصرف أي دواء إلا بوصفه طبية", target: [["law-hp", 23]] },
+    add: "يحظر على الصيدلي أن يصرف أي دواء إلا بوصفه طبية", target: [["law-hp", 23], ["reg-hp", 23], ["law-hp", 28], ["reg-pharm", 16, null, "soft"]] },
   // إفشاء سر المريض ← الالتزام بحفظ الأسرار (مزاولة المهن م21)
-  { re: /(إفشاء|افشاء|أفشى|افشى|كشف|نشر|تسريب|سرب)[^.]{0,20}(سر|أسرار|اسرار|معلومات|بيانات|خصوصي)/,
+  { re: /(إفشاء|افشاء|أفشى|افشى|كشف|نشر|تسريب|سرب)[^.]{0,20}(?:^|\s|ال|و|ب)(سر|سره|سرها|سري|أسرار|اسرار|معلومات|بيانات|خصوصي\S*)(?=\s|$|[.،؛])/,
     add: "يجب على الممارس الصحي أن يحافظ على الأسرار التي علم بها عن طريق مهنته ولا يجوز له إفشاؤها", target: [["law-hp", 21]] },
   // صيدلي في أكثر من صيدلية: الندب بين الصيدليات (لائحة المنشآت الصيدلانية 9/10) وحظر الإدارة في أكثر من منشأة (مزاولة المهن م23)
   { re: new RegExp(`(صيدل|صيادل)[^.]{0,40}((صيدليتين|منشأتين|منشاتين|فرعين|مكانين)|(اكثر|أكثر) من (صيدلي|منشأ|منشا|فرع|مكان)|(صيدلية|منشأة|فرع|مكان) (ثاني|ثانية|ثانيه|اخرى|أخرى)|(ثلاث|اربع|أربع|عدة|عده) (صيدليات|منشآت|فروع))`),
@@ -1065,9 +1070,9 @@ const QS_EXPAND = [
 ];
 // يعيد البحث موسَّعاً بالمعنى، والمواد المقصودة به
 function qsExpand(q) {
-  let x = q; const targets = new Set();
-  for (const e of QS_EXPAND) if (e.re.test(q)) { x += " " + e.add; for (const [d, n, need] of e.target) if (!need || need.test(q)) targets.add(d + ":" + n); break; }
-  return { q: x, targets };
+  let x = q; const targets = new Set(), soft = new Set();
+  for (const e of QS_EXPAND) if (e.re.test(q)) { x += " " + e.add; for (const [d, n, need, w] of e.target) if (!need || need.test(q)) (w === "soft" ? soft : targets).add(d + ":" + n); break; }
+  return { q: x, targets, soft };
 }
 let qsTimer = null;
 function runQuick() {
@@ -1077,7 +1082,7 @@ function runQuick() {
   state.qsQuery = q;
   const qx = qsExpand(q), scope = QS.get();
   const list = quickResults(qx.q, 12, scope);
-  for (const id of qx.targets) {
+  for (const id of [...qx.targets, ...qx.soft]) {
     const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n && (!scope || scope.has(x.docId)));
     if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
   }
