@@ -4,7 +4,7 @@ import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMar
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify } from "./classify.js";
 
-const APP_VERSION = "1.2.7";
+const APP_VERSION = "1.2.8";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -816,7 +816,14 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   loadSettingsForm();
   updateNet();
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
+    // عند وصول إصدار جديد: يُعاد تحميل الصفحة تلقائياً مرة واحدة ليعمل التحديث فوراً
+    const hadCtrl = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hadCtrl || reloaded) return;
+      reloaded = true; toast("تم تحديث التطبيق"); setTimeout(() => location.reload(), 600);
+    });
+    navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
   }
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   db.getMeta("fontData").then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
