@@ -2,11 +2,11 @@ import { db } from "./db.js";
 import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
 import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
-import { classify, pinsFor } from "./classify.js";
+import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.4.2";
+const APP_VERSION = "1.5.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -250,12 +250,25 @@ $("#imp-save").addEventListener("click", async () => {
 $("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp-preview").hidden = true; nextImport(); });
 
 /* ---------------- البحث ---------------- */
+// التصنيف: الآلي، أو ما اختاره المستخدم يدوياً لهذه الواقعة
+function catsFor(text) {
+  const res = classify(text);
+  const f = state.forcedCat && state.forcedText === text.trim() ? CATEGORIES.find((c) => c.id === state.forcedCat) : null;
+  if (!f) return res;
+  const top = Math.max(4, (res[0]?.score || 0) + 1);
+  return [{ id: f.id, name: f.name, annexes: f.annexes, docs: f.docs || [], pins: f.pins || [], score: top, hits: [], clear: true, forced: true, confidence: 1 },
+    ...res.filter((r) => r.id !== f.id).map((r) => ({ ...r, clear: false }))];
+}
+
 function runSearch(q, append = false, limit = 30) {
   const sv = $("#doc-filter").value, wide = sv === "__wide", filter = wide ? "" : sv;
   if (!append) { state.lastQ = q; state.limit = limit; }
-  const cats = classify(q);
+  const cats = catsFor(q);
   // الشامل: كل الوثائق بوزن متساوٍ وعدد نتائج أكبر؛ الافتراضي: كل الوثائق مع تقديم الأنسب لنوع المخالفة
-  const ax = annexesFor(q).filter((n) => state.docs.has("annex-" + n)).slice(0, 4);
+  // مرفقات النشاط، ويُقدَّم منها ما يخص نوع المخالفة الأرجح (مثلاً: التبليغ ← مرفق الأمراض المعدية قبل مرفق المختبر)
+  const catAx = new Set(cats[0]?.annexes || []);
+  const ax = annexesFor(q).filter((n) => state.docs.has("annex-" + n))
+    .sort((a, b) => catAx.has(b) - catAx.has(a)).slice(0, 4);
   let boost = null;
   if (!wide) {
     boost = new Map(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => ["annex-" + n, 1.35]), ...c.docs.map((d) => [d, 1.35])]));
@@ -280,6 +293,12 @@ function runSearch(q, append = false, limit = 30) {
   if (picks.length && !pinned.some((a) => a.docId.startsWith("law-")) && (!filter || filter === "law-phi")) {
     const p21 = state.articles.find((a) => a.docId === "law-phi" && a.num === 21);
     if (p21) picks.push({ article: p21, score: null, terms: [], pinned: true, penalty: true, onDef: false });
+  }
+  // نوع مخالفة واضح بمرفقات خاصة به (مثل التبليغ ← مرفق الأمراض المعدية/المواليد): أقرب مادة منها إن لم يُلتقط مرفق
+  const own = cats[0]?.clear && cats[0].annexes.length && cats[0].annexes.length <= 3 ? cats[0].annexes.map((n) => "annex-" + n).filter((id) => state.docs.has(id) && (!filter || filter === id)) : [];
+  if (!append && own.length && !picks.some((p) => own.includes(p.article.docId))) {
+    const h = state.index.search(q, { limit: 1, docIds: new Set(own) })[0];
+    if (h) picks.unshift({ article: h.article, score: null, terms: h.terms, pinned: true, annex: true, onDef: true });
   }
   const pinIds = new Set([...pinned.map((a) => a.id)]);
   const all = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: true })), ...picks.filter((p) => !pinIds.has(p.article.id) && pinIds.add(p.article.id))];
@@ -444,7 +463,7 @@ function updateFine() {
   $("#fine-out").innerHTML = renderMarkdown(fineText(v, f));
 }
 function initFine(facts) {
-  const g = guessViolation(facts, classify(facts)[0]?.id);
+  const g = guessViolation(facts, catsFor(facts)[0]?.id);
   $("#fine-v").value = g.violation; $("#fine-f").value = g.facility;
   updateFine();
 }
@@ -463,7 +482,7 @@ $("#btn-offline").addEventListener("click", () => {
   const refs = selectedRefs();
   if (!refs.length) return toast("حدد مادة واحدة على الأقل");
   const facts = startMemo("offline", refs);
-  state.memo.md = buildOfflineMemo(facts, refs, state.docs, classify(facts)[0]);
+  state.memo.md = buildOfflineMemo(facts, refs, state.docs, catsFor(facts)[0]);
   renderMemo();
 });
 
@@ -765,7 +784,7 @@ async function readIntake() {
 }
 
 function showClassification(text) {
-  const res = classify(text);
+  const res = catsFor(text);
   const box = $("#cls");
   state.category = res[0] || null;
   const act = annexesFor(text).filter((n) => state.docs.has("annex-" + n)).slice(0, 4);
@@ -775,6 +794,7 @@ function showClassification(text) {
     .map((n) => `<button type="button" class="annex${act.includes(n) ? " act" : ""}" data-doc="annex-${n}" title="${short(n)}">المرفق ${n}${act.includes(n) ? " · " + short(n) : ""}</button>`).join("");
   if (!res.length && !act.length) { box.hidden = true; return; }
   box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.length ? "" : "—"}${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
+    <div style="margin-top:4px"><select id="cat-pick" aria-label="تغيير التصنيف"><option value="">${res[0]?.forced ? "✓ تصنيف يدوي — تغيير" : "التصنيف غير دقيق؟ اختر الصحيح"}</option>${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__auto">↺ الرجوع للتصنيف الآلي</option></select></div>
     <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بحث شامل</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
   box.hidden = false;
 }
@@ -785,6 +805,12 @@ $("#cmp-read").addEventListener("click", readIntake);
 $("#cmp-clear").addEventListener("click", () => {
   state.intake = []; state.attachments = [];
   $("#cmp-thumbs").innerHTML = ""; $("#cmp-status").textContent = ""; $("#cmp-panel").hidden = true;
+});
+$("#cls").addEventListener("change", (e) => {
+  if (e.target.id !== "cat-pick" || !e.target.value) return;
+  const t = $("#facts").value.trim();
+  if (e.target.value === "__auto") state.forcedCat = null; else { state.forcedCat = e.target.value; state.forcedText = t; }
+  $("#btn-search").click();
 });
 $("#cls").addEventListener("click", (e) => {
   const b = e.target.closest("[data-doc]"); if (!b) return;

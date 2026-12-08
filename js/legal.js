@@ -96,7 +96,7 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   for (const r of nonPen.filter((x) => x.article.page)) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
   for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
   // لا يُذكر نوع المخالفة إلا إذا كان التصنيف واضحاً
-  const what = cat && cat.score >= 3 ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
+  const what = cat && (cat.clear || cat.score >= 4) ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
   const charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
   const bodies = [];
   if (cat?.id === "malpractice") bodies.push("الهيئة الصحية الشرعية المختصة بالنظر في الأخطاء المهنية الصحية وفق المادة (الرابعة والثلاثين) من نظام مزاولة المهن الصحية");
