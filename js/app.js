@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.0";
+const APP_VERSION = "1.9.1";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -713,8 +713,18 @@ $("#btn-save").addEventListener("click", async () => {
 });
 
 /* ---------------- المذكرة النهائية: طباعة / Word / PDF ---------------- */
-const DISCLAIMER = "أُعدّت هذه المذكرة بمساعدة تطبيق «سَنَد» استناداً إلى نصوص الأنظمة واللوائح المخزنة فيه، ويلزم التحقق من سريانها وتعديلاتها قبل الاعتماد الرسمي.";
-const CREDIT = "تطبيق «سَنَد» — جميع الحقوق محفوظة © 2026 — فكرة وتنفيذ / مشاعل محمد العنزي — فرع وزارة الصحة بحفر الباطن — الإدارة المساعدة للأداء والالتزام";
+const DISCLAIMER = "أُعدّت هذه المذكرة استناداً إلى نصوص الأنظمة واللوائح المشار إليها، ويلزم التحقق من سريانها وتعديلاتها قبل الاعتماد الرسمي.";
+// المطبوع لا يحمل اسم التطبيق: ترويسة الفرع أعلى الصفحة، والاسم بخط باهت صغير أسفلها
+const CREDIT = "مشاعل محمد العنزي";
+const BANNER_URL = "img/letterhead.png";
+let bannerCache = null;
+async function loadBanner() {
+  if (bannerCache) return bannerCache;
+  const blob = await (await fetch(BANNER_URL)).blob();
+  const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+  const img = new Image(); img.src = dataUrl; await img.decode();
+  return (bannerCache = { dataUrl, width: img.naturalWidth, height: img.naturalHeight });
+}
 
 function memoNo(m) { return new Date(m.createdAt).toISOString().slice(0, 10).replace(/-/g, "") + "-" + m.id.slice(-4).toUpperCase(); }
 function dateLine(ts) {
@@ -755,17 +765,15 @@ function finalHtml(model) {
   const meta = Object.fromEntries(model.meta);
   const rest = model.meta.filter(([k, v]) => v && k !== "رقم المذكرة" && k !== "التاريخ");
   return `<div class="final-doc">
-    <div class="fd-lh">
-      <div class="lh-brand"><span class="lh-logo">سَنَد</span><span class="lh-tag">التكييف النظامي للأنظمة الصحية</span>${model.subtitle ? `<span class="lh-org">${esc(model.subtitle)}</span>` : ""}</div>
-      <div class="lh-info"><div><b>رقم المذكرة</b><span>${esc(meta["رقم المذكرة"] || "")}</span></div><div><b>التاريخ</b><span>${esc(meta["التاريخ"] || "")}</span></div></div>
-    </div>
+    <img class="fd-banner" src="${BANNER_URL}" alt="">
+    <div class="fd-refline"><div><b>رقم المذكرة:</b> ${esc(meta["رقم المذكرة"] || "")}</div><div><b>التاريخ:</b> ${esc(meta["التاريخ"] || "")}</div></div>
     <div class="fd-head"><div class="fd-title">${esc(model.title)}</div></div>
     ${rest.length ? `<table class="fd-meta">${rest.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
     <div class="fd-body">${renderMarkdown(model.md)}</div>
     ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><div class="ai-head"><span class="fn">${a.n}</span><b>${esc(a.head)}</b></div><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
     <div class="fd-sig">${model.signature.map(([k, v]) => `<div class="sig-row"><b>${esc(k)}</b><span>${v ? esc(v) : ""}</span></div>`).join("")}</div>
-    <div class="fd-foot"><p class="fd-disc">${esc(model.disclaimer)}</p>
-    <div class="fd-credit"><div>تطبيق «سَنَد» — جميع الحقوق محفوظة © 2026 — فكرة وتنفيذ / <b>مشاعل محمد العنزي</b></div><div>فرع وزارة الصحة بحفر الباطن</div><div>الإدارة المساعدة للأداء والالتزام</div></div></div>
+    <div class="fd-foot"><p class="fd-disc">${esc(model.disclaimer)}</p></div>
+    <div class="fd-credit">${esc(model.credit)}</div>
     ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
   </div>`;
 }
@@ -777,7 +785,8 @@ async function exportWord() {
   toast("جاري إنشاء ملف Word...");
   try {
     const ex = await import("../vendor/export.bundle.js");
-    if (await download(fileBase() + ".docx", await ex.buildDocx(buildFinalModel()))) toast("تم حفظ ملف Word");
+    const model = buildFinalModel(); model.banner = await loadBanner().catch(() => null);
+    if (await download(fileBase() + ".docx", await ex.buildDocx(model))) toast("تم حفظ ملف Word");
   } catch (err) { toast("تعذّر إنشاء ملف Word: " + err.message, 4000); }
 }
 
@@ -789,7 +798,8 @@ async function exportPdf() {
   try {
     const ex = await import("../vendor/export.bundle.js");
     await document.fonts?.ready;
-    const blob = await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => toast(m, 8000) });
+    const banner = await loadBanner().catch(() => null);
+    const blob = await ex.buildPdf(stage.firstElementChild, { banner, footerName: CREDIT, onProgress: (m) => toast(m, 8000) });
     if (await download(fileBase() + ".pdf", blob)) toast(IN_CLAUDE ? "تم حفظ PDF — افتحه واطبعه من جهازك" : "تم حفظ ملف PDF");
   } catch (err) { toast("تعذّر إنشاء PDF: " + err.message, 4000); }
   finally { stage.innerHTML = ""; }
