@@ -6,7 +6,7 @@ import { classify, pinsFor } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.4.1";
+const APP_VERSION = "1.4.2";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -290,7 +290,7 @@ function runSearch(q, append = false, limit = 30) {
     const rest = found.filter((r) => !r.pinned);
     const top = rest[0]?.score || 0;
     const used = found.filter((r) => r.pinned && r.onDef).length;
-    const restOn = new Set(rest.filter((r, i) => i < Math.max(1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
+    const restOn = new Set(rest.filter((r, i) => i < Math.max(used ? 0 : 1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
     state.results = found.map((r) => ({ ...r, on: r.pinned ? !!r.onDef : restOn.has(r.article.id) }));
   } else {
     const have = new Set(state.results.map((r) => r.article.id));

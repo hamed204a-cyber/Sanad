@@ -1,5 +1,5 @@
 // صياغة التكييف: تعليمات النموذج، القالب بدون إنترنت، عرض النص، التحقق من الإحالات
-import { tokenize } from "./text.js";
+import { tokenize, termMatcher } from "./text.js";
 
 export const SYSTEM_PROMPT = `أنت مستشار قانوني متخصص في الأنظمة واللوائح الصحية في المملكة العربية السعودية، تكتب مذكرات "تكييف نظامي" بأسلوب قانوني رصين.
 
@@ -45,10 +45,12 @@ const BODY_RE = /لجن|هيئ|الجهة المختصة|المحكمة|ديوا
 
 // يختار من نص المادة الجمل الأقرب إلى وقائع الشكوى فقط (إيجاز دون حشو)
 export function relevantExcerpt(text, facts, max = 2) {
-  const ft = new Set(tokenize(facts));
-  const sents = text.replace(/\n+/g, " ").split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)])/).map((x) => x.trim()).filter((x) => x.length > 15);
+  const match = termMatcher(facts);
+  // تقسيم إلى جمل وبنود (دون القطع عند نطاق رقمي مثل 18-15)
+  const sents = text.replace(/\n+/g, " ").split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)]\s*[^\d\s])/).map((x) => x.trim()).filter((x) => x.length > 15);
   if (sents.length <= max) return text.replace(/\n+/g, " ").trim();
-  const scored = sents.map((x, i) => ({ x, i, s: tokenize(x).filter((t) => ft.has(t)).length }));
+  // عدد كلمات الواقعة المختلفة في الجملة
+  const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size }));
   const best = scored.filter((o) => o.s > 0).sort((a, b) => b.s - a.s).slice(0, max).sort((a, b) => a.i - b.i);
   if (!best.length) return sents[0] + " …";
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");
@@ -87,8 +89,14 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   const pen = refs.filter((r) => PENALTY_RE.test(r.article.text));
   const nonPen = refs.filter((r) => !pen.includes(r));
   const primary = nonPen.filter((r) => !r.article.page);
-  const basis = (primary.length ? primary : nonPen).slice(0, 3).map(name);
-  const what = cat ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
+  // المواد النظامية بأسمائها؛ وصفحات المرفقات تُجمع تحت مرفقها: «اشتراطات المرفق (4): … (ص 25، 31)»
+  const basis = [];
+  for (const r of primary.slice(0, 3)) basis.push(name(r));
+  const pages = new Map();
+  for (const r of nonPen.filter((x) => x.article.page)) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
+  for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
+  // لا يُذكر نوع المخالفة إلا إذا كان التصنيف واضحاً
+  const what = cat && cat.score >= 3 ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
   const charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
   const bodies = [];
   if (cat?.id === "malpractice") bodies.push("الهيئة الصحية الشرعية المختصة بالنظر في الأخطاء المهنية الصحية وفق المادة (الرابعة والثلاثين) من نظام مزاولة المهن الصحية");

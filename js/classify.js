@@ -1,9 +1,9 @@
 // تصنيف الشكاوى بدون إنترنت: كلمات دالة لكل فئة + المرفقات ذات الصلة
-import { tokenize } from "./text.js";
+import { tokenize, norm } from "./text.js";
 
 export const CATEGORIES = [
   { id: "license", pins: [["law-hp",2],["law-hp",28],["law-phi",4],["law-phi",8],["law-phi",20]], docs: ["law-hp", "reg-hp", "law-phi", "reg-phi"], name: "مزاولة المهنة أو التشغيل دون ترخيص", annexes: [8, 9, 7, 11, 12, 13, 14],
-    words: "ترخيص رخصة مرخص تراخيص تصنيف التخصصات مزاولة مؤهل منتحل مزورة انتهاء سجل تجاري افتتاح امتيازات صلاحيات" },
+    words: "ترخيص رخصة مرخص تراخيص تصنيف مصنف مصنفة التخصصات مزاولة مؤهل منتحل مزورة انتهاء سجل تجاري افتتاح امتيازات صلاحيات" },
   { id: "malpractice", pins: [["law-hp",26],["law-hp",27],["law-hp",34]], docs: ["law-hp", "reg-hp"], name: "خطأ طبي أو سوء ممارسة", annexes: [21, 11, 12, 26, 62],
     words: "خطأ اخطاء اهمال إهمال مضاعفات وفاة توفي تشخيص خاطئ تشوه ضرر نزيف تقصير حدث جسيم شلل عاهة" },
   { id: "ads", pins: [["law-phi",31],["law-phi",21],["law-hp",10],["law-hp",29],["annex-10",1],["annex-10",3]], docs: ["law-hp", "reg-hp", "law-phi", "reg-phi"], name: "الإعلانات والعروض والتخفيضات", annexes: [10],
@@ -15,7 +15,7 @@ export const CATEGORIES = [
   { id: "infection", pins: [["law-phi",3],["reg-phi",3],["law-phi",21]], name: "مكافحة العدوى والنظافة", annexes: [3, 45, 24],
     words: "عدوى تعقيم معقم ملوث ملوثة نظافة قذارة أدوات مستعملة غسيل الايدي قفازات كمامات انتقال عدوى" },
   { id: "waste", pins: [["law-phi",3],["reg-phi",3],["law-phi",21]], name: "النفايات الطبية", annexes: [4],
-    words: "نفايات مخلفات حاويات رمي ابر إبر مستعملة تخلص" },
+    words: "نفايات مخلفات حاويات رمي ابر إبر مستعملة تخلص تخزين" },
   { id: "drugs", pins: [["law-hp",23],["law-hp",28]], docs: ["law-hp", "reg-hp"], name: "الأدوية والمواد المخدرة والمؤثرات العقلية", annexes: [17, 22],
     words: "مخدر مخدره مخدرات مؤثرات عقلية وصفة وصفات صرف دواء ادوية أدوية جرعة مسكنات منتهية صيدلية" },
   { id: "facility", pins: [["law-phi",3],["law-phi",11],["law-phi",21]], docs: ["law-phi", "reg-phi"], name: "المبنى والتجهيزات والمعدات", annexes: [1, 2, 24, 25],
@@ -41,22 +41,27 @@ export const CATEGORIES = [
 ];
 
 const prepared = CATEGORIES.map((c) => {
-  return { ...c, toks: new Set(tokenize(c.words)) };
+  // الجذور القصيرة (3 أحرف) ملتبسة: «أعلى» و«إعلان» كلاهما «اعل»؛ فيُشترط ورود الكلمة الأصلية نفسها
+  const full = new Map();
+  for (const w of c.words.split(/\s+/)) { const t = tokenize(w)[0]; if (t && t.length <= 3) (full.get(t) || full.set(t, []).get(t)).push(norm(w)); }
+  return { ...c, toks: new Set(tokenize(c.words)), full };
 });
 
 const STRONG = [
   ["license", /(دون|بدون|بلا|غير) ?(ترخيص|تصريح|رخصة|مرخص|تصنيف|مصنف|مسجل)/],
   ["emergency", /(رفض|عدم) (استقبال|علاج|إسعاف|اسعاف)|حالة (طارئة|حرجة|اسعافية|إسعافية)/],
   ["malpractice", /خطأ طبي|خطا طبي|أخطأ|اخطأ|مضاعفات|توفي|وفاة المريض/],
+  ["waste", /نفايات|مخلفات طبي|حاويات النفايات|حاوية النفايات/],
   ["conduct", /أفشى|افشى|سر المريض|بدون موافقت|تحرش|ألفاظ|الفاظ/],
 ];
 export function classify(text) {
   const toks = tokenize(text);
   if (!toks.length) return [];
+  const nt = norm(text);
   const res = prepared.map((c) => {
     let s = 0;
     const hits = new Set();
-    for (const t of toks) if (c.toks.has(t)) { s += 1; hits.add(t); }
+    for (const t of toks) if (c.toks.has(t) && (!c.full.has(t) || c.full.get(t).some((w) => nt.includes(w)))) { s += 1; hits.add(t); }
     return { id: c.id, name: c.name, annexes: c.annexes, docs: c.docs || [], pins: c.pins || [], score: s + hits.size, hits: [...hits] };
   }).map((r) => {
     // عبارات حاسمة ترجّح فئتها

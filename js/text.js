@@ -21,7 +21,7 @@ export function norm(s) {
 }
 
 const STOP = new Set(
-  "في من على الى إلى عن مع او أو و ثم ان أن إن كان كانت يكون تكون هذا هذه ذلك تلك التي الذي الذين اللذين اللتين ما ماذا لا لم لن قد كل اي أي بين حتى عند غير بعد قبل منه منها فيه فيها عليه عليها له لها به بها هو هي هم هن نحن انا أنا انت هل كيف متى اين لماذا اذا إذا وقد ولا ولم وهو وهي او كما ايضا أيضا يتم تم حيث فقط مثل لدى لدي حول ضد دون عبر خلال وفق وفقا طبقا بشأن شأن بدون الا إلا وان وإن فان فإن".split(" ").map(norm)
+  "في من على الى إلى عن مع او أو و ثم ان أن إن كان كانت يكون تكون هذا هذه ذلك تلك التي الذي الذين اللذين اللتين ما ماذا لا لم لن قد كل اي أي بين حتى عند غير بعد قبل منه منها فيه فيها عليه عليها له لها به بها هو هي هم هن نحن انا أنا انت هل كيف متى اين لماذا اذا إذا وقد ولا ولم وهو وهي او كما ايضا أيضا يتم تم حيث فقط مثل لدى لدي حول ضد دون عبر خلال وفق وفقا طبقا بشأن شأن بدون الا إلا وان وإن فان فإن حسب بحسب اعلى أعلى اقل أقل المعتمد معتمد".split(" ").map(norm)
 );
 
 const PREFIXES = ["وبال", "وكال", "فبال", "وال", "بال", "كال", "فال", "لل", "ال", "وب", "ول", "فل", "و", "ف", "ب", "ل"];
@@ -166,8 +166,17 @@ const SYN_WORDS = [
   "سعر اسعار",
   "خطا اهمال",
   "ليزر يزر",
+  "غرفه موقع مخزن مستودع",
+  "حراره تكييف",
 ];
 const SYN = SYN_WORDS.map((g) => new Set(g.split(" ").map((w) => tokenize(w)[0]).filter(Boolean)));
+// كلمات الواقعة مع مرادفاتها، ومطابقة بالبادئة للكلمات الطويلة (حرار ← حرارته)
+export function termMatcher(text) {
+  const ts = new Set(tokenize(text));
+  for (const t of [...ts]) for (const g of SYN) if (g.has(t)) for (const o of g) ts.add(o);
+  const list = [...ts];
+  return (w) => list.find((t) => w === t || (t.length >= 4 && w.startsWith(t))) || null;
+}
 const PHRASES = [
   { q: /(دون|بدون|بلا|غير)( \S+){0,3} (ترخيص|رخصه|تصريح)/, a: /(دون|بغير|بدون) (ترخيص|رخصه)/ },
 ];
@@ -199,6 +208,8 @@ export class SearchIndex {
   }
 
   search(query, { limit = 25, docIds = null, boostDocs = null } = {}) {
+    // «أعلى من الطبيعي / غير طبيعي» وصفٌ لا موضوع، فلا يُبحث به
+    query = norm(query).replace(/(من|عن|غير) ?ال?طبيعي(ه)?/g, " ");
     const qt = [...new Set(tokenize(query))];
     if (!qt.length || !this.docs.length) return [];
     const N = this.docs.length, k1 = 1.4, b = 0.75;
@@ -242,6 +253,20 @@ export class SearchIndex {
       out.push({ article: a, score: s, terms: [...matched.get(i)] });
     }
     out.sort((x, y) => y.score - x.score);
+    // تقارب الكلمات: إذا وردت كلمتان متتاليتان من الواقعة متجاورتين في النص (مثل «درجة حرارته») فهو أدق صلة
+    if (qt.length > 1) {
+      const head = out.slice(0, 40);
+      const same = (w, t) => w === t || (t.length >= 4 && w.startsWith(t));
+      for (const r of head) {
+        const toks = tokenize(r.article.text);
+        const pos = qt.map((t) => { const p = []; toks.forEach((w, k) => { if (same(w, t)) p.push(k); }); return p; });
+        let pairs = 0;
+        for (let k = 0; k + 1 < qt.length && pairs < 3; k++)
+          if (pos[k].length && pos[k + 1].length && pos[k].some((x) => pos[k + 1].some((y) => Math.abs(x - y) <= 3))) pairs++;
+        r.score *= 1 + 0.2 * pairs;
+      }
+      out.sort((x, y) => y.score - x.score);
+    }
     return out.slice(0, limit);
   }
 }
