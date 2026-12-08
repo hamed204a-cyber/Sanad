@@ -56,6 +56,24 @@ export function relevantExcerpt(text, facts, max = 2) {
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");
 }
 
+// أدق بند في صفحة مرفق: الجملة الأقرب للواقعة مع رقم البند ورقم المادة التي يقع تحتها (إن وُجدا)
+export function bestClause(text, facts) {
+  const match = termMatcher(facts);
+  const flat = text.replace(/\n+/g, " ");
+  const sents = flat.split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)]\s*[^\d\s])/).map((x) => x.trim()).filter((x) => x.length > 15);
+  let best = null;
+  for (const x of sents) {
+    const sc = new Set(tokenize(x).map(match).filter(Boolean)).size;
+    if (!best || sc > best.s) best = { s: sc, sent: x };
+  }
+  if (!best || !best.s) return null;
+  const at = flat.indexOf(best.sent);
+  let art = null;
+  for (const m of flat.slice(0, at + 20).matchAll(/(?:ال)?مادة\s*[()]\s*(\d+)\s*[()]/g)) art = m[1];
+  const im = best.sent.match(/^(\d{1,2})\s*[-–)]\s*(?=[^\d\s])/);
+  return { s: best.s, item: im ? im[1] : null, art, text: im ? best.sent.slice(im[0].length) : best.sent };
+}
+
 // نص العقوبة نفسه: جملة «يعاقب…» مع البنود المنطبقة (أو جميع البنود إن كانت هي العقوبات)
 export function penaltyText(text, facts) {
   const ITEM = /^(\d+\s*[-–)]|[أبجدهوز]\s*[-–)])/;
@@ -85,19 +103,42 @@ export function penaltyText(text, facts) {
 
 export function buildOfflineMemo(facts, refs, docs, cat) {
   const date = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
-  const name = (r) => { const d = docs.get(r.article.docId) || {}; return `${articleLabel(r.article)} من ${d.title || ""}`; };
+  const title = (r) => (docs.get(r.article.docId) || {}).title || "";
+  const name = (r) => `${articleLabel(r.article)} من ${title(r)}`;
   const pen = refs.filter((r) => PENALTY_RE.test(r.article.text));
   const nonPen = refs.filter((r) => !pen.includes(r));
   const primary = nonPen.filter((r) => !r.article.page);
-  // المواد النظامية بأسمائها؛ وصفحات المرفقات تُجمع تحت مرفقها: «اشتراطات المرفق (4): … (ص 25، 31)»
-  const basis = [];
-  for (const r of primary.slice(0, 3)) basis.push(name(r));
-  const pages = new Map();
-  for (const r of nonPen.filter((x) => x.article.page)) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
-  for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
+  // الاشتراط المحدد من المرفق (بند بعينه يطابق الواقعة) هو الأساس المباشر للمخالفة
+  const factTerms = new Set(tokenize(facts)).size;
+  const specific = nonPen.filter((r) => r.article.page).map((r) => ({ r, c: bestClause(r.article.text, facts) }))
+    // بند مرقّم يغطي نصف كلمات الواقعة على الأقل (وإلا فالصفحة مرجع عام لا أساس مباشر)
+    .filter((x) => x.c && (x.c.item || x.c.art) && x.c.s >= Math.max(2, Math.ceil(factTerms * 0.5))).sort((a, b) => b.c.s - a.c.s).slice(0, 2);
+  const clauseName = ({ r, c }) => (c.item ? `البند (${c.item}) من ` : "") + (c.art ? `المادة (${c.art}) من ` : c.item ? "" : `${articleLabel(r.article)} من `) + title(r);
+  const restPages = nonPen.filter((r) => r.article.page && !specific.some((x) => x.r === r));
   // لا يُذكر نوع المخالفة إلا إذا كان التصنيف واضحاً
   const what = cat && (cat.clear || cat.score >= 4) ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
-  const charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
+  let charge, sanad;
+  if (specific.length) {
+    const li = (t) => (t.startsWith("ال") ? "ل" + t.slice(1) : "لـ" + t); // لـ + البند = للبند
+    // «المُحال إليه» فقط إذا نصّت المادة العامة فعلاً على المرفق، وإلا تُذكر معه كأحكام مستقلة
+    const nums = specific.map((x) => (title(x.r).match(/المرفق \((\d+)\)/) || [])[1]).filter(Boolean);
+    const refers = (r) => nums.some((n) => new RegExp(`المرفق (رقم )?\\(?${n}\\)?(?!\\d)`).test(r.article.text));
+    const ref1 = primary.slice(0, 3).filter(refers).map(name), other = primary.slice(0, 3).filter((r) => !refers(r)).map(name);
+    charge = `تُكيَّف الواقعة نظاماً بأنها ${what}، بالمخالفة ${specific.map((x) => li(clauseName(x))).join("، و")}${ref1.length ? "، المُحال إليه بموجب " + ref1.join("، و") : ""}${other.length ? "، ولأحكام " + other.join("، و") : ""}.`;
+    sanad = [
+      ...specific.map((x) => `- **${clauseName(x)}**: «${x.c.text}» [${x.r.ref}]`),
+      ...(primary.length || restPages.length ? [`- **السند العام:** ${[...primary, ...restPages].map((r) => `${name(r)} [${r.ref}]`).join("، و")}.`] : []),
+    ].join("\n");
+  } else {
+    // المواد النظامية بأسمائها؛ وصفحات المرفقات تُجمع تحت مرفقها: «اشتراطات المرفق (4): … (ص 25، 31)»
+    const basis = primary.slice(0, 3).map(name);
+    const pages = new Map();
+    for (const r of restPages) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
+    for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
+    charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
+    sanad = nonPen.map((r) => `- **${name(r)}**: «${relevantExcerpt(r.article.text, facts)}» [${r.ref}]`).join("\n");
+  }
+  if (!sanad) sanad = "- المواد المحددة كلها مواد عقوبة، وهي واردة في القسم التالي.";
   const bodies = [];
   if (cat?.id === "malpractice") bodies.push("الهيئة الصحية الشرعية المختصة بالنظر في الأخطاء المهنية الصحية وفق المادة (الرابعة والثلاثين) من نظام مزاولة المهن الصحية");
   if (pen.some((r) => r.article.docId === "law-phi")) bodies.push("لجنة النظر في مخالفات نظام المؤسسات الصحية الخاصة المنصوص عليها في المادة (الخامسة والعشرين) من النظام");
@@ -115,7 +156,7 @@ ${facts.trim()}
 ${charge}
 
 ## ثالثاً: السند النظامي
-${refs.map((r) => `- **${name(r)}**: «${relevantExcerpt(r.article.text, facts)}» [${r.ref}]`).join("\n")}
+${sanad}
 
 ## رابعاً: العقوبة أو الأثر النظامي
 ${pen.length ? pen.map((r) => `- **${name(r)}**: «${penaltyText(r.article.text, facts)}» [${r.ref}]`).join("\n") : "[لم تتضمن المواد المختارة نصاً على العقوبة]"}
