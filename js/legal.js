@@ -51,7 +51,9 @@ export function relevantExcerpt(text, facts, max = 2) {
   const sents = text.replace(/\n+/g, " ").split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)]\s*[^\d\s])/).map((x) => x.trim()).filter((x) => x.length > 15);
   if (sents.length <= max) return text.replace(/\n+/g, " ").trim();
   // عدد كلمات الواقعة المختلفة في الجملة
-  const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size }));
+  // الجمل المشوّهة (خلايا جداول «|»، أو أغلبها حروف لاتينية وأرقام) لا تُعرض ما دام غيرها مطابقاً
+  const bad = (x) => (x.match(/\|/g) || []).length >= 2 || (x.match(/[\u0600-\u06FF]/g) || []).length / (x.replace(/\s/g, "").length || 1) < 0.6;
+  const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size - (bad(x) ? 10 : 0) }));
   const best = scored.filter((o) => o.s > 0).sort((a, b) => b.s - a.s).slice(0, max).sort((a, b) => a.i - b.i);
   if (!best.length) return sents[0] + " …";
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");

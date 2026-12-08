@@ -168,6 +168,7 @@ const SYN_WORDS = [
   "ليزر يزر",
   "غرفه موقع مخزن مستودع",
   "حراره تكييف",
+  "سالب سلبي",
 ];
 const SYN = SYN_WORDS.map((g) => new Set(g.split(" ").map((w) => tokenize(w)[0]).filter(Boolean)));
 // كلمات الواقعة مع مرادفاتها، ومطابقة بالبادئة للكلمات الطويلة (حرار ← حرارته)
@@ -205,6 +206,17 @@ export class SearchIndex {
     });
     this.avg = articles.length ? total / articles.length : 1;
     this.normTexts = articles.map((a) => norm(a.text));
+    // جودة النص: جداول مستخرجة بخطوط «|» أو نصوص مشوّهة (حروف لاتينية وأرقام متناثرة) تُخفَّض
+    this.quality = articles.map((a) => {
+      const t = a.text, nonSpace = t.replace(/\s/g, "").length || 1;
+      const ar = (t.match(/[\u0600-\u06FF]/g) || []).length / nonSpace;
+      const pipes = (t.match(/\|/g) || []).length;
+      let q = 1;
+      if (pipes >= 4) q *= pipes >= 12 ? 0.45 : 0.65;
+      if (ar < 0.6) q *= 0.7;
+      return q;
+    });
+    this.heads = articles.map((a) => new Set(tokenize(a.text.slice(0, 160))));
   }
 
   search(query, { limit = 25, docIds = null, boostDocs = null } = {}) {
@@ -250,6 +262,10 @@ export class SearchIndex {
       if (boostDocs) { const f = boostDocs instanceof Map ? boostDocs.get(a.docId) : boostDocs.has(a.docId) ? 1.35 : 0; if (f) s *= f; }
       for (const p of phrases) if (p.a.test(this.normTexts[i])) s *= 2;
       if (a.docId.startsWith("law-")) s *= 1.25; // النص النظامي الأصل مقدَّم على المرفقات
+      s *= this.quality[i];
+      // كلمات البحث في عنوان الصفحة أو أولها (مثل «مراقبة غرفة الضغط السالب») ⇒ هي موضوعها
+      const inHead = qt.filter((t) => this.heads[i].has(t)).length;
+      if (qt.length > 1 && inHead >= Math.min(qt.length, 2)) s *= 1.3;
       out.push({ article: a, score: s, terms: [...matched.get(i)] });
     }
     out.sort((x, y) => y.score - x.score);
