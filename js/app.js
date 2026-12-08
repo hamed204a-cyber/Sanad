@@ -2,9 +2,9 @@ import { db } from "./db.js";
 import { SearchIndex, splitArticles, highlight, cleanText } from "./text.js";
 import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
-import { classify } from "./classify.js";
+import { classify, pinsFor } from "./classify.js";
 
-const APP_VERSION = "1.2.9";
+const APP_VERSION = "1.3.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -253,7 +253,7 @@ function runSearch(q, append = false) {
   const boost = new Set(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => "annex-" + n), ...c.docs]));
   let found = state.index.search(q, { limit: 30, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
-  const pinned = (cats[0]?.pins || [])
+  const pinned = pinsFor(cats)
     .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))
     .filter((a) => a && (!filter || a.docId === filter));
   const pinIds = new Set(pinned.map((a) => a.id));

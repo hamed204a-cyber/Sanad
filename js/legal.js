@@ -28,7 +28,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 export function articleLabel(a) {
   if (a.chunk) return `المقطع (${a.label})`;
   if (a.page) return `الصفحة (${a.label})`;
-  return /^\d/.test(a.label) ? `المادة (${a.label})` : `المادة ${a.label}`;
+  return `المادة (${a.label})`;
 }
 
 export function buildUserPrompt(facts, refs, docs) {
@@ -90,9 +90,13 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   const basis = (primary.length ? primary : nonPen).slice(0, 3).map(name);
   const what = cat ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
   const charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
-  const rec = pen.length
-    ? `إحالة المخالفة إلى اللجنة المختصة للنظر في إيقاع العقوبة الواردة في ${pen.map(name).join("، و")}، وإلزام المخالف بتصحيح الوضع.`
-    : "إلزام المخالف بتصحيح المخالفة فوراً ومتابعة الالتزام، والرفع للجنة المختصة عند التكرار.";
+  const bodies = [];
+  if (cat?.id === "malpractice") bodies.push("الهيئة الصحية الشرعية المختصة بالنظر في الأخطاء المهنية الصحية وفق المادة (الرابعة والثلاثين) من نظام مزاولة المهن الصحية");
+  if (pen.some((r) => r.article.docId === "law-phi")) bodies.push("لجنة النظر في مخالفات نظام المؤسسات الصحية الخاصة المنصوص عليها في المادة (الخامسة والعشرين) من النظام");
+  if (pen.some((r) => r.article.docId === "law-hp") || (cat?.id !== "malpractice" && refs.some((r) => r.article.docId === "law-hp") && !bodies.length)) bodies.push("لجنة مخالفات نظام مزاولة المهن الصحية المنصوص عليها في المادة (الثامنة والثلاثين) من النظام");
+  const rec = bodies.length
+    ? `إحالة الواقعة إلى ${bodies.join("، وإلى ")}${pen.length ? "، للنظر في إيقاع العقوبة المقررة" : ""}، مع إلزام المخالف بتصحيح الوضع فوراً.`
+    : "إلزام المخالف بتصحيح المخالفة فوراً ومتابعة الالتزام، والرفع للجهة المختصة عند التكرار.";
   return `# مذكرة تكييف نظامي
 **التاريخ:** ${date}
 
