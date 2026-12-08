@@ -41,6 +41,19 @@
     <div class="card qs-card">
       <label for="qs-input" class="lbl">🔎 بحث سريع عن مادة</label>
       <input id="qs-input" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب المخالفة… مثل: رفض استقبال حالة إسعافية">
+      <div class="qs-scope">
+        <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
+        <div id="qs-scope-panel" class="qs-scope-panel" hidden>
+          <input id="qs-scope-find" type="search" autocomplete="off" placeholder="ابحث عن نظام أو مرفق… مثل: النفايات">
+          <div class="row wrap qs-scope-quick">
+            <button type="button" data-sc="laws">الأنظمة واللوائح</button>
+            <button type="button" data-sc="annexes">كل المرفقات</button>
+            <button type="button" data-sc="none">مسح التحديد</button>
+          </div>
+          <div id="qs-scope-list"></div>
+          <button type="button" id="qs-scope-done" class="primary">تم</button>
+        </div>
+      </div>
       <div id="qs-results"></div>
     </div>
     <div class="card">

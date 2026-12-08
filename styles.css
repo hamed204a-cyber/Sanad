@@ -261,3 +261,17 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .qs-item.more .qs-act { display: none; margin-top: 6px; }
 .qs-item.more.open .qs-act { display: flex; }
 .qs-fix { margin: 0 0 4px; }
+/* نطاق البحث السريع: اختيار متعدد */
+.qs-scope { margin-top: 8px; }
+.qs-scope-btn { width: 100%; text-align: start; font-size: .9rem; padding: 8px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qs-scope-btn.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.qs-scope-panel { margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--card); }
+.qs-scope-panel input[type=search] { width: 100%; }
+.qs-scope-quick { gap: 6px; margin: 8px 0; }
+.qs-scope-quick button { padding: 4px 10px; font-size: .82rem; }
+#qs-scope-list { max-height: 50vh; overflow-y: auto; }
+.qs-sc-group > b { display: block; margin: 8px 0 4px; font-size: .85rem; color: var(--brand); }
+.qs-sc-item { display: flex; align-items: flex-start; gap: 8px; padding: 6px 2px; font-size: .9rem; line-height: 1.5; border-bottom: 1px solid var(--line); }
+.qs-sc-item[hidden] { display: none; }
+.qs-sc-item input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+#qs-scope-done { width: 100%; margin-top: 8px; }

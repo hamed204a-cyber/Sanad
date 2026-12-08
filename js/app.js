@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.5";
+const APP_VERSION = "1.7.6";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -111,6 +111,33 @@ async function loadLibrary() {
     `<option value="__wide">بحث شامل في كل الأنظمة والمرفقات (بلا أولوية)</option>` +
     docs.sort((a, b) => a.title.localeCompare(b.title, "ar")).map((d) => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join("");
   sel.value = cur === "__wide" || state.docs.has(cur) ? cur : "";
+  fillQsScope(docs);
+}
+// نطاق البحث السريع: يُحدَّد نظام أو أكثر، ومرفق أو أكثر، ويُبحث فيها وحدها (لا تحديد = الكل)
+state.qsScope = new Set(JSON.parse(localStorage.getItem("qsScope2") || "[]"));
+function fillQsScope(docs) {
+  const axNum = (d) => +(d.id.match(/^annex-(\d+)/)?.[1] || 0);
+  const laws = docs.filter((d) => !d.id.startsWith("annex-")).sort((a, b) => a.title.localeCompare(b.title, "ar"));
+  const annexes = docs.filter((d) => d.id.startsWith("annex-")).sort((a, b) => axNum(a) - axNum(b) || a.title.localeCompare(b.title, "ar"));
+  for (const id of [...state.qsScope]) if (!state.docs.has(id)) state.qsScope.delete(id);
+  const item = (d) => `<label class="qs-sc-item"><input type="checkbox" value="${esc(d.id)}"${state.qsScope.has(d.id) ? " checked" : ""}><span>${esc(d.title)}</span></label>`;
+  $("#qs-scope-list").innerHTML =
+    (laws.length ? `<div class="qs-sc-group" data-g="laws"><b>الأنظمة واللوائح والسياسات</b>${laws.map(item).join("")}</div>` : "") +
+    (annexes.length ? `<div class="qs-sc-group" data-g="annexes"><b>المرفقات</b>${annexes.map(item).join("")}</div>` : "");
+  qsScopeLabel();
+}
+function qsScopeLabel() {
+  const n = state.qsScope.size, btn = $("#qs-scope-btn");
+  const names = [...state.qsScope].map((id) => state.docs.get(id)?.title || id);
+  btn.textContent = !n ? "البحث في: كل الأنظمة والمرفقات ▾"
+    : n === 1 ? `البحث في: ${names[0]} ▾`
+    : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""} ▾`;
+  btn.classList.toggle("on", n > 0);
+}
+function qsScopeSave() {
+  localStorage.setItem("qsScope2", JSON.stringify([...state.qsScope]));
+  qsScopeLabel();
+  if ($("#qs-input").value.trim()) runQuick();
 }
 
 async function loadBundled(force = false) {
@@ -829,11 +856,12 @@ $("#cls").addEventListener("click", (e) => {
 
 /* ---------------- البحث السريع: المادة مباشرة ---------------- */
 // الترتيب: المواد الأساسية لنوع المخالفة، ثم أدق بند من المرفق المختص، ثم بقية النتائج
-function quickResults(q, n = 12) {
+function quickResults(q, n = 12, scope = null) {
   const cats = classify(q);
   const out = [], seen = new Set();
-  const add = (a, tag, clause) => { if (a && !seen.has(a.id)) { seen.add(a.id); out.push({ a, tag, clause }); } };
-  const found = state.index.search(q, { limit: 40 });
+  const inScope = (a) => !scope || scope.has(a.docId);
+  const add = (a, tag, clause) => { if (a && inScope(a) && !seen.has(a.id)) { seen.add(a.id); out.push({ a, tag, clause }); } };
+  const found = state.index.search(q, { limit: 40, docIds: scope });
   const hitIds = new Set(found.slice(0, 15).map((r) => r.article.id));
   // المواد المثبّتة تُعرض إذا كان التصنيف واضحاً (أو ظهرت أصلاً في نتائج البحث)
   // الأقرب نصاً للبحث أولاً، ومواد العقوبة بعد مواد الحظر
@@ -844,7 +872,10 @@ function quickResults(q, n = 12) {
     .sort((A, B) => A.pen - B.pen || (rank.get(A.a.id) ?? 99) - (rank.get(B.a.id) ?? 99));
   const annexOut = [];
   const catAx = new Set(cats[0]?.annexes || []);
-  const ax = annexesFor(q).filter((x) => state.docs.has("annex-" + x)).sort((a, b) => catAx.has(b) - catAx.has(a)).slice(0, 2);
+  // داخل النطاق: المرفقات المحددة، والأنسب منها للمخالفة أولاً
+  const pref = annexesFor(q).map(String), rk = (x) => { const i = pref.indexOf(x); return i < 0 ? 99 : i; };
+  const ax = scope ? [...scope].filter((id) => id.startsWith("annex-")).map((id) => id.slice(6)).sort((a, b) => rk(a) - rk(b)).slice(0, 2)
+    : annexesFor(q).filter((x) => state.docs.has("annex-" + x)).sort((a, b) => catAx.has(b) - catAx.has(a)).slice(0, 2);
   for (const x of ax) {
     const id = "annex-" + x, ttl = state.docs.get(id).title;
     const best = state.index.search(q, { limit: 8, docIds: new Set([id]) })
@@ -926,7 +957,7 @@ function qsTidy(x, max) {
 }
 // ترتيب البحث السريع: الأقرب نصاً أولاً (جملة فيها أكثر كلمات البحث)، ثم الترتيب النظامي.
 // المواد العامة التي لا تحوي شيئاً من كلمات البحث لا تُعرض ما دام هناك نص مطابق.
-function quickRank(q, list, n = 5, targets = null) {
+function quickRank(q, list, n = 5, targets = null, scoped = false) {
   const W = qsWant(q), clear = !!classify(q)[0]?.clear;
   const scored = list.map((o, k) => {
     // البند المحدد من المرفق إن كان بقوة أفضل جملة في الصفحة، وإلا فالجملة الأقرب نفسها
@@ -944,7 +975,9 @@ function quickRank(q, list, n = 5, targets = null) {
   });
   // حدّ الإبقاء يُحسب دون ترجيح المادة المقصودة بالمعنى، كي لا تُقصي بقية النتائج القريبة
   const top = Math.max(0, ...scored.map((o) => o.cov - o.tb));
-  const keep = top > 0 ? scored.filter((o) => o.tb || o.cov >= top * 0.6) : scored;
+  // في نطاق محدد لا تُعرض مادة لا يرد فيها شيء من كلمات البحث (أو مرادف بعيد فقط)
+  let keep = top > 0 ? scored.filter((o) => o.tb || o.cov >= top * 0.6) : scored;
+  if (scoped) keep = keep.filter((o) => o.tb || o.sent.raw >= 0.3);
   // عند التقارب: مادة الحظر قبل العقوبة، والنظام والمرفق قبل سياسة الإجراءات، ثم الترتيب النظامي
   const pen = (o) => (o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
   const band = (o) => Math.round(o.cov * 20);
@@ -987,13 +1020,13 @@ function runQuick() {
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
   const q = state.index.correct(q0);
   state.qsQuery = q;
-  const qx = qsExpand(q);
-  const list = quickResults(qx.q);
+  const qx = qsExpand(q), scope = state.qsScope.size ? state.qsScope : null;
+  const list = quickResults(qx.q, 12, scope);
   for (const id of qx.targets) {
-    const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n);
+    const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n && (!scope || scope.has(x.docId)));
     if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
   }
-  state.qs = quickRank(qx.q, list, 4, qx.targets);
+  state.qs = quickRank(qx.q, list, 4, qx.targets, !!scope);
   const fix = q !== q0 ? `<p class="hint qs-fix">بحثتُ عن: <b>${esc(q)}</b></p>` : "";
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
     const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
@@ -1002,8 +1035,32 @@ function runQuick() {
       <p class="txt">${esc(ex)}</p>
       <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
-  }).join("") : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
+  }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
+    : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
 }
+$("#qs-scope-btn").addEventListener("click", () => {
+  const pn = $("#qs-scope-panel"), open = pn.hidden;
+  pn.hidden = !open; $("#qs-scope-btn").setAttribute("aria-expanded", String(open));
+});
+$("#qs-scope-done").addEventListener("click", () => { $("#qs-scope-panel").hidden = true; $("#qs-scope-btn").setAttribute("aria-expanded", "false"); });
+$("#qs-scope-list").addEventListener("change", (e) => {
+  const cb = e.target.closest("input[type=checkbox]"); if (!cb) return;
+  if (cb.checked) state.qsScope.add(cb.value); else state.qsScope.delete(cb.value);
+  qsScopeSave();
+});
+$("#qs-scope-panel").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-sc]"); if (!b) return;
+  const g = b.dataset.sc, boxes = [...document.querySelectorAll("#qs-scope-list input")];
+  if (g === "none") state.qsScope.clear();
+  else for (const cb of boxes) if (cb.closest(`[data-g="${g}"]`) && !cb.closest("label").hidden) state.qsScope.add(cb.value);
+  for (const cb of boxes) cb.checked = state.qsScope.has(cb.value);
+  qsScopeSave();
+});
+$("#qs-scope-find").addEventListener("input", (e) => {
+  const t = qsNorm(e.target.value.trim());
+  for (const l of document.querySelectorAll("#qs-scope-list .qs-sc-item")) l.hidden = !!t && !qsNorm(l.textContent).includes(t);
+});
+function qsNorm(x) { return x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْـ]/g, ""); }
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
 $("#qs-results").addEventListener("click", async (e) => {
