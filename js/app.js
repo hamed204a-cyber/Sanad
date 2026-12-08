@@ -4,7 +4,7 @@ import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMar
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify } from "./classify.js";
 
-const APP_VERSION = "1.2.4";
+const APP_VERSION = "1.2.5";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -314,8 +314,13 @@ function updateAiHint() {
   const h = $("#ai-hint"), b = $("#btn-ai");
   if (!h) return;
   if (cap.sample) { h.textContent = "مجاناً عبر حسابك في Claude — ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
-  if (!settings.key) { h.textContent = "الصياغة التلقائية تحتاج مفتاح API (اختياري). مجاناً: استخدم «الصياغة المجانية» أدناه أو القالب."; b.disabled = true; }
-  else if (!navigator.onLine) { h.textContent = "لا يوجد اتصال بالإنترنت — استخدم القالب الآن، وأعد الصياغة عند الاتصال."; b.disabled = true; }
+  if (!settings.key) {
+    b.textContent = "✦ صياغة مجانية عبر Claude";
+    h.textContent = navigator.onLine ? "ينسخ التطبيق الطلب ويفتح Claude: الصقه هناك، ثم انسخ الرد والصقه هنا واضغط «اعتماد الرد»." : "لا يوجد اتصال بالإنترنت — استخدم القالب الآن.";
+    b.disabled = !navigator.onLine; return;
+  }
+  b.textContent = "✦ صياغة التكييف بالذكاء الاصطناعي";
+  if (!navigator.onLine) { h.textContent = "لا يوجد اتصال بالإنترنت — استخدم القالب الآن، وأعد الصياغة عند الاتصال."; b.disabled = true; }
   else { h.textContent = "ستُرسل الواقعة والمواد المحددة فقط."; b.disabled = false; }
 }
 
@@ -378,7 +383,7 @@ $("#btn-ai").addEventListener("click", async () => {
   const refs = selectedRefs();
   if (!refs.length) return toast("حدد مادة واحدة على الأقل");
   if (cap.sample) return runSample(refs);
-  if (!settings.key) { show("settings"); return toast("أضف مفتاح API أولاً"); }
+  if (!settings.key) return freeDraft();
   const facts = startMemo("ai", refs);
   const ai = await import("../vendor/ai.bundle.js");
   state.abort = new AbortController();
@@ -456,17 +461,26 @@ async function runSample(refs) {
 }
 
 // الوضع المجاني: نسخ طلب التكييف للصقه في أي محادثة ذكاء اصطناعي مجانية، ثم لصق الرد هنا
-$("#btn-copy-prompt").addEventListener("click", async () => {
+async function freeDraft() {
+  $(".free-box").open = true;
+  if (!(await copyPrompt())) return;
+  const w = window.open("https://claude.ai/new", "_blank");
+  if (!w) toast("تم نسخ الطلب. افتح تطبيق Claude والصقه في محادثة جديدة", 5000);
+  $("#paste-wrap").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("#btn-copy-prompt").addEventListener("click", () => copyPrompt());
+async function copyPrompt() {
   const refs = selectedRefs();
-  if (!refs.length) return toast("حدد مادة واحدة على الأقل");
+  if (!refs.length) { toast("حدد مادة واحدة على الأقل"); return false; }
   const text = SYSTEM_PROMPT + "\n\n---\n\n" + buildUserPrompt($("#facts").value.trim(), refs, state.docs);
   state.freeRefs = refs;
   let copied = true;
   try { await navigator.clipboard.writeText(text); } catch { copied = false; }
-  if (!copied) { const ta = $("#paste-result"); $("#paste-wrap").hidden = false; ta.value = text; ta.select(); toast("انسخ النص المحدد يدوياً، ثم امسحه والصق الرد مكانه", 6000); return; }
+  if (!copied) { const ta = $("#paste-result"); $("#paste-wrap").hidden = false; ta.value = text; ta.select(); toast("انسخ النص المحدد يدوياً، ثم امسحه والصق الرد مكانه", 6000); return false; }
   $("#paste-wrap").hidden = false;
   toast("تم نسخ الطلب. الصقه في محادثة Claude المجانية ثم الصق الرد في الخانة أدناه", 5000);
-});
+  return true;
+}
 $("#btn-paste-apply").addEventListener("click", () => {
   const md = $("#paste-result").value.trim();
   if (!md) return toast("الصق رد الذكاء الاصطناعي أولاً");
