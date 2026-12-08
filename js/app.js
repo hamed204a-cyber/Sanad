@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.2";
+const APP_VERSION = "1.9.3";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -752,9 +752,9 @@ function buildFinalModel() {
   return {
     title: "مذكرة تكييف نظامي",
     subtitle: org,
-    meta: [["رقم المذكرة", memoNo(m)], ["التاريخ", dateLine(m.createdAt)], ["المُعِد", author], ["تصنيف الموضوع", m.category || ""], ["الموضوع", m.facts.replace(/\s+/g, " ").slice(0, 160) + (m.facts.length > 160 ? "…" : "")]],
+    meta: [["رقم المذكرة", memoNo(m)], ["التاريخ", dateLine(m.createdAt)], ["تصنيف الموضوع", m.category || ""], ["الموضوع", m.facts.replace(/\s+/g, " ").slice(0, 160) + (m.facts.length > 160 ? "…" : "")]],
     md, annex,
-    signature: [["المُعِد", author], ["التوقيع", ""], ["التاريخ", ""]],
+    signature: { title: localStorage.getItem("sigTitle") || "", name: author },
     attachments: m.attachments || [],
     disclaimer: DISCLAIMER,
     credit: CREDIT,
@@ -771,7 +771,7 @@ function finalHtml(model) {
     ${rest.length ? `<table class="fd-meta">${rest.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
     <div class="fd-body">${renderMarkdown(model.md)}</div>
     ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><div class="ai-head"><span class="fn">${a.n}</span><b>${esc(a.head)}</b></div><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
-    <div class="fd-sig">${model.signature.map(([k, v]) => `<div class="sig-row"><b>${esc(k)}</b><span>${v ? esc(v) : ""}</span></div>`).join("")}</div>
+    <div class="fd-sig"><div class="sig-title">${esc(model.signature.title) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${esc(model.signature.name) || "&nbsp;"}</div></div>
     <div class="fd-foot"><p class="fd-disc">${esc(model.disclaimer)}</p></div>
     <div class="fd-credit">${esc(model.credit)}</div>
     ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
@@ -816,12 +816,22 @@ function printFinal() {
 
 function openFinal() {
   if (!state.memo || !currentMd()) return;
-  if (!localStorage.getItem("author")) toast("تلميح: أضف اسم المُعِد من الإعدادات ليظهر في المذكرة", 3500);
+  $("#fd-sig-title").value = localStorage.getItem("sigTitle") || "";
+  $("#fd-sig-name").value = localStorage.getItem("author") || "";
   $("#fd-paper").innerHTML = finalHtml(buildFinalModel());
   $("#final-dialog").showModal();
 }
 
 $("#btn-final").addEventListener("click", openFinal);
+// الصفة والاسم يُكتبان عند كل مذكرة (ويُحفظان للمرة القادمة)، والمعاينة تتحدث فوراً
+for (const [id, key] of [["#fd-sig-title", "sigTitle"], ["#fd-sig-name", "author"]]) {
+  $(id).addEventListener("input", (e) => {
+    localStorage.setItem(key, e.target.value.trim());
+    if (key === "author" && $("#set-author")) $("#set-author").value = e.target.value.trim();
+    const sig = $("#fd-paper .fd-sig"); if (!sig) return;
+    sig.querySelector(key === "author" ? ".sig-name" : ".sig-title").textContent = e.target.value.trim() || "\u00a0";
+  });
+}
 $("#btn-word").addEventListener("click", exportWord);
 $("#btn-pdf").addEventListener("click", exportPdf);
 $("#fd-print").addEventListener("click", () => { $("#final-dialog").close(); printFinal(); });
