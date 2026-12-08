@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.3";
+const APP_VERSION = "1.7.4";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -865,7 +865,7 @@ const PENALTY_TAG = /يعاقب|يُعاقب|بغرامة|غرامة مالية/
 // كلمات وصف المخالفة (رفض، امتناع…) لا ترد في النص النظامي الذي يذكر الالتزام نفسه، فلا وزن لها
 const QS_GENERIC = new Set(tokenize("مخالفة مخالف المخالفة مخالفات اشتراطات الاشتراطات شروط منشأة المنشأة مؤسسة عدم وجود يوجد توفر توفير لا يوجد رفض يرفض ترفض رفضت رفضوا الرفض امتناع امتنع يمتنع تمتنع الامتناع"));
 // جملة تنشئ التزاماً أو حظراً هي جواب المخالفة، لا جملة الوصف أو التعريف
-const QS_NORM = /(^|\s)(يلتزم|تلتزم|يجب|لا يجوز|يحظر|يُحظر|يمنع|يُمنع|يشترط|على (المؤسسة|المستشفى|الممارس|المنشأة|الصيدلي))/;
+const QS_NORM = /(^|\s)(يلتزم|تلتزم|يجب|لا يجوز|يحظر|يُحظر|يمنع|يُمنع|يشترط|يلزم|على (المؤسسة|المستشفى|الممارس|المنشأة|الصيدلي)|البس|ارتد|قم ب|استخدم)/;
 function qsWant(q) {
   const ix = state.index, N = ix.docs.length || 1;
   const want = [...new Set(tokenize(q).filter((t) => !QS_GENERIC.has(t)))];
@@ -891,6 +891,15 @@ function qsCover(text, W) {
   let s = 0; for (const [t, f] of hit) s += (W.w.get(t) || 0) * f;
   return Math.min(1, s / W.total);
 }
+// جملة مشوّهة من القراءة الآلية (أرقام متناثرة، علامات تنصيص، «ء» ملتصقة بآخر الكلمة، جدول مدموج) لا تُقدَّم جواباً
+function qsQuality(x) {
+  let q = 1;
+  if (/[“”"]/.test(x)) q -= 0.15;
+  if ((x.match(/[\d٠-٩]/g) || []).length > 6) q -= 0.15;
+  q -= 0.12 * Math.min(2, (x.match(/[ًتةمنهلرك]ء(?=[\s،.:]|$)/g) || []).length);
+  if (x.length > 200) q -= 0.1;
+  return Math.max(0.4, q);
+}
 function qsSentence(text, W) {
   let best = { x: "", s: 0, raw: 0 };
   for (const x of qsSentences(text)) {
@@ -903,7 +912,9 @@ function qsSentence(text, W) {
     s = Math.min(1, s / W.total);
     const raw = s;
     if (s && QS_NORM.test(x)) s += 0.12;
-    if (s > best.s + 1e-6 || (Math.abs(s - best.s) < 1e-6 && s && x.length < best.x.length)) best = { x, s, raw };
+    s *= qsQuality(x);
+    // عند التساوي تبقى الجملة الأسبق في الصفحة: أول ما يرد بعد العنوان هو القاعدة عادةً
+    if (s > best.s + 1e-6) best = { x, s, raw };
   }
   return best;
 }
@@ -925,8 +936,11 @@ function quickRank(q, list, n = 5, targets = null) {
     const sent = useClause ? cs : as;
     // الدرجة: الجملة أولاً، ثم وجود الكلمات في المادة كلها، مع ترجيح المرفق المختص والمواد الأساسية لنوع المخالفة
     const whole = qsCover(o.a.text, W);
+    // صفحة موضوعها كلمة البحث (في عنوانها أو تتكرر فيها) أولى من صفحة ذكرتها عرضاً
+    const headHit = qsCover(o.a.text.slice(0, 200), W), freq = tokenize(o.a.text).filter((t) => W.match(t)?.[0] && W.w.get(W.match(t)[0])).length;
+    const topic = 0.08 * headHit + (freq >= 6 ? 0.06 : freq >= 3 ? 0.03 : 0);
     const bonus = (targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0) + (o.tag === "البند المنطبق" ? 0.3 : o.tag && clear ? 0.2 : o.tag ? 0.1 : 0);
-    return { ...o, clause: useClause ? o.clause : null, k, sent, tb: targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0, cov: 0.75 * sent.s + 0.25 * whole + bonus - Math.min(0.08, sent.x.length / 4000) };
+    return { ...o, clause: useClause ? o.clause : null, k, sent, tb: targets?.has(o.a.docId + ":" + o.a.num) && sent.raw >= 0.3 ? 0.6 : 0, cov: 0.75 * sent.s + 0.25 * whole + topic + bonus - Math.min(0.08, sent.x.length / 4000) };
   });
   // حدّ الإبقاء يُحسب دون ترجيح المادة المقصودة بالمعنى، كي لا تُقصي بقية النتائج القريبة
   const top = Math.max(0, ...scored.map((o) => o.cov - o.tb));
