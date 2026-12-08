@@ -6,7 +6,7 @@ import { classify, pinsFor } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.4.1";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -871,6 +871,14 @@ async function applyFont(buf) {
     await face.load(); document.fonts.add(face);
     const bold = new FontFace("Majalla", buf, { weight: "700" });
     await bold.load(); document.fonts.add(bold);
+    // تعريف CSS للخط نفسه: تصدير PDF يصوّر نسخة من الصفحة لا تنتقل إليها الخطوط المضافة بالبرمجة،
+    // أما قواعد @font-face في وسم <style> فتُنسخ معها فيظهر الخط المحمّل في الملف
+    const url = URL.createObjectURL(new Blob([buf]));
+    let st = document.getElementById("user-font");
+    if (!st) { st = document.createElement("style"); st.id = "user-font"; document.head.appendChild(st); }
+    else { const old = st.dataset.url; if (old) setTimeout(() => URL.revokeObjectURL(old), 5000); }
+    st.dataset.url = url;
+    st.textContent = `@font-face{font-family:"Majalla";src:url(${url});font-weight:400;font-display:block}@font-face{font-family:"Majalla";src:url(${url});font-weight:700;font-display:block}`;
     return true;
   } catch { return false; }
 }
