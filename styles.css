@@ -1,4 +1,6 @@
 /* خط سكّاكل مجلّة مضمّن في التطبيق (fonts/majalla.ttf) فيظهر على كل الأجهزة، والمثبّت على الجهاز أولاً إن وُجد */
+/* خط خالد آرت للعناوين والأزرار فقط (fonts/khalid-art.ttf)، والنصوص بسكّاكل مجلّة */
+@font-face { font-family: "KhalidArt"; src: url("fonts/khalid-art.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Majalla"; src: local("Sakkal Majalla"), local("SakkalMajalla"), local("SakkalMajalla-Regular"), url("fonts/majalla.ttf") format("truetype"); font-display: swap; }
 :root {
   /* لوحة ألوان مستوحاة من هوية القطاع الصحي: فيروزي، أزرق، أخضر */
@@ -374,3 +376,18 @@ input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
 }
 .ty-card .ds-scope { margin-top: 10px; }
 .ty-chips button { font-weight: 600; }
+
+/* ===== خط العناوين والأزرار: خالد آرت ===== */
+:root { --display: "KhalidArt", var(--font); }
+.brand strong, h3, .qs-title, .card h3, .lbl,
+button, .btn-like, .tabs button, .qs-chips button,
+.qs-item .head b, .res .head b, .stat b, .act-btn .ab-txt b, .ty-upload .btn-like,
+.cls .cat, .tag, .final-bar h3, dialog h3 {
+  font-family: var(--display); font-weight: 400; font-synthesis: none; letter-spacing: 0;
+}
+/* ما بداخل العنوان أو الزر من شرح أو نص عادي يبقى بخط النصوص */
+.qs-title small, .act-btn .ab-txt small, .res .more, .res .txt, .qs-item .txt, .cls small,
+.memo h1, .memo h2, .memo h3, .memo h4, .final-doc h2, .final-doc h3, .final-doc h4, .final-doc .fd-title, .final-doc .fd-sub {
+  font-family: var(--font); font-synthesis: auto;
+}
+.memo h1, .memo h2, .memo h3, .memo h4, .final-doc h2, .final-doc h3, .final-doc h4, .final-doc .fd-title { font-weight: 700; }
