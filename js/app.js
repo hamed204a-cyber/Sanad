@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.4";
+const APP_VERSION = "1.7.5";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -865,7 +865,7 @@ const PENALTY_TAG = /يعاقب|يُعاقب|بغرامة|غرامة مالية/
 // كلمات وصف المخالفة (رفض، امتناع…) لا ترد في النص النظامي الذي يذكر الالتزام نفسه، فلا وزن لها
 const QS_GENERIC = new Set(tokenize("مخالفة مخالف المخالفة مخالفات اشتراطات الاشتراطات شروط منشأة المنشأة مؤسسة عدم وجود يوجد توفر توفير لا يوجد رفض يرفض ترفض رفضت رفضوا الرفض امتناع امتنع يمتنع تمتنع الامتناع"));
 // جملة تنشئ التزاماً أو حظراً هي جواب المخالفة، لا جملة الوصف أو التعريف
-const QS_NORM = /(^|\s)(يلتزم|تلتزم|يجب|لا يجوز|يحظر|يُحظر|يمنع|يُمنع|يشترط|يلزم|على (المؤسسة|المستشفى|الممارس|المنشأة|الصيدلي)|البس|ارتد|قم ب|استخدم)/;
+const QS_NORM = /(^|\s)(يلتزم|تلتزم|يجب|لا يجوز|يحظر|يُحظر|يمنع|يُمنع|يشترط|يلزم|على (المؤسسة|المستشفى|الممارس|المنشأة|الصيدلي)|(البس|ارتد|ارتدِ|ارتدي|استخدم)(?=\s)|قم ب)/;
 function qsWant(q) {
   const ix = state.index, N = ix.docs.length || 1;
   const want = [...new Set(tokenize(q).filter((t) => !QS_GENERIC.has(t)))];
@@ -947,7 +947,7 @@ function quickRank(q, list, n = 5, targets = null) {
   const keep = top > 0 ? scored.filter((o) => o.tb || o.cov >= top * 0.6) : scored;
   // عند التقارب: مادة الحظر قبل العقوبة، والنظام والمرفق قبل سياسة الإجراءات، ثم الترتيب النظامي
   const pen = (o) => (o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
-  const band = (o) => Math.round(o.cov * 12);
+  const band = (o) => Math.round(o.cov * 20);
   keep.sort((A, B) => band(B) - band(A) || pen(A) - pen(B) || pol(A) - pol(B) || A.k - B.k);
   let pens = 0;
   const out = keep.filter((o) => !pen(o) || pens++ < 1);
