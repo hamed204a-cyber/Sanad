@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.6";
+const APP_VERSION = "1.8.0";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -106,39 +106,62 @@ async function loadLibrary() {
   state.byId = new Map(arts.map((a) => [a.id, a]));
   state.index.build(arts, new Map(docs.map((d) => [d.id, d.title])));
   $("#lib-empty").hidden = arts.length > 0;
-  const sel = $("#doc-filter"), cur = sel.value;
-  sel.innerHTML = `<option value="">كل الأنظمة والمرفقات (${docs.length}) — الأقرب للمخالفة أولاً</option>` +
-    `<option value="__wide">بحث شامل في كل الأنظمة والمرفقات (بلا أولوية)</option>` +
-    docs.sort((a, b) => a.title.localeCompare(b.title, "ar")).map((d) => `<option value="${esc(d.id)}">${esc(d.title)}</option>`).join("");
-  sel.value = cur === "__wide" || state.docs.has(cur) ? cur : "";
   fillQsScope(docs);
 }
-// نطاق البحث السريع: يُحدَّد نظام أو أكثر، ومرفق أو أكثر، ويُبحث فيها وحدها (لا تحديد = الكل)
-state.qsScope = new Set(JSON.parse(localStorage.getItem("qsScope2") || "[]"));
-function fillQsScope(docs) {
-  const axNum = (d) => +(d.id.match(/^annex-(\d+)/)?.[1] || 0);
-  const laws = docs.filter((d) => !d.id.startsWith("annex-")).sort((a, b) => a.title.localeCompare(b.title, "ar"));
-  const annexes = docs.filter((d) => d.id.startsWith("annex-")).sort((a, b) => axNum(a) - axNum(b) || a.title.localeCompare(b.title, "ar"));
-  for (const id of [...state.qsScope]) if (!state.docs.has(id)) state.qsScope.delete(id);
-  const item = (d) => `<label class="qs-sc-item"><input type="checkbox" value="${esc(d.id)}"${state.qsScope.has(d.id) ? " checked" : ""}><span>${esc(d.title)}</span></label>`;
-  $("#qs-scope-list").innerHTML =
-    (laws.length ? `<div class="qs-sc-group" data-g="laws"><b>الأنظمة واللوائح والسياسات</b>${laws.map(item).join("")}</div>` : "") +
-    (annexes.length ? `<div class="qs-sc-group" data-g="annexes"><b>المرفقات</b>${annexes.map(item).join("")}</div>` : "");
-  qsScopeLabel();
+// منتقي النطاق (اختيار متعدد): يُحدَّد نظام أو أكثر ومرفق أو أكثر ويُبحث فيها وحدها (لا تحديد = الكل).
+// يُستعمل لخانة البحث السريع (qs) ولخانة التكييف (ds)، ولكلٍّ اختياره المحفوظ
+function scopePicker(px, key, onChange) {
+  const el = (n) => $(`#${px}-scope-${n}`);
+  const P = { set: new Set(JSON.parse(localStorage.getItem(key) || "[]")), wide: false };
+  P.fill = (docs) => {
+    const axNum = (d) => +(d.id.match(/^annex-(\d+)/)?.[1] || 0);
+    const laws = docs.filter((d) => !d.id.startsWith("annex-")).sort((a, b) => a.title.localeCompare(b.title, "ar"));
+    const annexes = docs.filter((d) => d.id.startsWith("annex-")).sort((a, b) => axNum(a) - axNum(b) || a.title.localeCompare(b.title, "ar"));
+    for (const id of [...P.set]) if (!state.docs.has(id)) P.set.delete(id);
+    const item = (d) => `<label class="qs-sc-item"><input type="checkbox" value="${esc(d.id)}"${P.set.has(d.id) ? " checked" : ""}><span>${esc(d.title)}</span></label>`;
+    el("list").innerHTML =
+      (laws.length ? `<div class="qs-sc-group" data-g="laws"><b>الأنظمة واللوائح والسياسات</b>${laws.map(item).join("")}</div>` : "") +
+      (annexes.length ? `<div class="qs-sc-group" data-g="annexes"><b>المرفقات</b>${annexes.map(item).join("")}</div>` : "");
+    P.label();
+  };
+  P.label = () => {
+    const n = P.set.size, btn = el("btn");
+    const names = [...P.set].map((id) => state.docs.get(id)?.title || id);
+    btn.textContent = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات — شامل بلا أولوية ▾" : "البحث في: كل الأنظمة والمرفقات ▾")
+      : n === 1 ? `البحث في: ${names[0]} ▾`
+      : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""} ▾`;
+    btn.classList.toggle("on", n > 0 || P.wide);
+  };
+  P.sync = () => { for (const cb of el("list").querySelectorAll("input")) cb.checked = P.set.has(cb.value); };
+  P.save = () => { localStorage.setItem(key, JSON.stringify([...P.set])); P.label(); onChange(); };
+  P.only = (ids, wide = false) => { P.set = new Set(ids.filter((id) => state.docs.has(id))); P.wide = wide && !P.set.size; P.sync(); P.save(); };
+  P.get = () => (P.set.size ? P.set : null);
+  el("btn").addEventListener("click", () => { const pn = el("panel"), open = pn.hidden; pn.hidden = !open; el("btn").setAttribute("aria-expanded", String(open)); });
+  el("done").addEventListener("click", () => { el("panel").hidden = true; el("btn").setAttribute("aria-expanded", "false"); });
+  el("list").addEventListener("change", (e) => {
+    const cb = e.target.closest("input[type=checkbox]"); if (!cb) return;
+    if (cb.checked) P.set.add(cb.value); else P.set.delete(cb.value);
+    if (P.set.size) P.wide = false;
+    P.save();
+  });
+  el("panel").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sc]"); if (!b) return;
+    const g = b.dataset.sc;
+    if (g === "none") { P.set.clear(); P.wide = false; }
+    else if (g === "wide") { P.set.clear(); P.wide = true; }
+    else for (const cb of el("list").querySelectorAll(`[data-g="${g}"] input`)) if (!cb.closest("label").hidden) P.set.add(cb.value);
+    P.sync(); P.save();
+  });
+  el("find").addEventListener("input", (e) => {
+    const t = qsNorm(e.target.value.trim());
+    for (const l of el("list").querySelectorAll(".qs-sc-item")) l.hidden = !!t && !qsNorm(l.textContent).includes(t);
+  });
+  return P;
 }
-function qsScopeLabel() {
-  const n = state.qsScope.size, btn = $("#qs-scope-btn");
-  const names = [...state.qsScope].map((id) => state.docs.get(id)?.title || id);
-  btn.textContent = !n ? "البحث في: كل الأنظمة والمرفقات ▾"
-    : n === 1 ? `البحث في: ${names[0]} ▾`
-    : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""} ▾`;
-  btn.classList.toggle("on", n > 0);
-}
-function qsScopeSave() {
-  localStorage.setItem("qsScope2", JSON.stringify([...state.qsScope]));
-  qsScopeLabel();
-  if ($("#qs-input").value.trim()) runQuick();
-}
+function qsNorm(x) { return x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْـ]/g, ""); }
+const QS = scopePicker("qs", "qsScope2", () => { if ($("#qs-input").value.trim()) runQuick(); });
+const DS = scopePicker("ds", "dsScope", () => { if (state.lastQ && !$("#results-wrap").hidden) $("#btn-search").click(); });
+function fillQsScope(docs) { QS.fill(docs); DS.fill(docs); }
 
 async function loadBundled(force = false) {
   try {
@@ -288,29 +311,31 @@ function catsFor(text) {
 }
 
 function runSearch(q, append = false, limit = 30) {
-  const sv = $("#doc-filter").value, wide = sv === "__wide", filter = wide ? "" : sv;
+  // النطاق: مصادر محددة (واحد أو أكثر)، أو الكل مع تقديم الأنسب، أو الكل شاملاً بلا أولوية
+  const F = DS.get(), wide = !F && DS.wide, inF = (id) => !F || F.has(id);
   if (!append) { state.lastQ = q; state.limit = limit; }
   const cats = catsFor(q);
   // الشامل: كل الوثائق بوزن متساوٍ وعدد نتائج أكبر؛ الافتراضي: كل الوثائق مع تقديم الأنسب لنوع المخالفة
   // مرفقات النشاط، ويُقدَّم منها ما يخص نوع المخالفة الأرجح (مثلاً: التبليغ ← مرفق الأمراض المعدية قبل مرفق المختبر)
   const catAx = new Set(cats[0]?.annexes || []);
-  const ax = annexesFor(q).filter((n) => state.docs.has("annex-" + n))
-    .sort((a, b) => catAx.has(b) - catAx.has(a)).slice(0, 4);
+  const pref = annexesFor(q).map(String), rk = (x) => { const i = pref.indexOf(String(x)); return i < 0 ? 99 : i; };
+  const ax = F ? [...F].filter((id) => id.startsWith("annex-")).map((id) => id.slice(6)).sort((a, b) => (catAx.has(+b) - catAx.has(+a)) || rk(a) - rk(b)).slice(0, 4)
+    : annexesFor(q).filter((n) => state.docs.has("annex-" + n)).sort((a, b) => catAx.has(b) - catAx.has(a)).slice(0, 4);
   let boost = null;
   if (!wide) {
     boost = new Map(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => ["annex-" + n, 1.35]), ...c.docs.map((d) => [d, 1.35])]));
     for (const n of ax) boost.set("annex-" + n, 1.7); // المرفق الخاص بالنشاط المذكور في الواقعة
   }
-  let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: filter ? new Set([filter]) : null, boostDocs: boost });
+  let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: F, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
   const pinned = pinsFor(cats)
     .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))
-    .filter((a) => a && (!filter || a.docId === filter));
+    .filter((a) => a && inF(a.docId));
   // أقرب مادة من كل مرفق مختص بالنشاط (حتى لو لم تتصدر الترتيب العام)
   const picks = [];
   if (!append) for (const [i, n] of ax.slice(0, 3).entries()) {
     const id = "annex-" + n;
-    if (filter && filter !== id) continue;
+    if (!inF(id)) continue;
     // من صفحات المرفق الأقرب: تُقدَّم الصفحة التي فيها بند بعينه يطابق الواقعة
     const ttl = state.docs.get(id)?.title || "";
     const hit = state.index.search(q, { limit: 8, docIds: new Set([id]) })
@@ -321,17 +346,17 @@ function runSearch(q, append = false, limit = 30) {
     for (const [j, h] of list.entries()) if (h.article) picks.push({ article: h.article, score: null, terms: h.terms || [], pinned: true, annex: true, onDef: i < 2 && j === 0 && arts.length > 0 });
   }
   // مرفق نشاط بلا مواد نظامية مثبّتة: تُقترح مادة العقوبة العامة في نظام المؤسسات الصحية الخاصة (غير محددة؛ للمراجعة)
-  if (picks.length && cats[0]?.id !== "pharmacy" && !pinned.some((a) => a.docId.startsWith("law-")) && (!filter || filter === "law-phi")) {
+  if (picks.length && cats[0]?.id !== "pharmacy" && !pinned.some((a) => a.docId.startsWith("law-")) && inF("law-phi")) {
     const p21 = state.articles.find((a) => a.docId === "law-phi" && a.num === 21);
     if (p21) picks.push({ article: p21, score: null, terms: [], pinned: true, penalty: true, onDef: false });
   }
   // مخالفة صيدلية: مادة العقوبة في نظام المنشآت والمستحضرات الصيدلانية (للمراجعة)
-  if (!append && cats[0]?.id === "pharmacy" && cats[0].clear && (!filter || filter === "law-pharm")) {
+  if (!append && cats[0]?.id === "pharmacy" && cats[0].clear && inF("law-pharm")) {
     const p37 = state.articles.find((a) => a.docId === "law-pharm" && a.num === 37);
     if (p37 && !picks.some((p) => p.article === p37)) picks.push({ article: p37, score: null, terms: [], pinned: true, penalty: true, onDef: false });
   }
   // نوع مخالفة واضح بمرفقات خاصة به (مثل التبليغ ← مرفق الأمراض المعدية/المواليد): أقرب مادة منها إن لم يُلتقط مرفق
-  const own = cats[0]?.clear && cats[0].annexes.length && cats[0].annexes.length <= 3 ? cats[0].annexes.map((n) => "annex-" + n).filter((id) => state.docs.has(id) && (!filter || filter === id)) : [];
+  const own = cats[0]?.clear && cats[0].annexes.length && cats[0].annexes.length <= 3 ? cats[0].annexes.map((n) => "annex-" + n).filter((id) => state.docs.has(id) && inF(id)) : [];
   if (!append && own.length && !picks.some((p) => own.includes(p.article.docId))) {
     const h = state.index.search(q, { limit: 1, docIds: new Set(own) })[0];
     if (h) picks.unshift({ article: h.article, score: null, terms: h.terms, pinned: true, annex: true, onDef: true });
@@ -369,7 +394,8 @@ $("#btn-search").addEventListener("click", () => {
 });
 $("#scope-note").addEventListener("click", (e) => {
   const b = e.target.closest("[data-scope]"); if (!b) return;
-  $("#doc-filter").value = b.dataset.scope; $("#btn-search").click();
+  const v = b.dataset.scope;
+  DS.only([], v === "__wide");
 });
 $("#btn-more").addEventListener("click", () => {
   if (!state.lastQ) return;
@@ -383,14 +409,14 @@ $("#btn-extra").addEventListener("click", () => { const q = $("#extra-q").value.
 $("#extra-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-extra").click(); });
 
 function scopeNote() {
-  const v = $("#doc-filter").value;
+  const F = DS.get();
   const counts = new Map();
   for (const r of state.results) counts.set(r.article.docId, (counts.get(r.article.docId) || 0) + 1);
   const from = [...counts].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(state.docs.get(id)?.title.replace(/:.*/, "") || id)} (${n})`).join("، ");
-  const scope = v === "__wide" ? "بحث شامل في كل الأنظمة والمرفقات (" + state.docs.size + ")"
-    : v ? "«" + esc(state.docs.get(v)?.title || v) + "» فقط"
+  const scope = F ? (F.size === 1 ? "«" + esc(state.docs.get([...F][0])?.title || "") + "» فقط" : `${F.size} مصادر محددة فقط: ` + [...F].map((id) => "«" + esc(state.docs.get(id)?.title.replace(/:.*/, "") || id) + "»").join("، "))
+    : DS.wide ? "بحث شامل في كل الأنظمة والمرفقات (" + state.docs.size + ")"
     : "كل الأنظمة والمرفقات (" + state.docs.size + ")، مع تقديم الأقرب لنوع المخالفة";
-  $("#scope-note").innerHTML = `<b>نطاق البحث:</b> ${scope}${v ? ' <button type="button" class="annex" data-scope="">ابحث في الكل</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث شامل بلا أولوية</button>'}`
+  $("#scope-note").innerHTML = `<b>نطاق البحث:</b> ${scope}${F || DS.wide ? ' <button type="button" class="annex" data-scope="">ابحث في الكل</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث شامل بلا أولوية</button>'}`
     + (from ? `<div class="muted">النتائج من: ${from}</div>` : "");
 }
 
@@ -850,7 +876,7 @@ $("#cls").addEventListener("change", (e) => {
 });
 $("#cls").addEventListener("click", (e) => {
   const b = e.target.closest("[data-doc]"); if (!b) return;
-  $("#doc-filter").value = b.dataset.doc;
+  DS.only([b.dataset.doc]);
   $("#btn-search").click();
 });
 
@@ -1020,7 +1046,7 @@ function runQuick() {
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
   const q = state.index.correct(q0);
   state.qsQuery = q;
-  const qx = qsExpand(q), scope = state.qsScope.size ? state.qsScope : null;
+  const qx = qsExpand(q), scope = QS.get();
   const list = quickResults(qx.q, 12, scope);
   for (const id of qx.targets) {
     const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n && (!scope || scope.has(x.docId)));
@@ -1038,31 +1064,12 @@ function runQuick() {
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
 }
-$("#qs-scope-btn").addEventListener("click", () => {
-  const pn = $("#qs-scope-panel"), open = pn.hidden;
-  pn.hidden = !open; $("#qs-scope-btn").setAttribute("aria-expanded", String(open));
-});
-$("#qs-scope-done").addEventListener("click", () => { $("#qs-scope-panel").hidden = true; $("#qs-scope-btn").setAttribute("aria-expanded", "false"); });
-$("#qs-scope-list").addEventListener("change", (e) => {
-  const cb = e.target.closest("input[type=checkbox]"); if (!cb) return;
-  if (cb.checked) state.qsScope.add(cb.value); else state.qsScope.delete(cb.value);
-  qsScopeSave();
-});
-$("#qs-scope-panel").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-sc]"); if (!b) return;
-  const g = b.dataset.sc, boxes = [...document.querySelectorAll("#qs-scope-list input")];
-  if (g === "none") state.qsScope.clear();
-  else for (const cb of boxes) if (cb.closest(`[data-g="${g}"]`) && !cb.closest("label").hidden) state.qsScope.add(cb.value);
-  for (const cb of boxes) cb.checked = state.qsScope.has(cb.value);
-  qsScopeSave();
-});
-$("#qs-scope-find").addEventListener("input", (e) => {
-  const t = qsNorm(e.target.value.trim());
-  for (const l of document.querySelectorAll("#qs-scope-list .qs-sc-item")) l.hidden = !!t && !qsNorm(l.textContent).includes(t);
-});
-function qsNorm(x) { return x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْـ]/g, ""); }
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
+$("#qs-go").addEventListener("click", () => {
+  if ($("#qs-input").value.trim().length < 3) { toast("اكتب المخالفة أو الكلمة أولاً"); $("#qs-input").focus(); return; }
+  clearTimeout(qsTimer); $("#qs-scope-panel").hidden = true; runQuick();
+});
 $("#qs-results").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) { const it = e.target.closest(".qs-item.more"); if (it) it.classList.toggle("open"); return; }
@@ -1074,7 +1081,8 @@ $("#qs-results").addEventListener("click", async (e) => {
     try { await navigator.clipboard.writeText(`${quickLabel(o)}: «${ex}»`); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
     return;
   }
-  // نقل البحث إلى خانة الواقعة مع تحديد هذه المادة
+  // نقل البحث إلى صفحة التكييف (خانة الواقعة) مع تحديد هذه المادة
+  show("tayyeef");
   if (!$("#facts").value.trim()) $("#facts").value = q;
   runSearch($("#facts").value.trim()); showClassification($("#facts").value.trim());
   let r = state.results.find((x) => x.article.id === o.a.id);

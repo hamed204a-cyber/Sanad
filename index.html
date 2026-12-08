@@ -29,7 +29,8 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button data-view="tayyeef" class="active"><span class="ico">⚖</span><span>تكييف</span></button>
+  <button data-view="search" class="active"><span class="ico">🔎</span><span>بحث</span></button>
+  <button data-view="tayyeef"><span class="ico">⚖</span><span>تكييف</span></button>
   <button data-view="library"><span class="ico">📚</span><span>المكتبة</span></button>
   <button data-view="history"><span class="ico">🗂</span><span>المحفوظات</span></button>
   <button data-view="settings"><span class="ico">⚙</span><span>الإعدادات</span></button>
@@ -37,9 +38,10 @@
 
 <main>
   <!-- ========== التكييف ========== -->
-  <section id="view-tayyeef" class="view active">
+  <!-- ========== البحث (الصفحة الافتتاحية) ========== -->
+  <section id="view-search" class="view active">
     <div class="card qs-card">
-      <label for="qs-input" class="lbl">🔎 بحث سريع عن مادة</label>
+      <label for="qs-input" class="lbl">🔎 البحث عن مادة</label>
       <input id="qs-input" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب المخالفة… مثل: رفض استقبال حالة إسعافية">
       <div class="qs-scope">
         <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
@@ -54,8 +56,13 @@
           <button type="button" id="qs-scope-done" class="primary">تم</button>
         </div>
       </div>
+      <button type="button" id="qs-go" class="primary qs-go">ابحث</button>
       <div id="qs-results"></div>
     </div>
+  </section>
+
+  <!-- ========== التكييف ========== -->
+  <section id="view-tayyeef" class="view">
     <div class="card">
       <div class="row between intake-head">
         <label for="facts" class="lbl">الواقعة أو الموضوع</label>
@@ -72,9 +79,22 @@
         <p id="cmp-status" class="hint"></p>
       </div>
       <textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea>
+      <div class="qs-scope ds-scope">
+        <button type="button" id="ds-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
+        <div id="ds-scope-panel" class="qs-scope-panel" hidden>
+          <input id="ds-scope-find" type="search" autocomplete="off" placeholder="ابحث عن نظام أو مرفق… مثل: مزاولة">
+          <div class="row wrap qs-scope-quick">
+            <button type="button" data-sc="laws">الأنظمة واللوائح</button>
+            <button type="button" data-sc="annexes">كل المرفقات</button>
+            <button type="button" data-sc="wide">الكل بلا أولوية</button>
+            <button type="button" data-sc="none">مسح التحديد</button>
+          </div>
+          <div id="ds-scope-list"></div>
+          <button type="button" id="ds-scope-done" class="primary">تم</button>
+        </div>
+      </div>
       <div class="row">
         <button id="btn-search" class="primary">ابحث في الأنظمة</button>
-        <select id="doc-filter" aria-label="تصفية حسب النظام"><option value="">كل الأنظمة والمرفقات</option></select>
       </div>
       <div id="cls" class="cls" hidden></div>
       <p id="lib-loading" class="hint" hidden>⏳ جاري تجهيز مكتبة الأنظمة على هذا الجهاز (أول مرة فقط)...</p>
