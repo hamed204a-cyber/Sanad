@@ -41,7 +41,7 @@
   <!-- ========== البحث (الصفحة الافتتاحية) ========== -->
   <section id="view-search" class="view active">
     <div class="card qs-card">
-      <label for="qs-input" class="lbl">🔎 البحث عن مادة</label>
+      <label for="qs-input" class="lbl qs-title">ابحث عن المادة النظامية<small>اكتب المخالفة بكلماتك، ويطلع لك نص المادة مباشرة</small></label>
       <input id="qs-input" type="search" enterkeyhint="search" autocomplete="off" placeholder="اكتب المخالفة… مثل: رفض استقبال حالة إسعافية">
       <div class="qs-scope">
         <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
@@ -58,6 +58,34 @@
       </div>
       <button type="button" id="qs-go" class="primary qs-go">ابحث</button>
       <div id="qs-results"></div>
+    </div>
+    <div id="qs-home">
+      <div class="card home-card">
+        <h3>جرّب البحث عن</h3>
+        <div class="qs-chips">
+          <button type="button">رفض استقبال حالة إسعافية</button>
+          <button type="button">صرف دواء بدون وصفة</button>
+          <button type="button">ممارس يعمل بدون ترخيص</button>
+          <button type="button">درجة حرارة الصيدلية</button>
+          <button type="button">إفشاء سر مريض</button>
+          <button type="button">طبيب يعمل في عيادتين</button>
+          <button type="button">فرز النفايات الطبية</button>
+          <button type="button">الغرف سالبة الضغط</button>
+        </div>
+      </div>
+      <div class="home-stats">
+        <div class="stat"><b id="st-laws">–</b><span>نظام ولائحة</span></div>
+        <div class="stat"><b id="st-annex">–</b><span>مرفق</span></div>
+        <div class="stat"><b id="st-arts">–</b><span>مادة وصفحة</span></div>
+      </div>
+      <div class="card home-card">
+        <h3>كيف تستخدم سَنَد؟</h3>
+        <ol class="steps">
+          <li><b>ابحث</b><span>اكتب المخالفة واحصل على المادة المنطبقة ونصها.</span></li>
+          <li><b>كيّف</b><span>من «تكييف» اكتب الواقعة كاملة، وحدّد المواد المناسبة.</span></li>
+          <li><b>صدّر</b><span>أنشئ المذكرة واحفظها أو صدّرها PDF، حتى بدون إنترنت.</span></li>
+        </ol>
+      </div>
     </div>
   </section>
 

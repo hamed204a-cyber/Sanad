@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.3";
+const APP_VERSION = "1.8.4";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -107,6 +107,10 @@ async function loadLibrary() {
   state.index.build(arts, new Map(docs.map((d) => [d.id, d.title])));
   $("#lib-empty").hidden = arts.length > 0;
   fillQsScope(docs);
+  const nf = (n) => n.toLocaleString("ar-SA");
+  $("#st-laws").textContent = nf(docs.filter((d) => !d.id.startsWith("annex-")).length);
+  $("#st-annex").textContent = nf(docs.filter((d) => d.id.startsWith("annex-")).length);
+  $("#st-arts").textContent = nf(arts.length);
 }
 // منتقي النطاق (اختيار متعدد): يُحدَّد نظام أو أكثر ومرفق أو أكثر ويُبحث فيها وحدها (لا تحديد = الكل).
 // يُستعمل لخانة البحث السريع (qs) ولخانة التكييف (ds)، ولكلٍّ اختياره المحفوظ
@@ -1099,6 +1103,7 @@ function qsExpand(q) {
 let qsTimer = null;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
+  $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
   const q = state.index.correct(q0);
   state.qsQuery = q;
@@ -1120,6 +1125,11 @@ function runQuick() {
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
 }
+$("#qs-home .qs-chips").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("#qs-input").value = b.textContent; clearTimeout(qsTimer); runQuick();
+  $("#qs-input").scrollIntoView({ block: "start", behavior: "smooth" });
+});
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
 $("#qs-go").addEventListener("click", () => {
