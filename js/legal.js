@@ -54,6 +54,33 @@ export function relevantExcerpt(text, facts, max = 2) {
   return best.map((o, k) => (k && o.i !== best[k - 1].i + 1 ? "… " : "") + o.x).join(" ") + (best.at(-1).i < sents.length - 1 ? " …" : "");
 }
 
+// نص العقوبة نفسه: جملة «يعاقب…» مع البنود المنطبقة (أو جميع البنود إن كانت هي العقوبات)
+export function penaltyText(text, facts) {
+  const ITEM = /^(\d+\s*[-–)]|[أبجدهوز]\s*[-–)])/;
+  const lines = [];
+  for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
+    if (lines.length && !ITEM.test(l) && !/[.:؛]$/.test(lines.at(-1))) lines[lines.length - 1] += " " + l;
+    else lines.push(l);
+  }
+  let h = lines.findIndex((l) => /يعاقب|يُعاقب/.test(l));
+  if (h < 0) h = lines.findIndex((l) => PENALTY_RE.test(l));
+  if (h < 0) return relevantExcerpt(text, facts);
+  const head = lines[h].replace(/^مع عدم الإخلال[^،]*،\s*/, "");
+  const items = [];
+  for (let i = h + 1; i < lines.length && ITEM.test(lines[i]); i++) items.push(lines[i]);
+  if (!items.length) return head;
+  let pick;
+  if (/بالعقوبات|العقوبات (التالية|الآتية)|هي:?$/.test(head)) pick = items;
+  else {
+    const ft = new Set(tokenize(facts));
+    const sc = items.map((x) => ({ x, s: tokenize(x).filter((t) => ft.has(t)).length }));
+    const mx = Math.max(...sc.map((o) => o.s));
+    pick = mx > 0 ? sc.filter((o) => o.s === mx).slice(0, 1).map((o) => o.x) : [];
+  }
+  const cut = (x) => (x.length > 170 ? x.slice(0, 170).replace(/\s+\S*$/, "") + " …" : x);
+  return [head, ...pick.map(cut)].join(" ");
+}
+
 export function buildOfflineMemo(facts, refs, docs, cat) {
   const date = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   const name = (r) => { const d = docs.get(r.article.docId) || {}; return `${articleLabel(r.article)} من ${d.title || ""}`; };
@@ -79,7 +106,7 @@ ${charge}
 ${refs.map((r) => `- **${name(r)}**: «${relevantExcerpt(r.article.text, facts)}» [${r.ref}]`).join("\n")}
 
 ## رابعاً: العقوبة أو الأثر النظامي
-${pen.length ? pen.map((r) => `- ${name(r)} [${r.ref}]`).join("\n") : "[لم تتضمن المواد المختارة نصاً على العقوبة]"}
+${pen.length ? pen.map((r) => `- **${name(r)}**: «${penaltyText(r.article.text, facts)}» [${r.ref}]`).join("\n") : "[لم تتضمن المواد المختارة نصاً على العقوبة]"}
 
 ## خامساً: التوصية
 ${rec}
