@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.7.1";
+const APP_VERSION = "1.7.2";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -862,7 +862,10 @@ function quickResults(q, n = 12) {
 const PENALTY_TAG = /يعاقب|يُعاقب|بغرامة|غرامة مالية/;
 // الجملة الواحدة الأقرب للبحث داخل المادة. كل كلمة بوزن ندرتها في المكتبة
 // («الصيدلية» أثقل من «درجة»)، فالجملة التي تجمع الكلمات النادرة هي الجواب
-const QS_GENERIC = new Set(tokenize("مخالفة مخالف المخالفة مخالفات اشتراطات الاشتراطات شروط منشأة المنشأة مؤسسة عدم وجود يوجد توفر توفير لا يوجد"));
+// كلمات وصف المخالفة (رفض، امتناع…) لا ترد في النص النظامي الذي يذكر الالتزام نفسه، فلا وزن لها
+const QS_GENERIC = new Set(tokenize("مخالفة مخالف المخالفة مخالفات اشتراطات الاشتراطات شروط منشأة المنشأة مؤسسة عدم وجود يوجد توفر توفير لا يوجد رفض يرفض ترفض رفضت رفضوا الرفض امتناع امتنع يمتنع تمتنع الامتناع"));
+// جملة تنشئ التزاماً أو حظراً هي جواب المخالفة، لا جملة الوصف أو التعريف
+const QS_NORM = /(^|\s)(يلتزم|تلتزم|يجب|لا يجوز|يحظر|يُحظر|يمنع|يُمنع|يشترط|على (المؤسسة|المستشفى|الممارس|المنشأة|الصيدلي))/;
 function qsWant(q) {
   const ix = state.index, N = ix.docs.length || 1;
   const want = [...new Set(tokenize(q).filter((t) => !QS_GENERIC.has(t)))];
@@ -889,7 +892,7 @@ function qsCover(text, W) {
   return Math.min(1, s / W.total);
 }
 function qsSentence(text, W) {
-  let best = { x: "", s: 0 };
+  let best = { x: "", s: 0, raw: 0 };
   for (const x of qsSentences(text)) {
     const ar = (x.match(/[؀-ۿ]/g) || []).length / (x.replace(/\s/g, "").length || 1);
     if (ar < 0.6) continue;
@@ -898,28 +901,31 @@ function qsSentence(text, W) {
     for (const w of tokenize(x)) { const m = W.match(w); if (m && (!hit.has(m[0]) || hit.get(m[0]) < 1)) hit.set(m[0], m[1] ? 0.6 : 1); }
     let s = 0; for (const [t, f] of hit) s += (W.w.get(t) || 0) * f;
     s = Math.min(1, s / W.total);
-    if (s > best.s + 1e-6 || (Math.abs(s - best.s) < 1e-6 && s && x.length < best.x.length)) best = { x, s };
+    const raw = s;
+    if (s && QS_NORM.test(x)) s += 0.12;
+    if (s > best.s + 1e-6 || (Math.abs(s - best.s) < 1e-6 && s && x.length < best.x.length)) best = { x, s, raw };
   }
   return best;
 }
 // تنظيف المقتطف المعروض: حذف الكلمات اللاتينية الشاردة من القراءة الآلية، وقصّه على حدّ كلمة
 function qsTidy(x, max) {
-  let t = x.replace(/(^|\s)[A-Za-z][A-Za-z!?.'’]*(?=\s|$)/g, " ").replace(/\s+([،.:؛])/g, "$1").replace(/\s{2,}/g, " ").trim();
+  let t = x.replace(/\S*(www\.|https?:)\S*/g, " ").replace(/(^|\s)[A-Za-z][A-Za-z!?.'’]*(?=\s|$)/g, " ").replace(/\s+([،.:؛])/g, "$1").replace(/\s{2,}/g, " ").trim();
   if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, "") + " …";
   return t;
 }
 // ترتيب البحث السريع: الأقرب نصاً أولاً (جملة فيها أكثر كلمات البحث)، ثم الترتيب النظامي.
 // المواد العامة التي لا تحوي شيئاً من كلمات البحث لا تُعرض ما دام هناك نص مطابق.
 function quickRank(q, list, n = 5) {
-  const W = qsWant(q);
+  const W = qsWant(q), clear = !!classify(q)[0]?.clear;
   const scored = list.map((o, k) => {
     // البند المحدد من المرفق إن كان بقوة أفضل جملة في الصفحة، وإلا فالجملة الأقرب نفسها
     const cs = o.clause ? qsSentence(o.clause.text, W) : null, as = qsSentence(o.a.text, W);
-    const useClause = cs && cs.s >= as.s - 1e-6;
+    // يُقارن البند بالصفحة بتغطية الكلمات وحدها (دون ترجيح صيغة الالتزام)
+    const useClause = cs && cs.raw >= as.raw - 1e-6;
     const sent = useClause ? cs : as;
     // الدرجة: الجملة أولاً، ثم وجود الكلمات في المادة كلها، مع ترجيح المرفق المختص والمواد الأساسية لنوع المخالفة
     const whole = qsCover(o.a.text, W);
-    const bonus = o.tag === "البند المنطبق" ? 0.3 : o.tag ? 0.1 : 0;
+    const bonus = o.tag === "البند المنطبق" ? 0.3 : o.tag && clear ? 0.2 : o.tag ? 0.1 : 0;
     return { ...o, clause: useClause ? o.clause : null, k, sent, cov: 0.75 * sent.s + 0.25 * whole + bonus - Math.min(0.08, sent.x.length / 4000) };
   });
   const top = Math.max(0, ...scored.map((o) => o.cov));
@@ -929,7 +935,15 @@ function quickRank(q, list, n = 5) {
   const band = (o) => Math.round(o.cov * 12);
   keep.sort((A, B) => band(B) - band(A) || pen(A) - pen(B) || pol(A) - pol(B) || A.k - B.k);
   let pens = 0;
-  return keep.filter((o) => !pen(o) || pens++ < 1).slice(0, n);
+  const out = keep.filter((o) => !pen(o) || pens++ < 1);
+  // نوع المخالفة واضح: المادة الأساسية النظامية (مثل م16 للإسعاف) تظهر في أول نتيجتين ولو كان المرفق أدق لفظاً
+  if (clear) {
+    const pi = out.findIndex((o) => o.tag === "مادة أساسية" && o.sent.raw >= 0.45);
+    const pin = pi < 0 ? scored.find((o) => o.tag === "مادة أساسية" && o.sent.raw >= 0.45) : null;
+    if (pi > 1) out.splice(1, 0, out.splice(pi, 1)[0]);
+    else if (pin) out.splice(1, 0, pin);
+  }
+  return out.slice(0, n);
 }
 function quickLabel(o) {
   const d = state.docs.get(o.a.docId), t = d?.title || "";
