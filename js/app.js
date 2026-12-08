@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.8.5";
+const APP_VERSION = "1.8.6";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -373,7 +373,8 @@ function runSearch(q, append = false, limit = 30) {
   const all = [...pinned.map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: true })), ...picks.filter((p) => !pinIds.has(p.article.id) && pinIds.add(p.article.id)),
     ...softArts.filter((a) => !pinIds.has(a.id) && pinIds.add(a.id)).map((a) => ({ article: a, score: null, terms: [], pinned: true, onDef: false, soft: true }))];
   // واقعة محددة بمادتها (مثل صرف دواء بلا وصفة): مرفق النشاط لا يُحدَّد إلا إذا ذُكر ما يخصه (مخدر/مؤثر عقلي…)
-  if (qx0?.drop.has("annex") && !/مخدر|مؤثر|موثر|منوم|مهدئ|مهدي|ترامادول|كبتاجون|مورفين|عقلي|نفسي/.test(q)) for (const p of all) if (p.annex) p.onDef = false;
+  const noAx = !!qx0?.drop.has("annex") && !/مخدر|مؤثر|موثر|منوم|مهدئ|مهدي|ترامادول|كبتاجون|مورفين|عقلي|نفسي/.test(q);
+  if (noAx) for (const p of all) if (p.annex) p.onDef = false;
   if (!append && all.length) found = [...all, ...found.filter((r) => !pinIds.has(r.article.id))];
   if (!append) {
     const k = settings.topk;
@@ -381,7 +382,7 @@ function runSearch(q, append = false, limit = 30) {
     const rest = found.filter((r) => !r.pinned);
     const top = rest[0]?.score || 0;
     const used = found.filter((r) => r.pinned && r.onDef).length;
-    const restOn = new Set(rest.filter((r, i) => (!exact.length || (i === 0 && r.article.docId.startsWith("annex-"))) && i < Math.max(used ? 0 : 1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
+    const restOn = new Set(rest.filter((r, i) => (!exact.length || (i === 0 && r.article.docId.startsWith("annex-") && !noAx)) && i < Math.max(used ? 0 : 1, k - used) && (i === 0 || r.score >= top * 0.6)).map((r) => r.article.id));
     // غير المحدد: لا يُعرض إلا ما ورد فيه لفظ من الواقعة نفسها (لا مرادفه فقط) وكانت صلته قريبة من الأعلى، وبعدد محدود
     let extra = 0;
     const shown = found.filter((r) => {
@@ -1035,7 +1036,8 @@ function quickRank(q, list, n = 5, targets = null, scoped = false) {
   let keep = top > 0 ? scored.filter((o) => o.tb || o.cov >= top * 0.6) : scored;
   if (scoped) keep = keep.filter((o) => o.tb || o.sent.raw >= 0.3);
   // عند التقارب: مادة الحظر قبل العقوبة، والنظام والمرفق قبل سياسة الإجراءات، ثم الترتيب النظامي
-  const pen = (o) => (o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
+  // المادة الحاكمة للواقعة المحددة ليست «عقوبة» تُؤخَّر حتى لو كانت مادة عقوبة (م28/6: امتنع عن علاج مريض)
+  const pen = (o) => (o.a.docId + ":" + o.a.num === first ? 0 : o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
   const band = (o) => Math.round(o.cov * 20);
   keep.sort((A, B) => band(B) - band(A) || pen(A) - pen(B) || pol(A) - pol(B) || A.k - B.k);
   let pens = 0;
@@ -1047,6 +1049,9 @@ function quickRank(q, list, n = 5, targets = null, scoped = false) {
     if (pi > 1) out.splice(1, 0, out.splice(pi, 1)[0]);
     else if (pin) out.splice(1, 0, pin);
   }
+  // الواقعة المحددة: مادتها الحاكمة هي الجواب الأول متى طابق نصها الواقعة
+  const fi = first ? out.findIndex((o) => o.a.docId + ":" + o.a.num === first && o.sent.raw >= 0.3) : -1;
+  if (fi > 0) out.unshift(out.splice(fi, 1)[0]);
   return out.slice(0, n);
 }
 function quickLabel(o) {
@@ -1080,6 +1085,12 @@ const QS_EXPAND = [
   { re: /(مستوصف|عياد|مجمع|مستشفى|مستشفي|مركز|مختبر|منشأ|منشا|مؤسس|موسس|محل|مشغل|صالون)\S*[^.]{0,40}((بدون|دون|بلا|من غير|بغير|ما عند\S*|ماعند\S*|ليس لدي\S*|ليس لها|ما لها|مالها) (ال)?(ترخيص|رخص)|غير (مرخص|مرخصه|مرخصة))/,
     add: "لا يجوز افتتاح أي مؤسسة صحية خاصة أو تشغيلها إلا بعد استكمال جميع الشروط والحصول على الترخيص يعاقب كل من قام بفتح مؤسسة صحية خاصة دون ترخيص",
     target: [["law-phi", 4], ["law-phi", 20]], drop: [["law-hp", 2], ["law-hp", 28], ["law-phi", 8]] },
+  // رفض علاج مريض أو الكشف عليه دون سبب (غير إسعافي) ← «امتنع عن علاج مريض دون سبب مقبول» (مزاولة م28/6)
+  // واحترام حقوق المرضى (اللائحة 1/5)؛ وإن كانت المنشأة هي الممتنعة: «الامتناع عن تقديم خدمة دون مبرر نظامي» (جدول 9/3/4)
+  { re: /^(?![\s\S]*(طوار|طارئ|اسعاف|إسعاف|حرج|حادث|انعاش|إنعاش|نزيف|غيبوب|جلط|ولادة|ولاده))[\s\S]*(رفض|امتنع|يمتنع|تمتنع|يرفض|ترفض|ما رضي|مارضي)\S*[^.]{0,30}(علاج|يعالج|تعالج|معالج|الكشف|يكشف|تكشف|فحص|يفحص|تفحص|استقبال|يستقبل|تستقبل|استقبل|خدم|تنويم|ينوم|موعد|تطعيم)/,
+    add: "امتنع عن علاج مريض دون سبب مقبول احترام حقوق المرضى",
+    target: [["law-hp", 28], ["reg-hp", 5], ["law-hp", 5], ["tbl-muni9", 8, /(عياد|مستوصف|مستشفى|مستشفي|مجمع|مركز|منشأ|منشا|مؤسس|صيدلي|مختبر|الاستقبال)/]],
+    drop: [["law-phi", 16], ["reg-phi", 16], ["law-hp", 8], ["law-phi", 21]], noAnnex: true },
   // إفشاء سر المريض بأي صورة (نشر صورته، الحديث عن حالته، الاطلاع على ملفه، التواصل الاجتماعي)
   // ← حفظ الأسرار (مزاولة م21) وسرية الملف الطبي (اللائحة 1/21)، والمساءلة التأديبية (م31) وعقوباتها (م32)
   { re: new RegExp([
@@ -1090,7 +1101,7 @@ const QS_EXPAND = [
       "(?=.*(مريض|مريضه|مريضة|المرضى|مرضى))(?=.*(سناب|تويتر|انستقرام|انستغرام|تيك ?توك|واتس|التواصل الاجتماعي|السوشل|قروب))",
     ].join("|")),
     add: "يجب على الممارس الصحي أن يحافظ على الأسرار التي علم بها عن طريق مهنته ولا يجوز له إفشاؤها يعد الملف الطبي والمعلومات المدونة فيه من الملفات السرية",
-    target: [["law-hp", 21], ["reg-hp", 21], ["law-hp", 31], ["law-hp", 32]], drop: [["law-hp", 19], ["law-hp", 5]] },
+    target: [["law-hp", 21], ["reg-hp", 21], ["reg-hp", 5, /(صور|تصوير|مقطع|فيديو|سناب|تيك)/], ["law-hp", 31], ["law-hp", 32]], drop: [["law-hp", 19], ["law-hp", 5]] },
   // صيدلي في أكثر من صيدلية: الندب بين الصيدليات (لائحة المنشآت الصيدلانية 9/10) وحظر الإدارة في أكثر من منشأة (مزاولة المهن م23)
   { re: new RegExp(`(صيدل|صيادل)[^.]{0,40}((صيدليتين|منشأتين|منشاتين|فرعين|مكانين)|(اكثر|أكثر) من (صيدلي|منشأ|منشا|فرع|مكان)|(صيدلية|منشأة|فرع|مكان) (ثاني|ثانية|ثانيه|اخرى|أخرى)|(ثلاث|اربع|أربع|عدة|عده) (صيدليات|منشآت|فروع))`),
     add: "يجوز ندب الصيادلة وفنيي الصيدلة بين الصيدليات يحظر على الصيدلي أن يكون مديرا مسئولا في أكثر من منشأة صيدلية", target: [["law-hp", 23], ["reg-pharm", 10]] },
