@@ -94,6 +94,11 @@
       <div id="qs-results"></div>
     </div>
     <div id="qs-home">
+      <div id="bk-remind" class="bk-remind" hidden><span class="bkr-ic">💾</span><div class="bkr-t"><b>تذكير بالنسخة الاحتياطية</b><small id="bk-remind-sub">احفظ نسخة من محفوظاتك على جهازك</small></div><div class="bkr-acts"><button type="button" id="bk-remind-go">صدّر</button><button type="button" id="bk-remind-later" aria-label="لاحقاً" title="لاحقاً">×</button></div></div>
+      <div class="home-tiles">
+        <button type="button" id="quiz-open" class="tile tile-quiz"><span class="tile-ic">🎓</span><b>اختبر نفسك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
+        <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>قائمة الزيارة</b><small>بنود الفحص حسب نوع المنشأة</small></button>
+      </div>
       <div class="card home-card" id="qs-pins-card" hidden>
         <h3>المواد المثبّتة</h3>
         <div id="qs-pins"></div>
@@ -128,10 +133,6 @@
           <li><b>صدّر</b><span>أنشئ المذكرة واحفظها أو صدّرها PDF، حتى بدون إنترنت.</span></li>
         </ol>
       </div>
-      <div class="card home-card quiz-card">
-        <div class="qz-ic">؟</div>
-        <div class="qz-txt"><b>اختبر نفسك</b><span>وقائع من جولات التفتيش على المنشآت الصحية الخاصة، تختار لها المادة المنطبقة</span></div>
-        <button type="button" id="quiz-open" class="primary">ابدأ</button></div>
     </div>
   </section>
 
@@ -150,6 +151,7 @@
         <div class="row wrap"><button id="cmp-read" class="primary">قراءة الشكوى وتصنيفها</button><button id="cmp-clear">إزالة الشكوى</button></div>
         <p id="cmp-status" class="hint"></p>
       </div>
+      <div class="fac-wrap"><input id="ty-fac" type="text" autocomplete="off" placeholder="اسم المنشأة أو رقم ترخيصها (اختياري)"><div id="ty-fac-note"></div></div>
       <div class="facts-wrap"><textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea><button type="button" id="facts-mic" class="facts-mic" aria-label="الكتابة بالصوت" title="الكتابة بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>اكتب بالصوت</span></button></div>
       <div class="qs-scope ds-scope">
         <button type="button" id="ds-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
@@ -236,6 +238,7 @@
       <div id="verify" class="verify" hidden></div>
       <div id="output" class="memo"></div>
       <textarea id="output-edit" class="memo-edit" hidden></textarea>
+      <div class="ev-box"><div class="ev-head"><b>📷 صور المخالفة</b><small>تُرفق في آخر المذكرة النهائية</small><label class="btn-like ev-add">إضافة صورة<input id="ev-input" type="file" accept="image/*" multiple hidden></label></div><div id="ev-thumbs" class="ev-thumbs"></div></div>
       <button id="fine-open" class="fine-open" type="button"><span class="up-ic">⚖</span><span><b>حاسبة الغرامات</b><small>احسب العقوبة وأدرجها في القسم «رابعاً» من المذكرة</small></span></button>
       <div class="row wrap">
         <button id="btn-stop" hidden>إيقاف</button>
@@ -344,7 +347,7 @@
       <h3>بيانات المفتش (مُعِدّ المذكرة)</h3>
       <p class="hint">تُحفظ مرة واحدة، وتُضاف تلقائياً في توقيع كل مذكرة نهائية وترويستها.</p>
       <div class="grid2">
-        <label>الاسم<input id="set-author" placeholder="مثال: مشاعل محمد العنزي"></label>
+        <label>الاسم<input id="set-author" placeholder=""></label>
         <label>الصفة / الوظيفة<input id="set-sigtitle" placeholder="مثال: مفتش صحي"></label>
         <label>الجهة / الإدارة<input id="set-org" placeholder="مثال: الإدارة المساعدة للأداء والالتزام"></label>
       </div>
@@ -368,6 +371,9 @@
         <label class="btn-like bk-s"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9M7 14l5-5 5 5M4 4h16"/></svg>استيراد نسخة<input id="bk-import" type="file" accept=".json" hidden></label>
         <button id="bk-bundled" class="bk-t"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>إعادة تحميل المكتبة المدمجة</button>
       </div>
+      <p class="hint small bk-note">«إعادة تحميل المكتبة المدمجة»: يرجّع نصوص الأنظمة والمرفقات الأصلية لو انحذف منها شي أو صار فيها خلل، ولا يمس مذكراتك ولا إعداداتك.</p>
+      <label class="bk-rem">تذكير بالنسخ الاحتياطي<select id="bk-every"><option value="0">لا أريد</option><option value="7">كل أسبوع</option><option value="30">كل شهر</option></select></label>
+      <p id="bk-last" class="hint small"></p>
       <p id="bk-status" class="hint"></p>
     </div>
     <div class="card">
@@ -386,7 +392,7 @@
 <!-- نافذة عرض المادة -->
 <dialog id="art-dialog">
   <form method="dialog">
-    <h3 id="art-title"></h3>
+    <div class="art-top"><h3 id="art-title"></h3><div class="art-zoom" role="group" aria-label="حجم النص"><button type="button" id="art-zm" aria-label="تصغير النص">أ−</button><button type="button" id="art-zp" aria-label="تكبير النص">أ+</button></div></div>
     <p id="art-doc" class="muted"></p>
     <div id="art-text" class="art-text"></div>
     <div class="row wrap art-acts"><button id="art-listen" type="button" class="art-listen" hidden>🔊 استماع</button><button id="art-cite" type="button">نسخ كاستشهاد</button><button id="art-copy" type="button">نسخ النص</button><button id="art-share" type="button">مشاركة</button><button id="art-pin" type="button" class="pin-b">☆ تثبيت</button><button value="close" class="primary">إغلاق</button></div>
@@ -414,6 +420,18 @@
 <dialog id="quiz" class="quiz" aria-label="اختبر نفسك">
   <div class="qz-top"><b>اختبر نفسك</b><span id="qz-prog"></span><button type="button" id="qz-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="qz-body"></div>
+</dialog>
+
+<!-- قائمة الزيارة -->
+<dialog id="chk" class="quiz" aria-label="قائمة الزيارة">
+  <div class="qz-top"><b>قائمة الزيارة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div id="chk-body"></div>
+</dialog>
+
+<!-- ما الجديد -->
+<dialog id="whatsnew" class="tour whatsnew" aria-label="ما الجديد">
+  <div id="wn-body"></div>
+  <div class="tour-nav"><span></span><button type="button" id="wn-ok" class="primary">تمام</button></div>
 </dialog>
 
 <!-- الجولة التعريفية -->
