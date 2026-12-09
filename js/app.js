@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.21";
+const APP_VERSION = "1.9.22";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -2371,6 +2371,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.22": [
+    ["🔎", "المساعد السريع", "اكتب سؤالك كجملة كاملة، وتحت كل نتيجة تظهر كلمات سؤالك التي طابقتها."],
+    ["🧰", "الصفحة الرئيسية", "البطاقات الثلاث فوق خانة البحث، وتبقى ظاهرة بعد البحث."],
+    ["✨", "تحسينات", "التوضيح في الشريط العلوي صار «المرجع النظامي للمفتش الصحي»."],
+  ],
   "1.9.21": [
     ["🧰", "حقيبة المفتش", "تصحيح مراجع بعض البنود لتطابق نصوص المواد، وتوضيح صلاحية اللجنة في الإغلاق."],
     ["✨", "تحسينات", "أُخفيت الصياغة التلقائية مؤقتاً، ويبقى القالب متاحاً بدون إنترنت."],
