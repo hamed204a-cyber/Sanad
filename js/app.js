@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.20";
+const APP_VERSION = "1.9.21";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -2370,6 +2370,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.21": [
+    ["🧰", "حقيبة المفتش", "تصحيح مراجع بعض البنود لتطابق نصوص المواد، وتوضيح صلاحية اللجنة في الإغلاق."],
+    ["✨", "تحسينات", "أُخفيت الصياغة التلقائية مؤقتاً، ويبقى القالب متاحاً بدون إنترنت."],
+  ],
   "1.9.20": [
     ["🧰", "حقيبة المفتش أوسع", "أكثر من 70 موقفاً في الصيدليات والممارسين والمنشآت، وقسم مكافحة العدوى مفصّل، وكل موقف مرتبط بمادته."],
     ["🧠", "أسئلة أدق", "بدائل الاختبار من نفس النظام وقريبة من الواقعة، والتوضيح يعرض نص المادة."],
