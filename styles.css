@@ -474,3 +474,75 @@ button, .btn-like, .tabs button, .qs-chips button,
 .fd-sign-in label { flex: 1 1 200px; display: flex; flex-direction: column; gap: 4px; font-size: .9rem; color: var(--muted); }
 .fd-sign-in input { font: inherit; font-size: 1rem; padding: 8px 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
 .fd-sign-in input:focus { outline: none; border-color: var(--brand); }
+
+/* ===== أزرار تصوير ورفع الشكوى (التصميم الأول + شريط لوني) ===== */
+.ty-upload { gap: 10px; margin-bottom: 12px; }
+.ty-upload .up-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px 12px; cursor: pointer; text-align: center;
+  border-radius: 16px; background: linear-gradient(180deg, var(--brand-soft), var(--card) 70%); border: 1.5px solid color-mix(in srgb, var(--brand) 22%, var(--line));
+  box-shadow: inset 0 4px 0 var(--brand), 0 3px 10px -6px rgba(15,94,90,.35); transition: transform .12s, border-color .12s; }
+.ty-upload .up-card:hover { border-color: var(--brand); }
+.ty-upload .up-card:active { transform: scale(.97); }
+.ty-upload .up-ic { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
+.ty-upload .up-ic svg { width: 24px; height: 24px; }
+.ty-upload .up-card b { font-family: var(--display); font-weight: 400; font-size: 1.05rem; color: var(--brand-2); line-height: 1.3; }
+.ty-upload .up-card small { color: var(--muted); font-size: .8rem; line-height: 1.3; }
+
+/* ===== ذهبي شعار الوزارة ===== */
+:root { --gold: #b9a77a; --gold-soft: #f6f1e4; --gold-ink: #8a7646; }
+@media (prefers-color-scheme: dark) { :root { --gold: #cdbb8c; --gold-soft: #2b2717; --gold-ink: #d9c99d; } }
+.topbar { box-shadow: 0 3px 0 var(--gold), 0 6px 16px -10px rgba(0,0,0,.35); }
+.app-foot { border-top-color: var(--gold); }
+.card h3::before { background: linear-gradient(var(--brand), var(--gold)); }
+.qs-card { box-shadow: inset 0 4px 0 var(--brand), inset 0 7px 0 var(--gold), var(--shadow); }
+.qs-title small { border-inline-start: 0; }
+.ty-upload .up-card { box-shadow: inset 0 4px 0 var(--gold), 0 3px 10px -6px rgba(15,94,90,.35); }
+.ty-upload .up-ic { box-shadow: 0 0 0 3px var(--card), 0 0 0 4.5px var(--gold); }
+button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, transparent), var(--shadow, none); }
+
+/* ===== «جرّب البحث عن»: خط أصغر ===== */
+.home-card .qs-chips { gap: 6px; }
+.home-card .qs-chips button { font-size: .82rem; padding: 5px 12px; }
+
+/* ===== صفحة الغرامات ===== */
+.fn-groups { margin-top: 10px; }
+.fn-groups button { font-size: .85rem; padding: 5px 12px; }
+.fn-groups button.on { background: linear-gradient(115deg, var(--brand), var(--brand-2)); color: #fff; box-shadow: inset 0 -2px 0 var(--gold); }
+.fn-group { padding-bottom: 6px; }
+.fn-item { border-top: 1px solid var(--line); }
+.fn-item:first-of-type { border-top: 0; }
+.fn-head { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "code name" "code tag"; column-gap: 10px; row-gap: 2px; padding: 10px 2px; align-items: center; }
+.fn-code { grid-area: code; min-width: 44px; text-align: center; font-size: .75rem; font-weight: 700; color: var(--gold-ink); background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 8px; padding: 4px 5px; direction: ltr; }
+.fn-name { grid-area: name; font-size: .95rem; font-weight: 600; line-height: 1.45; color: var(--text); }
+.fn-tag { grid-area: tag; font-size: .8rem; color: var(--brand); font-weight: 700; }
+.fn-item.open .fn-name { color: var(--brand-2); }
+.fn-body { padding: 4px 0 14px; display: grid; gap: 8px; }
+.fn-body label.hint { display: grid; gap: 4px; }
+.fn-body select, .fn-body input { width: 100%; }
+.fn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fn-amount { display: grid; gap: 2px; text-align: center; padding: 12px; border-radius: 14px; background: linear-gradient(180deg, var(--gold-soft), var(--card)); border: 1.5px solid var(--gold); }
+.fn-amount span { font-size: .8rem; color: var(--gold-ink); font-weight: 700; }
+.fn-amount b { font-family: var(--display); font-weight: 400; font-size: 1.45rem; color: var(--brand-2); }
+.fn-amount em { font-style: normal; font-size: .85rem; color: #a5402d; font-weight: 600; }
+.fn-need { text-align: center; color: var(--muted); font-size: .9rem; }
+.fn-lines { margin: 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: .88rem; line-height: 1.6; }
+.fn-lines li.sub { list-style: none; margin-inline-start: 6px; }
+.fn-src { margin: 0; font-size: .82rem; line-height: 1.6; color: var(--muted); background: var(--brand-soft); border-radius: 10px; padding: 8px 10px; }
+.fn-basket { box-shadow: inset 0 4px 0 var(--gold), var(--shadow); }
+.fn-bi { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: .86rem; }
+.fn-bi b { color: var(--brand); white-space: nowrap; }
+.fn-bi button { padding: 2px 8px; min-height: 0; font-size: .8rem; }
+.fn-total { display: grid; gap: 2px; margin: 8px 0 10px; padding: 10px; border-radius: 12px; text-align: center; background: var(--gold-soft); border: 1px solid var(--gold); }
+.fn-total span { font-size: .8rem; color: var(--gold-ink); font-weight: 700; }
+.fn-total b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: var(--brand-2); }
+.fn-total em { font-style: normal; font-size: .78rem; color: var(--muted); }
+.fn-proc summary { font-family: var(--display); color: var(--brand-2); }
+.fn-proc ul { padding-inline-start: 18px; display: grid; gap: 6px; font-size: .88rem; line-height: 1.65; }
+.fn-proc small { color: var(--muted); }
+.fn-foot { text-align: center; }
+.fine-open { width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; padding: 10px 12px; margin: 8px 0 10px; border-radius: 14px;
+  background: linear-gradient(180deg, var(--gold-soft), var(--card)); border: 1.5px solid color-mix(in srgb, var(--gold) 70%, transparent); }
+.fine-open .up-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 1.1rem; background: linear-gradient(135deg, var(--brand), var(--brand-2)); }
+.fine-open b { display: block; color: var(--brand-2); font-size: 1rem; }
+.fine-open small { display: block; font-family: var(--font); color: var(--muted); font-size: .8rem; }
+.tabs button > span { font-size: .74rem; }
+.fn-basket [hidden], .fn-body [hidden] { display: none !important; }

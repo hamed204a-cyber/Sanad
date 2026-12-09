@@ -31,12 +31,42 @@
 <nav class="tabs" role="tablist">
   <button data-view="search" class="active"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>بحث</span></button>
   <button data-view="tayyeef"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 21h10M5 7h14M12 5V3"/><path d="M5 7l-3 7a3 3 0 0 0 6 0L5 7zM19 7l-3 7a3 3 0 0 0 6 0l-3-7z"/></svg><span>تكييف</span></button>
+  <button data-view="fines"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.2"/><path d="M8 6.5h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h4"/></svg><span>الغرامات</span></button>
   <button data-view="library"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2.5zM4 19.5A2 2 0 0 0 6 21h13"/><path d="M9 7h6M9 10.5h6"/></svg><span>المكتبة</span></button>
   <button data-view="history"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>المحفوظات</span></button>
   <button data-view="settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button>
 </nav>
 
 <main>
+
+  <!-- ========== حاسبة الغرامات ========== -->
+  <section id="view-fines" class="view">
+    <div class="card qs-card">
+      <label for="fn-q" class="lbl qs-title">حاسبة الغرامات<small>كل الغرامات والعقوبات المنصوص عليها في الأنظمة المدمجة، مع الحساب والسند والجهة المختصة</small></label>
+      <input id="fn-q" type="search" placeholder="ابحث عن المخالفة… مثل: نفايات، بدون ترخيص، إعلان" autocomplete="off">
+      <div id="fn-groups" class="qs-chips fn-groups"></div>
+    </div>
+    <div id="fn-list" class="fn-list"></div>
+    <div id="fn-basket" class="card fn-basket" hidden>
+      <h3>المخالفات المحسوبة</h3>
+      <div id="fn-basket-items"></div>
+      <div id="fn-total" class="fn-total"></div>
+      <div class="row wrap"><button id="fn-copy">نسخ</button><button id="fn-to-memo" class="primary" hidden>إدراج الكل في المذكرة</button><button id="fn-clear">مسح القائمة</button></div>
+    </div>
+    <details class="card free-box fn-proc">
+      <summary>إجراءات تحصيل الغرامة وتقسيطها والإعفاء منها</summary>
+      <ul>
+        <li>يُشعَر المخالف بقرار اللجنة فور اعتماده بخطاب رسمي، على أن يتم <b>السداد خلال (30) يوماً</b> <small>(سياسة الالتزام 4/2)</small>.</li>
+        <li>بعد انقضاء المدة دون سداد يُنذَر المدين <b>إنذاراً نهائياً</b> بوجوب السداد <b>خلال (15) يوماً</b> <small>(4/4)</small>.</li>
+        <li>ثم تُثبَّت المخالفة في نظام التراخيص الإلكتروني وتُوقَف خدمات المؤسسة، ويُخاطَب الاستثمار لإيقاف أي خدمة جديدة حتى السداد <small>(4/5، 4/6)</small>.</li>
+        <li><b>التقسيط:</b> بطلب من صاحب الشأن إلى الشؤون الصحية يوضح عجزه عن السداد دفعة واحدة، مع القوائم المالية وكشوف الحسابات عن سنتين <small>(الإجراء 204)</small>.</li>
+        <li><b>الإعفاء:</b> متاح إذا كانت الغرامة <b>لا تتجاوز (500,000) ريال</b> وفق شروط الإجراء <small>(205)</small>.</li>
+        <li><b>الجزاءات البلدية:</b> غير الجسيمة يسبقها تنبيه ومهلة تصحيحية، ويتضاعف الجزاء عند التكرار وفق جدول (9).</li>
+      </ul>
+    </details>
+    <p class="hint small fn-foot">العقوبات منقولة من نصوص المواد كما هي. تقدير العقوبة ضمن الحدين من اختصاص اللجنة المختصة.</p>
+  </section>
+
   <!-- ========== التكييف ========== -->
   <!-- ========== البحث (الصفحة الافتتاحية) ========== -->
   <section id="view-search" class="view active">
@@ -94,8 +124,8 @@
     <div class="card qs-card ty-card">
       <label for="facts" class="lbl qs-title">كيّف الواقعة نظامياً<small>اكتب الواقعة كاملة أو صوّر الشكوى، ويطلع لك التكييف والمواد المنطبقة</small></label>
       <div class="ty-upload">
-        <label class="btn-like"><span class="ab-ico">📷</span>تصوير شكوى ورقية<input id="cmp-camera" type="file" accept="image/*" capture="environment" hidden></label>
-        <label class="btn-like"><span class="ab-ico">📄</span>رفع ملف شكوى<input id="cmp-file" type="file" accept="image/*,application/pdf" multiple hidden></label>
+        <label class="up-card"><span class="up-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></span><b>تصوير شكوى ورقية</b><small>بكاميرا الجوال</small><input id="cmp-camera" type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="up-card"><span class="up-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/></svg></span><b>رفع ملف شكوى</b><small>صورة أو PDF</small><input id="cmp-file" type="file" accept="image/*,application/pdf" multiple hidden></label>
       </div>
       <div id="cmp-panel" class="cmp-panel" hidden>
         <div id="cmp-thumbs" class="thumbs"></div>
@@ -188,18 +218,7 @@
       <div id="verify" class="verify" hidden></div>
       <div id="output" class="memo"></div>
       <textarea id="output-edit" class="memo-edit" hidden></textarea>
-      <details id="fine-box" class="free-box">
-        <summary>⚖ حاسبة الغرامة</summary>
-        <label class="hint">نوع المخالفة
-          <select id="fine-v"></select>
-        </label>
-        <label id="fine-f-wrap" class="hint">نوع المنشأة
-          <select id="fine-f"><option value="">— اختر —</option></select>
-        </label>
-        <div id="fine-out" class="memo"></div>
-        <button id="fine-insert" class="primary">إدراج في المذكرة (القسم رابعاً)</button>
-        <p class="hint small">لتعدد المخالفات (المنشأة والممارس مثلاً): اختر الثانية واضغط إدراج مرة أخرى فتُضاف. العقوبات منقولة من نصوص المواد كما هي؛ تقدير العقوبة ضمن الحدين من اختصاص اللجنة.</p>
-      </details>
+      <button id="fine-open" class="fine-open" type="button"><span class="up-ic">⚖</span><span><b>حاسبة الغرامات</b><small>احسب العقوبة وأدرجها في القسم «رابعاً» من المذكرة</small></span></button>
       <div class="row wrap">
         <button id="btn-stop" hidden>إيقاف</button>
         <button id="btn-edit">تعديل</button>

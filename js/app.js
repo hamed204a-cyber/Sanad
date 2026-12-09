@@ -4,9 +4,9 @@ import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMar
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
-import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
+import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.5";
+const APP_VERSION = "1.9.6";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -83,6 +83,8 @@ function show(view) {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   if (view === "library") renderLibrary();
   if (view === "history") renderHistory();
+  if (view === "fines") renderFines();
+  try { sessionStorage.setItem("view", view); } catch {}
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
@@ -542,29 +544,106 @@ function startMemo(mode, refs) {
   return facts;
 }
 
-/* ---------------- حاسبة الغرامة ---------------- */
-$("#fine-v").innerHTML = VIOLATIONS.map((v) => `<option value="${v.id}">${esc(v.name)}</option>`).join("");
-$("#fine-f").innerHTML += FACILITIES.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join("");
-function updateFine() {
-  const v = $("#fine-v").value, f = $("#fine-f").value;
-  $("#fine-f-wrap").hidden = !VIOLATIONS.find((x) => x.id === v)?.needsFacility;
-  $("#fine-out").innerHTML = renderMarkdown(fineText(v, f));
+/* ---------------- حاسبة الغرامات (صفحة مستقلة) ---------------- */
+const fn = { group: "", q: "", open: "", opts: {}, basket: JSON.parse(localStorage.getItem("fnBasket") || "[]") };
+const fnNorm = (t) => (t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+const fnRange = (r) => r.exact != null ? `${SAR(r.exact)} ريال`
+  : r.max ? (r.min ? `${SAR(r.min)} – ${SAR(r.max)} ريال` : `حتى ${SAR(r.max)} ريال`) : "إجراء — بلا غرامة";
+$("#fn-groups").innerHTML = [`<button data-g="" class="on">الكل</button>`, ...GROUPS.map((g) => `<button data-g="${g.id}">${esc(g.short)}</button>`)].join("");
+$("#fn-groups").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  fn.group = b.dataset.g; $("#fn-groups").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); renderFines();
+});
+$("#fn-q").addEventListener("input", (e) => { fn.q = e.target.value; renderFines(); });
+function fnDefaults(v) {
+  if (v.kind === "muni") return { cls: 2, size: "l", count: 1, times: 1 };
+  if (v.kind === "phi20") return { facility: "" };
+  if (v.subs) return { sub: 0 };
+  return {};
 }
+function fnInputs(v, o) {
+  const sel = (k, opts, lab) => `<label class="hint">${lab}<select data-k="${k}">${opts.map(([val, t]) => `<option value="${val}"${String(o[k]) === String(val) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+  if (v.kind === "phi20") return sel("facility", [["", "— اختر نوع المنشأة —"], ...FACILITIES.map((f) => [f.id, f.name])], "نوع المنشأة");
+  if (v.kind === "muni") return `<div class="fn-grid">${sel("cls", MUNI_CLASSES.map((c) => [c.n, c.name]), "تصنيف البلدية")}${sel("size", SIZES.map((x) => [x.id, `${x.name} (${x.pct}%)`]), "حجم المنشأة")}
+    <label class="hint">العدد (${esc(v.unit)})<input type="number" min="1" step="1" data-k="count" value="${o.count}"></label>
+    ${sel("times", v.grave ? [[1, "أول مرة"], [2, "تكرار"]] : [[1, "أول مرة"], [2, "المرة الثانية"], [3, "المرة الثالثة فأكثر"]], "مرات الارتكاب")}</div>
+    <p class="hint small">${esc(MUNI_CLASSES[(+o.cls || 2) - 1].hint)}</p>`;
+  if (v.subs) return sel("sub", v.subs.map((t, i) => [i, t]), "الفعل المرتكب");
+  return "";
+}
+function fnBody(v) {
+  const o = fn.opts[v.id] ||= fnDefaults(v), r = computeFine(v.id, o);
+  const res = r.need ? `<p class="fn-need">اختر نوع المنشأة لعرض الغرامة.</p>`
+    : `<div class="fn-amount"><span>${r.exact != null ? "الغرامة" : "الغرامة النظامية"}</span><b>${fnRange(r)}</b>${r.prison ? `<em>و/أو ${esc(r.prison)}</em>` : ""}</div>
+      <ul class="fn-lines">${r.lines.map((l) => `<li${l.startsWith("  ") ? ' class="sub"' : ""}>${esc(l.trim())}</li>`).join("")}</ul>`;
+  return `<div class="fn-body">${fnInputs(v, o)}${res}
+    <p class="fn-src"><b>السند:</b> ${esc(r.src)}<br><b>الجهة المختصة:</b> ${esc(r.body)}</p>
+    <div class="row wrap"><button class="primary" data-act="add"${r.need ? " disabled" : ""}>أضف إلى القائمة</button>${state.memo ? `<button data-act="memo"${r.need ? " disabled" : ""}>إدراج في المذكرة</button>` : ""}</div></div>`;
+}
+function renderFines() {
+  const q = fnNorm(fn.q).trim().split(/\s+/).filter((w) => w.length > 1);
+  const list = VIOLATIONS.filter((v) => (!fn.group || v.group === fn.group) && (!q.length || q.every((w) => fnNorm(`${v.name} ${v.code} ${v.words || ""} ${(v.subs || []).join(" ")}`).includes(w))));
+  const html = GROUPS.filter((g) => list.some((v) => v.group === g.id)).map((g) => `<div class="card fn-group"><h3>${esc(g.name)}</h3>${
+    list.filter((v) => v.group === g.id).map((v) => {
+      const r = computeFine(v.id, fn.opts[v.id] || fnDefaults(v));
+      const tag = v.kind === "phi20" ? "10,000 – 300,000 ريال" : r && !r.need ? fnRange(r) : "";
+      return `<div class="fn-item${fn.open === v.id ? " open" : ""}" data-id="${v.id}"><button class="fn-head" type="button"><span class="fn-code">${esc(v.code)}</span><span class="fn-name">${esc(v.name)}</span><span class="fn-tag">${esc(tag)}</span></button>${fn.open === v.id ? fnBody(v) : ""}</div>`;
+    }).join("")}</div>`).join("");
+  $("#fn-list").innerHTML = html || `<div class="card"><p class="hint">لا توجد مخالفة مطابقة.</p></div>`;
+  renderBasket();
+}
+function fnResult(id) { return computeFine(id, fn.opts[id] || fnDefaults(VIOLATIONS.find((v) => v.id === id))); }
+function toMemo(texts) {
+  if (!state.memo) return toast("أنشئ مذكرة من صفحة التكييف أولاً");
+  for (const t of texts) state.memo.md = insertFine(state.memo.md, t);
+  if (!$("#output-edit").hidden) $("#output-edit").value = state.memo.md;
+  renderMemo(); toast("أُدرجت العقوبة في القسم «رابعاً» من المذكرة");
+}
+$("#fn-list").addEventListener("click", (e) => {
+  const it = e.target.closest(".fn-item"); if (!it) return;
+  const id = it.dataset.id;
+  if (e.target.closest(".fn-head")) { fn.open = fn.open === id ? "" : id; renderFines(); if (fn.open) $(`.fn-item[data-id="${id}"]`).scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+  const act = e.target.closest("[data-act]")?.dataset.act; if (!act) return;
+  const r = fnResult(id); if (!r || r.need) return;
+  if (act === "add") { fn.basket.push({ id, o: { ...fn.opts[id] } }); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket(); toast("أُضيفت إلى القائمة"); }
+  if (act === "memo") toMemo([fineMarkdown(r)]);
+});
+$("#fn-list").addEventListener("change", (e) => {
+  const k = e.target.dataset.k, it = e.target.closest(".fn-item"); if (!k || !it) return;
+  fn.opts[it.dataset.id][k] = e.target.value; renderFines();
+});
+function basketResults() { return fn.basket.map((b) => computeFine(b.id, b.o)).filter((r) => r && !r.need); }
+function renderBasket() {
+  const rs = basketResults();
+  $("#fn-basket").hidden = !rs.length;
+  $("#fn-to-memo").hidden = !state.memo;
+  if (!rs.length) return;
+  $("#fn-basket-items").innerHTML = rs.map((r, i) => `<div class="fn-bi"><span>${esc(r.v.code)} — ${esc(r.v.name)}</span><b>${fnRange(r)}</b><button data-i="${i}" aria-label="حذف">✕</button></div>`).join("");
+  const lo = rs.reduce((a, r) => a + (r.min || 0), 0), hi = rs.reduce((a, r) => a + (r.max || 0), 0);
+  $("#fn-total").innerHTML = `<span>الإجمالي</span><b>${lo === hi ? SAR(hi) : `${SAR(lo)} – ${SAR(hi)}`} ريال</b>${rs.some((r) => r.prison) ? "<em>إضافة إلى عقوبة السجن المحتملة (م28)</em>" : ""}${rs.some((r) => r.min === 0 && r.max && r.exact == null) ? "<em>الحد الأدنى صفر حيث لم يحدد النص حداً أدنى</em>" : ""}`;
+}
+$("#fn-basket-items").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  fn.basket.splice(+b.dataset.i, 1); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket();
+});
+$("#fn-clear").addEventListener("click", () => { fn.basket = []; localStorage.removeItem("fnBasket"); renderBasket(); });
+$("#fn-copy").addEventListener("click", async () => {
+  const txt = basketResults().map((r) => `${r.v.name}: ${fnRange(r)}\n${r.lines.map((l) => "- " + l.trim()).join("\n")}\nالسند: ${r.src}`).join("\n\n") + "\n\n" + $("#fn-total").innerText;
+  try { await navigator.clipboard.writeText(txt); toast("نُسخت"); } catch { toast("تعذر النسخ"); }
+});
+$("#fn-to-memo").addEventListener("click", () => toMemo(basketResults().map(fineMarkdown)));
 function initFine(facts) {
   const g = guessViolation(facts, catsFor(facts)[0]?.id);
-  $("#fine-v").value = g.violation; $("#fine-f").value = g.facility;
-  updateFine();
+  fn.open = g.violation; fn.group = ""; fn.q = "";
+  const v = VIOLATIONS.find((x) => x.id === g.violation);
+  fn.opts[v.id] = { ...fnDefaults(v), ...(g.facility && v.kind === "phi20" ? { facility: g.facility } : {}) };
 }
-$("#fine-v").addEventListener("change", updateFine);
-$("#fine-f").addEventListener("change", updateFine);
-$("#fine-insert").addEventListener("click", () => {
-  if (!state.memo) return;
-  const v = $("#fine-v").value;
-  if (VIOLATIONS.find((x) => x.id === v)?.needsFacility && !$("#fine-f").value) return toast("اختر نوع المنشأة أولاً");
-  state.memo.md = insertFine(state.memo.md, fineText(v, $("#fine-f").value));
-  if (!$("#output-edit").hidden) $("#output-edit").value = state.memo.md;
-  renderMemo(); toast("أُدرجت العقوبة في المذكرة");
+$("#fine-open").addEventListener("click", () => {
+  $("#fn-q").value = ""; $("#fn-groups").querySelectorAll("button").forEach((x) => x.classList.toggle("on", !x.dataset.g));
+  show("fines");
+  setTimeout(() => $(`.fn-item[data-id="${fn.open}"]`)?.scrollIntoView({ block: "center" }), 50);
 });
+renderFines();
 
 $("#btn-offline").addEventListener("click", () => {
   const refs = selectedRefs();
@@ -1383,5 +1462,11 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   db.getMeta("fontData").then((b) => b || fetch("fonts/majalla.ttf").then((r) => (r.ok ? r.arrayBuffer() : null))).then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
   state.loading = true;
   const lb = $("#lib-loading"); lb.hidden = false;
+  // عند تحديث الصفحة يبقى المستخدم في الصفحة التي كان فيها
+  let v0 = "", y0 = 0; try { v0 = sessionStorage.getItem("view") || ""; y0 = +(sessionStorage.getItem("scrollY") || 0); } catch {}
+  if (v0 && v0 !== "search" && $("#view-" + v0)) show(v0);
+  addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
+  if (v0 === "library" || v0 === "history") show(v0);
+  if (y0) requestAnimationFrame(() => scrollTo({ top: y0 }));
 })();
