@@ -932,6 +932,7 @@ for (const [id, key] of [["#fd-sig-title", "sigTitle"], ["#fd-sig-name", "author
   $(id).addEventListener("input", (e) => {
     localStorage.setItem(key, e.target.value.trim());
     if (key === "author" && $("#set-author")) $("#set-author").value = e.target.value.trim();
+    if (key === "sigTitle" && $("#set-sigtitle")) $("#set-sigtitle").value = e.target.value.trim();
     const sig = $("#fd-paper .fd-sig"); if (!sig) return;
     sig.querySelector(key === "author" ? ".sig-name" : ".sig-title").textContent = e.target.value.trim() || "\u00a0";
   });
@@ -1328,13 +1329,14 @@ function runQuick() {
     if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
   }
   state.qs = quickRank(qx.q, list, 4, qx.targets, !!scope);
+  state.qsTerms = tokenize(q).filter((t) => t.length >= 3);
   const fix = q !== q0 ? `<p class="hint qs-fix">بحثتُ عن: <b>${esc(q)}</b></p>` : "";
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
     const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
     return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
-      <p class="txt">${esc(ex)}</p>
-      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="share">مشاركة</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
+      <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share">مشاركة</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
@@ -1358,7 +1360,11 @@ $("#qs-results").addEventListener("click", async (e) => {
   const q = state.qsQuery || $("#qs-input").value.trim();
   addRecent($("#qs-input").value);
   if (b.dataset.act === "pin") { const on = togglePin(o.a, quickLabel(o)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; return; }
-  if (b.dataset.act === "full") return openArticle(o.a);
+  if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms);
+  if (b.dataset.act === "cite") {
+    const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
+    return copyText(citation(quickLabel(o), ex), "تم نسخ الاستشهاد — الصقه في المذكرة");
+  }
   if (b.dataset.act === "share") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
     const d = state.docs.get(o.a.docId);
@@ -1381,22 +1387,32 @@ $("#qs-results").addEventListener("click", async (e) => {
 });
 
 /* ---------------- نافذة المادة ---------------- */
-function openArticle(a, docLine) {
+function openArticle(a, docLine, terms) {
   if (!a) return;
+  stopListen();
   $("#art-title").textContent = articleLabel(a);
   const d = state.docs.get(a.docId);
   $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "");
-  $("#art-text").textContent = a.text;
+  $("#art-text").innerHTML = highlight(esc(a.text), terms || []);
+  $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد — الصقه في المذكرة");
+  $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
   $("#art-copy").onclick = async () => { try { await navigator.clipboard.writeText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`); toast("تم النسخ"); } catch {} };
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
   $("#art-dialog").showModal();
+  const mk = $("#art-text mark"); $("#art-text").scrollTop = 0;
+  if (mk) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
 }
+$("#art-dialog").addEventListener("close", () => stopListen());
 
 /* ---------------- المحفوظات ---------------- */
 async function renderHistory() {
-  const items = (await db.getAll("history")).sort((a, b) => b.createdAt - a.createdAt);
+  const all = (await db.getAll("history")).sort((a, b) => b.createdAt - a.createdAt);
+  const KEEP = 30 * 864e5, now = Date.now();
+  for (const h of all) if (h.deletedAt && now - h.deletedAt > KEEP) await db.del("history", h.id);
+  const items = all.filter((h) => !h.deletedAt), trash = all.filter((h) => h.deletedAt && now - h.deletedAt <= KEEP).sort((a, b) => b.deletedAt - a.deletedAt);
+  renderTrash(trash);
   const box = $("#history");
   if (!items.length) { box.innerHTML = `<p class="hint">لا توجد مذكرات محفوظة.</p>`; return; }
   box.innerHTML = items.map((h) => `<div class="hist" data-id="${esc(h.id)}">
@@ -1405,7 +1421,7 @@ async function renderHistory() {
 }
 $("#history").addEventListener("click", async (e) => {
   const btn = e.target.closest("button"); const row = e.target.closest(".hist"); if (!btn || !row) return;
-  if (btn.dataset.act === "del") { if (await askConfirm("حذف هذه المذكرة؟")) { await db.del("history", row.dataset.id); renderHistory(); } return; }
+  if (btn.dataset.act === "del") { const h = await db.get("history", row.dataset.id); if (h) { h.deletedAt = Date.now(); await db.put("history", h); } renderHistory(); toast("نُقلت المذكرة إلى سلة المحذوفات (تبقى ٣٠ يوماً)", 3500); return; }
   const h = await db.get("history", row.dataset.id);
   if (btn.dataset.act === "dup") {
     // نسخة جديدة من مذكرة قديمة: رقم وتاريخ جديدان، وتُفتح للتعديل مباشرة
@@ -1433,11 +1449,13 @@ function loadSettingsForm() {
   $("#set-topk").value = settings.topk;
   $("#set-author").value = localStorage.getItem("author") || "";
   $("#set-org").value = localStorage.getItem("org") || "";
+  $("#set-sigtitle").value = localStorage.getItem("sigTitle") || "";
 }
 $("#set-save2").addEventListener("click", () => {
   localStorage.setItem("author", $("#set-author").value.trim());
   localStorage.setItem("org", $("#set-org").value.trim());
-  toast("تم الحفظ");
+  localStorage.setItem("sigTitle", $("#set-sigtitle").value.trim());
+  toast("تم حفظ بيانات المفتش — تُضاف تلقائياً في كل مذكرة");
 });
 $("#set-save").addEventListener("click", () => {
   localStorage.setItem("apiKey", $("#set-key").value.trim());
@@ -1521,10 +1539,14 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   const lb = $("#lib-loading"); lb.hidden = false;
   // عند تحديث الصفحة يبقى المستخدم في الصفحة التي كان فيها
   let v0 = "", y0 = 0; try { v0 = sessionStorage.getItem("view") || ""; y0 = +(sessionStorage.getItem("scrollY") || 0); } catch {}
+  // اختصارات أيقونة التطبيق: ?v=search | tayyeef | history
+  const pv = new URLSearchParams(location.search).get("v");
+  if (pv && $("#view-" + pv)) { v0 = pv; y0 = 0; try { history.replaceState(null, "", location.pathname); } catch {} }
   if (v0 && v0 !== "search" && $("#view-" + v0)) show(v0);
   addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
   if (v0 === "library" || v0 === "history") show(v0);
+  if (pv === "tayyeef") $("#facts")?.focus();
   if (y0) requestAnimationFrame(() => scrollTo({ top: y0 }));
 })();
 
@@ -1617,26 +1639,32 @@ $("#qs-pins").addEventListener("click", (e) => {
   const a = pinArticle(p); if (a) openArticle(a); else toast("المادة غير موجودة في المكتبة الحالية");
 });
 
-(() => {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $("#qs-mic");
-  if (!SR || !mic) return;
+// الكتابة بالصوت: زر واحد لأي خانة. append يضيف إلى النص الموجود (خانة الواقعة)، وإلا يستبدله (خانة البحث)
+function micFor(mic, inp, { append = false, onText = null, onDone = null, listening = "تكلّم الآن…" } = {}) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !mic || !inp) return;
   mic.hidden = false;
-  const inp = $("#qs-input"), PH = inp.placeholder; let rec = null;
+  const PH = inp.placeholder; let rec = null, base = "";
   mic.addEventListener("click", () => {
     if (rec) { rec.stop(); return; }
-    if (!navigator.onLine) toast("البحث بالصوت يحتاج اتصالاً بالإنترنت في أغلب الأجهزة", 3500);
-    rec = new SR(); rec.lang = "ar-SA"; rec.interimResults = true; rec.maxAlternatives = 1;
-    mic.classList.add("on"); inp.placeholder = "تكلّم الآن… صِف المخالفة";
-    rec.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; inp.value = t; clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 250); };
+    if (!navigator.onLine) toast("الكتابة بالصوت تحتاج اتصالاً بالإنترنت في أغلب الأجهزة", 3500);
+    rec = new SR(); rec.lang = "ar-SA"; rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = append;
+    base = append ? inp.value.replace(/\s+$/, "") : "";
+    mic.classList.add("on"); inp.placeholder = listening;
+    rec.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; inp.value = (base ? base + (/[.!؟?]$/.test(base) ? " " : " ") : "") + t.trim(); inp.dispatchEvent(new Event("input", { bubbles: true })); onText?.(); };
     rec.onerror = (e) => toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "اسمح للتطبيق باستخدام المايكروفون من إعدادات الجوال" : e.error === "no-speech" ? "لم أسمع شيئاً — حاول مرة أخرى" : "تعذّر التعرّف على الصوت", 3500);
-    rec.onend = () => { mic.classList.remove("on"); inp.placeholder = PH; rec = null; const q = inp.value.trim(); if (q.length >= 3) { clearTimeout(qsTimer); runQuick(); addRecent(q); } };
+    rec.onend = () => { mic.classList.remove("on"); inp.placeholder = PH; rec = null; onDone?.(inp.value.trim()); };
     try { rec.start(); } catch { mic.classList.remove("on"); inp.placeholder = PH; rec = null; toast("تعذّر تشغيل المايكروفون"); }
   });
-})();
+}
+micFor($("#qs-mic"), $("#qs-input"), { listening: "تكلّم الآن… صِف المخالفة",
+  onText: () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 250); },
+  onDone: (q) => { if (q.length >= 3) { clearTimeout(qsTimer); runQuick(); addRecent(q); } } });
+micFor($("#facts-mic"), $("#facts"), { append: true, listening: "تكلّم الآن… صِف الواقعة، واضغط الزر مرة أخرى للإيقاف" });
 
 /* ---------------- مشاركة التطبيق برمز QR ---------------- */
-const PUBLIC_URL = "https://hamed204a-cyber.github.io/Sanad/";
 function appUrl() {
+  const PUBLIC_URL = "https://hamed204a-cyber.github.io/Sanad/";
   const h = location.hostname;
   if (location.protocol === "https:" && !/claude|anthropic|localhost|\.test$/.test(h)) return location.origin + location.pathname.replace(/index\.html$/, "");
   return PUBLIC_URL;
@@ -1678,3 +1706,167 @@ $("#tour").addEventListener("close", () => LS.set("sanad-tour", 1));
 })();
 document.addEventListener("click", (e) => { if (e.target.closest(".tour-open")) openTour(); });
 if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
+
+/* ---------------- الاستشهاد والنسخ ---------------- */
+function citation(label, text) { return `استناداً إلى ${label}، والتي تنص على: «${text.replace(/\s+/g, " ").trim()}».`; }
+async function copyText(t, ok = "تم النسخ") { try { await navigator.clipboard.writeText(t); toast(ok, 3000); } catch { toast("تعذّر النسخ"); } }
+
+/* ---------------- قراءة المادة بالصوت ---------------- */
+const TTS = window.speechSynthesis;
+let ttsOn = false;
+function arVoice() { return (TTS?.getVoices() || []).find((v) => /^ar/i.test(v.lang)); }
+function stopListen() { if (TTS && (ttsOn || TTS.speaking)) TTS.cancel(); ttsOn = false; const b = $("#art-listen"); if (b) { b.textContent = "🔊 استماع"; b.classList.remove("on"); } }
+function toggleListen(text) {
+  if (!TTS) return;
+  if (ttsOn) return stopListen();
+  if (!arVoice()) toast("قد لا يتوفر صوت عربي على هذا الجهاز — فعّله من إعدادات «تحويل النص إلى كلام»", 4000);
+  // المقاطع القصيرة أثبت على الجوالات
+  const parts = text.replace(/\s+/g, " ").match(/[^.!؟?:\n]{1,220}[.!؟?:]?/g) || [text];
+  ttsOn = true; const b = $("#art-listen"); b.textContent = "⏹ إيقاف"; b.classList.add("on");
+  parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); u.lang = "ar-SA"; const v = arVoice(); if (v) u.voice = v; u.rate = 0.95;
+    if (i === parts.length - 1) u.onend = () => stopListen(); TTS.speak(u); });
+}
+if (TTS) { $("#art-listen").hidden = false; TTS.getVoices(); TTS.addEventListener?.("voiceschanged", () => {}); }
+
+/* ---------------- سلة المحذوفات ---------------- */
+function renderTrash(trash) {
+  const w = $("#trash-wrap");
+  if (!trash.length) { w.innerHTML = ""; return; }
+  const left = (h) => Math.max(1, Math.ceil((h.deletedAt + 30 * 864e5 - Date.now()) / 864e5));
+  w.innerHTML = `<details class="trash"><summary>🗑 سلة المحذوفات (${trash.length})</summary>
+    <p class="hint">تُحذف نهائياً بعد ٣٠ يوماً من حذفها.</p>
+    ${trash.map((h) => `<div class="tr-row" data-id="${esc(h.id)}"><div class="tr-t"><b>${esc(h.facts.slice(0, 90))}</b><span class="muted small">تُحذف نهائياً بعد ${left(h)} يوم</span></div>
+      <div class="tr-acts"><button type="button" data-tr="restore">استرجاع</button><button type="button" data-tr="kill" class="tr-kill">حذف نهائي</button></div></div>`).join("")}
+    <button type="button" data-tr="empty" class="bk-t tr-empty">إفراغ السلة</button></details>`;
+}
+$("#trash-wrap").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-tr]"); if (!b) return;
+  const act = b.dataset.tr, id = b.closest(".tr-row")?.dataset.id;
+  if (act === "restore") { const h = await db.get("history", id); if (h) { delete h.deletedAt; await db.put("history", h); } toast("استُرجعت المذكرة"); }
+  else if (act === "kill") { if (!(await askConfirm("حذف هذه المذكرة نهائياً؟ لا يمكن استرجاعها بعد ذلك."))) return; await db.del("history", id); }
+  else if (act === "empty") { if (!(await askConfirm("إفراغ سلة المحذوفات نهائياً؟"))) return; for (const h of await db.getAll("history")) if (h.deletedAt) await db.del("history", h.id); }
+  const open = $("#trash-wrap details")?.open; await renderHistory(); const d = $("#trash-wrap details"); if (d && open) d.open = true;
+});
+
+/* ---------------- قفل التطبيق برمز ---------------- */
+const LOCK = { mode: "", buf: "", first: "", away: 0 };
+async function pinHash(pin) {
+  const msg = "sanad-pin:" + pin;
+  if (crypto?.subtle) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(msg)); return "s" + [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+  let h = 2166136261; for (const c of msg) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return "f" + (h >>> 0).toString(16);
+}
+function lockUi() {
+  const on = !!localStorage.getItem("sanad-pin");
+  $("#lock-status").innerHTML = on ? "🔒 القفل <b>مفعّل</b> على هذا الجهاز" : "🔓 القفل غير مفعّل";
+  $("#lock-status").classList.toggle("on", on);
+  $("#lock-on").hidden = on; $("#lock-change").hidden = !on; $("#lock-off").hidden = !on;
+}
+function lockOpen(mode) {
+  LOCK.mode = mode; LOCK.buf = ""; LOCK.first = "";
+  const t = { unlock: ["أدخل رمز الدخول", ""], set: ["اختر رمزاً من ٤ أرقام", "سيُطلب عند فتح التطبيق"], off: ["أدخل الرمز الحالي", "لإيقاف القفل"], change: ["أدخل الرمز الحالي", "لتغيير الرمز"] }[mode];
+  $("#lock-title").textContent = t[0]; $("#lock-sub").textContent = t[1];
+  $("#lock-cancel").style.visibility = mode === "unlock" ? "hidden" : "visible";
+  $("#lock-forgot").hidden = mode !== "unlock";
+  lockDots(); $("#lock").hidden = false; document.documentElement.classList.add("locked");
+}
+function lockClose() { $("#lock").hidden = true; document.documentElement.classList.remove("locked"); LOCK.mode = ""; }
+function lockDots(err) {
+  $("#lock-dots").querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i < LOCK.buf.length));
+  if (err) { const el = $("#lock-dots"); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); navigator.vibrate?.(120); }
+}
+async function lockDigit(k) {
+  if (k === "b") { LOCK.buf = LOCK.buf.slice(0, -1); return lockDots(); }
+  if (k === "x") return lockClose();
+  if (LOCK.buf.length >= 4) return;
+  LOCK.buf += k; lockDots();
+  if (LOCK.buf.length < 4) return;
+  const pin = LOCK.buf; await new Promise((r) => setTimeout(r, 120));
+  const ok = async () => (await pinHash(pin)) === localStorage.getItem("sanad-pin");
+  if (LOCK.mode === "unlock") { if (await ok()) lockClose(); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
+  if (LOCK.mode === "off") { if (await ok()) { localStorage.removeItem("sanad-pin"); lockClose(); lockUi(); toast("أُوقف القفل"); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
+  if (LOCK.mode === "change") { if (await ok()) { LOCK.mode = "set"; LOCK.buf = ""; $("#lock-title").textContent = "اختر الرمز الجديد"; $("#lock-sub").textContent = ""; lockDots(); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
+  if (LOCK.mode === "set") {
+    if (!LOCK.first) { LOCK.first = pin; LOCK.buf = ""; $("#lock-title").textContent = "أعد إدخال الرمز للتأكيد"; $("#lock-sub").textContent = ""; return lockDots(); }
+    if (pin !== LOCK.first) { LOCK.first = ""; LOCK.buf = ""; lockDots(true); $("#lock-title").textContent = "اختر رمزاً من ٤ أرقام"; $("#lock-sub").textContent = "الرمزان غير متطابقين — حاول مرة أخرى"; return; }
+    localStorage.setItem("sanad-pin", await pinHash(pin)); lockClose(); lockUi(); toast("فُعّل القفل — احفظ الرمز جيداً", 3500);
+  }
+}
+$("#lock").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) lockDigit(b.dataset.k); });
+document.addEventListener("keydown", (e) => { if ($("#lock").hidden) return; if (/^\d$/.test(e.key)) lockDigit(e.key); else if (e.key === "Backspace") lockDigit("b"); });
+$("#lock-on").addEventListener("click", () => lockOpen("set"));
+$("#lock-change").addEventListener("click", () => lockOpen("change"));
+$("#lock-off").addEventListener("click", () => lockOpen("off"));
+$("#lock-forgot").addEventListener("click", async () => {
+  if (!(await askConfirm("نسيت الرمز؟ لإزالته تُحذف المذكرات المحفوظة (والمحذوفات) من هذا الجهاز، وتبقى المكتبة والإعدادات. هل تريد المتابعة؟"))) return;
+  for (const h of await db.getAll("history")) await db.del("history", h.id);
+  localStorage.removeItem("sanad-pin"); lockClose(); lockUi(); toast("أُزيل الرمز وحُذفت المذكرات المحفوظة", 4000);
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) LOCK.away = Date.now();
+  else if (localStorage.getItem("sanad-pin") && !LOCK.mode && LOCK.away && Date.now() - LOCK.away > 3 * 60e3) lockOpen("unlock");
+});
+lockUi();
+if (localStorage.getItem("sanad-pin")) lockOpen("unlock");
+
+/* ---------------- اختبر نفسك (تدريب) ---------------- */
+const QUIZ = [
+  { q: "ممارس صحي يعمل في مجمع طبي خاص دون أن يحصل على ترخيص مهني من الوزارة.", k: "law-hp|2" },
+  { q: "صيدلي صرف دواءً لمراجع دون وصفة طبية.", k: "law-hp|23" },
+  { q: "ممرضة نشرت صورة تقرير مريض وتشخيصه في قروب واتساب.", k: "law-hp|21" },
+  { q: "طبيب صرخ على مريض وأهانه بألفاظ جارحة أمام المراجعين.", k: "law-hp|5" },
+  { q: "مستشفى خاص رفض استقبال حالة إسعافية خطرة حتى يدفع المرافق مبلغاً مقدماً.", k: "law-phi|16" },
+  { q: "مجمع طبي افتُتح وبدأ يستقبل المرضى قبل الحصول على الترخيص.", k: "law-phi|4" },
+  { q: "مستوصف يشغّل طبيب أسنان لم يحصل على ترخيص مزاولة المهنة.", k: "law-phi|8" },
+  { q: "طبيب أجرى عملية غير طارئة لمريض دون أخذ موافقته.", k: "law-hp|19" },
+  { q: "طبيب عام أجرى إجراءً جراحياً خارج تخصصه في غير حالة الضرورة.", k: "law-hp|9" },
+  { q: "طبيب عاين مريضاً مصاباً بمرض معدٍ يجب التبليغ عنه ولم يبلغ الجهات المختصة.", k: "law-hp|11" },
+  { q: "طبيب يصرف مضاداً حيوياً لكل مريض مصاب بالزكام دون داعٍ طبي.", k: "law-hp|26" },
+  { q: "ممارس صحي شاهد مصاباً في حالة خطرة في الطريق ولم يقدم له أي مساعدة.", k: "law-hp|8" },
+  { q: "صيدلي يعمل مديراً مسؤولاً في صيدليتين في الوقت نفسه.", k: "law-hp|23" },
+  { q: "منشأة صحية تركت ممارساً يعمل بعد انتهاء ترخيصه دون إيقافه حتى التجديد.", k: "reg-phi|8" },
+];
+const QZ_GROUP = { "law-hp|2": "lic", "law-phi|4": "lic", "law-phi|8": "lic", "reg-phi|8": "lic", "law-phi|16": "emerg", "law-hp|8": "emerg",
+  "law-hp|23": "pharm", "law-hp|21": "secret", "law-hp|5": "dignity", "law-hp|19": "consent", "law-hp|9": "care", "law-hp|11": "report", "law-hp|26": "care" };
+const QZ = { list: [], i: 0, score: 0 };
+const qzArt = (k) => state.articles.find((a) => a.docId + "|" + a.num === k);
+const qzLabel = (a) => `${articleLabel(a)} — ${state.docs.get(a.docId)?.title || ""}`;
+function shuffle(x) { x = x.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; }
+function quizStart() {
+  const pool = QUIZ.filter((x) => qzArt(x.k));
+  if (pool.length < 4) return toast("المكتبة لم تُحمَّل بعد");
+  QZ.list = shuffle(pool).slice(0, 8); QZ.i = 0; QZ.score = 0; quizDraw();
+  if (!$("#quiz").open) $("#quiz").showModal();
+}
+function quizDraw() {
+  const it = QZ.list[QZ.i]; if (!it) return quizEnd();
+  // البدائل من موضوعات أخرى فقط، حتى لا يكون بين الخيارات مادة صحيحة أيضاً
+  const keys = [...new Set(QUIZ.map((x) => x.k))].filter((k) => QZ_GROUP[k] !== QZ_GROUP[it.k] && qzArt(k));
+  const opts = shuffle([it.k, ...shuffle(keys).slice(0, 3)]);
+  $("#qz-prog").textContent = `سؤال ${QZ.i + 1} من ${QZ.list.length}`;
+  $("#qz-body").innerHTML = `<div class="qz-case"><small>الواقعة</small><p>${esc(it.q)}</p></div>
+    <p class="qz-ask">ما المادة المنطبقة؟</p>
+    <div class="qz-opts">${opts.map((k) => `<button type="button" data-k="${esc(k)}">${esc(qzLabel(qzArt(k)))}</button>`).join("")}</div>
+    <div id="qz-fb"></div>`;
+}
+function quizEnd() {
+  const n = QZ.list.length, s = QZ.score, msg = s === n ? "ممتاز! إجابات كاملة 🎉" : s >= n * 0.75 ? "أحسنت! مستوى ممتاز" : s >= n / 2 ? "جيد — راجع المواد التي أخطأت فيها" : "يحتاج مراجعة — جرّب مرة أخرى";
+  $("#qz-prog").textContent = "النتيجة";
+  $("#qz-body").innerHTML = `<div class="qz-end"><div class="qz-score">${s}<small>/${n}</small></div><p>${msg}</p>
+    <div class="bk-btns"><button type="button" class="bk-p" id="qz-again">جولة جديدة</button><button type="button" class="bk-t" id="qz-done">إغلاق</button></div></div>`;
+}
+$("#quiz-open").addEventListener("click", quizStart);
+$("#qz-close").addEventListener("click", () => $("#quiz").close());
+$("#qz-body").addEventListener("click", (e) => {
+  if (e.target.id === "qz-again") return quizStart();
+  if (e.target.id === "qz-done") return $("#quiz").close();
+  if (e.target.id === "qz-next") { QZ.i++; return quizDraw(); }
+  const b = e.target.closest(".qz-opts button"); if (!b || b.closest(".qz-opts").classList.contains("done")) return;
+  const it = QZ.list[QZ.i], right = b.dataset.k === it.k, a = qzArt(it.k);
+  if (right) QZ.score++;
+  b.closest(".qz-opts").classList.add("done");
+  b.closest(".qz-opts").querySelectorAll("button").forEach((x) => { if (x.dataset.k === it.k) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
+  $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(articleLabel(a))}</b>
+    <p>«${esc(qsTidy(relevantExcerpt(a.text, it.q, 1), 240))}»</p></div>
+    <button type="button" id="qz-next" class="primary qz-next">${QZ.i + 1 < QZ.list.length ? "السؤال التالي" : "عرض النتيجة"}</button>`;
+  $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
