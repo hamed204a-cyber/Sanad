@@ -662,3 +662,8 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .hist .acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .hist .acts button { flex: 1 1 auto; margin: 0; padding: 8px 10px; font-size: .9rem; }
 .hist .acts button[data-act="dup"] { flex-basis: 100%; order: -1; color: var(--brand); border-color: var(--brand); }
+/* upload buttons: never cut the label on narrow phones or with large system text */
+.ty-upload .up-card { gap: 6px; padding: 8px 6px; }
+.ty-upload .up-ic { width: 28px; height: 28px; }
+.ty-upload .up-ic svg { width: 16px; height: 16px; }
+.ty-upload .up-card b { font-size: clamp(.8rem, 3.7vw, .95rem); white-space: normal; overflow: visible; text-overflow: clip; text-align: center; line-height: 1.25; }
