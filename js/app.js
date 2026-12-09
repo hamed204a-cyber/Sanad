@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.14";
+const APP_VERSION = "1.9.15";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -84,6 +84,7 @@ function show(view) {
   if (view === "library") renderLibrary();
   if (view === "history") renderHistory();
   if (view === "fines") renderFines();
+  if (view === "settings") renderShare();
   try { sessionStorage.setItem("view", view); } catch {}
   window.scrollTo({ top: 0 });
 }
@@ -113,6 +114,7 @@ async function loadLibrary() {
   $("#st-laws").textContent = nf(docs.filter((d) => !d.id.startsWith("annex-")).length);
   $("#st-annex").textContent = nf(docs.filter((d) => d.id.startsWith("annex-")).length);
   $("#st-arts").textContent = nf(arts.length);
+  renderPins(); renderRecent();
 }
 // منتقي النطاق (اختيار متعدد): يُحدَّد نظام أو أكثر ومرفق أو أكثر ويُبحث فيها وحدها (لا تحديد = الكل).
 // يُستعمل لخانة البحث السريع (qs) ولخانة التكييف (ds)، ولكلٍّ اختياره المحفوظ
@@ -802,6 +804,7 @@ $("#btn-copy").addEventListener("click", async () => {
 $("#btn-save").addEventListener("click", async () => {
   const md = currentMd(); if (!md) return;
   state.memo.saved = true;
+  if (state.memo.dupOf) state.memo.facts = $("#facts").value.trim() || state.memo.facts;
   await db.put("history", { ...state.memo });
   renderMemo(); toast("تم الحفظ في المحفوظات");
 });
@@ -1319,29 +1322,32 @@ function runQuick() {
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
     const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
     return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
-      <div class="head"><b>${esc(quickLabel(o))}</b>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
+      <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       <p class="txt">${esc(ex)}</p>
       <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="share">مشاركة</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
 }
-$("#qs-home .qs-chips").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  $("#qs-input").value = b.textContent; clearTimeout(qsTimer); runQuick();
+$("#qs-home").addEventListener("click", (e) => {
+  const b = e.target.closest(".qs-chips button"); if (!b) return;
+  $("#qs-input").value = b.textContent; clearTimeout(qsTimer); runQuick(); addRecent(b.textContent);
   $("#qs-input").scrollIntoView({ block: "start", behavior: "smooth" });
 });
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
-$("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
+$("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); addRecent($("#qs-input").value); } });
+$("#qs-input").addEventListener("change", () => { if (state.qs?.length) addRecent($("#qs-input").value); });
 $("#qs-go").addEventListener("click", () => {
   if ($("#qs-input").value.trim().length < 3) { toast("اكتب المخالفة أو الكلمة أولاً"); $("#qs-input").focus(); return; }
-  clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick();
+  clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick(); addRecent($("#qs-input").value);
 });
 $("#qs-results").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");
   if (!b) { const it = e.target.closest(".qs-item.more"); if (it) it.classList.toggle("open"); return; }
   const o = state.qs[+b.closest(".qs-item").dataset.i]; if (!o) return;
   const q = state.qsQuery || $("#qs-input").value.trim();
+  addRecent($("#qs-input").value);
+  if (b.dataset.act === "pin") { const on = togglePin(o.a, quickLabel(o)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; return; }
   if (b.dataset.act === "full") return openArticle(o.a);
   if (b.dataset.act === "share") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
@@ -1372,6 +1378,8 @@ function openArticle(a, docLine) {
   $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "");
   $("#art-text").textContent = a.text;
   $("#art-copy").onclick = async () => { try { await navigator.clipboard.writeText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`); toast("تم النسخ"); } catch {} };
+  const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
+  pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
   $("#art-dialog").showModal();
 }
@@ -1383,12 +1391,23 @@ async function renderHistory() {
   if (!items.length) { box.innerHTML = `<p class="hint">لا توجد مذكرات محفوظة.</p>`; return; }
   box.innerHTML = items.map((h) => `<div class="hist" data-id="${esc(h.id)}">
     <div><div class="t">${esc(h.facts.slice(0, 140))}</div><div class="muted small">${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${h.refs.length} مادة</div></div>
-    <div class="acts row" style="margin:0"><button data-act="open">فتح</button><button data-act="del">حذف</button></div></div>`).join("");
+    <div class="acts row" style="margin:0"><button data-act="open">فتح</button><button data-act="dup">نسخ كمذكرة جديدة</button><button data-act="del">حذف</button></div></div>`).join("");
 }
 $("#history").addEventListener("click", async (e) => {
   const btn = e.target.closest("button"); const row = e.target.closest(".hist"); if (!btn || !row) return;
   if (btn.dataset.act === "del") { if (await askConfirm("حذف هذه المذكرة؟")) { await db.del("history", row.dataset.id); renderHistory(); } return; }
   const h = await db.get("history", row.dataset.id);
+  if (btn.dataset.act === "dup") {
+    // نسخة جديدة من مذكرة قديمة: رقم وتاريخ جديدان، وتُفتح للتعديل مباشرة
+    state.memo = { ...h, id: uid(), createdAt: Date.now(), saved: false, dupOf: h.id };
+    $("#facts").value = h.facts;
+    show("tayyeef");
+    $("#results-wrap").hidden = true; $("#output-wrap").hidden = false;
+    renderMemo(); showVerify(); setEditing(true);
+    $("#output-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+    toast("نُسخت كمذكرة جديدة — عدّل بيانات المنشأة والواقعة ثم احفظ", 5000);
+    return;
+  }
   state.memo = h;
   $("#facts").value = h.facts;
   show("tayyeef");
@@ -1544,3 +1563,108 @@ document.getElementById("ap-fs")?.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   AP.fs = b.dataset.v; localStorage.setItem("sanad-fs", AP.fs); AP.applyFs(); AP.sync();
 });
+
+/* ---------------- البحث: آخر عمليات البحث والمواد المثبّتة والبحث بالصوت ---------------- */
+const LS = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+function addRecent(q) {
+  q = (q || "").trim(); if (q.length < 3) return;
+  LS.set("sanad-recent", [q, ...LS.get("sanad-recent", []).filter((x) => x !== q)].slice(0, 5));
+  renderRecent();
+}
+function renderRecent() {
+  const r = LS.get("sanad-recent", []);
+  $("#qs-recent-card").hidden = !r.length;
+  $("#qs-recent").innerHTML = r.map((q) => `<button type="button">${esc(q)}</button>`).join("");
+}
+$("#qs-recent-clear").addEventListener("click", () => { LS.set("sanad-recent", []); renderRecent(); });
+
+const pinKey = (a) => a.docId + "|" + a.num;
+const getPins = () => LS.get("sanad-pins", []);
+function isPinned(a) { const k = pinKey(a); return getPins().some((p) => p.k === k); }
+function pinArticle(p) { const a = state.byId?.get(p.id); return a && pinKey(a) === p.k ? a : state.articles.find((x) => pinKey(x) === p.k); }
+function togglePin(a, label) {
+  const k = pinKey(a); let p = getPins(); const on = !p.some((x) => x.k === k);
+  if (on) p.unshift({ k, id: a.id, label: label || `${articleLabel(a)} من ${state.docs.get(a.docId)?.title || ""}` });
+  else p = p.filter((x) => x.k !== k);
+  LS.set("sanad-pins", p.slice(0, 30)); renderPins();
+  toast(on ? "ثُبّتت المادة في الصفحة الرئيسية" : "أُزيل التثبيت");
+  return on;
+}
+function renderPins() {
+  const p = getPins();
+  $("#qs-pins-card").hidden = !p.length;
+  $("#qs-pins").innerHTML = p.map((x) => { const a = pinArticle(x);
+    return `<div class="pin-it" data-k="${esc(x.k)}"><button type="button" class="pin-open"><b>${esc(x.label)}</b>${a ? `<span>${esc(qsTidy(a.text, 90))}</span>` : ""}</button><button type="button" class="pin-x" aria-label="إزالة التثبيت" title="إزالة التثبيت">×</button></div>`; }).join("");
+}
+function runQuickRefreshPins() { document.querySelectorAll("#qs-results .qs-item").forEach((it) => { const o = state.qs[+it.dataset.i], b = it.querySelector(".pin-star"); if (o && b) { const on = isPinned(o.a); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; } }); }
+$("#qs-pins").addEventListener("click", (e) => {
+  const it = e.target.closest(".pin-it"); if (!it) return;
+  const p = getPins().find((x) => x.k === it.dataset.k); if (!p) return;
+  if (e.target.closest(".pin-x")) { LS.set("sanad-pins", getPins().filter((x) => x.k !== p.k)); renderPins(); toast("أُزيل التثبيت"); return; }
+  const a = pinArticle(p); if (a) openArticle(a); else toast("المادة غير موجودة في المكتبة الحالية");
+});
+
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, mic = $("#qs-mic");
+  if (!SR || !mic) return;
+  mic.hidden = false;
+  const inp = $("#qs-input"), PH = inp.placeholder; let rec = null;
+  mic.addEventListener("click", () => {
+    if (rec) { rec.stop(); return; }
+    if (!navigator.onLine) toast("البحث بالصوت يحتاج اتصالاً بالإنترنت في أغلب الأجهزة", 3500);
+    rec = new SR(); rec.lang = "ar-SA"; rec.interimResults = true; rec.maxAlternatives = 1;
+    mic.classList.add("on"); inp.placeholder = "تكلّم الآن… صِف المخالفة";
+    rec.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; inp.value = t; clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 250); };
+    rec.onerror = (e) => toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "اسمح للتطبيق باستخدام المايكروفون من إعدادات الجوال" : e.error === "no-speech" ? "لم أسمع شيئاً — حاول مرة أخرى" : "تعذّر التعرّف على الصوت", 3500);
+    rec.onend = () => { mic.classList.remove("on"); inp.placeholder = PH; rec = null; const q = inp.value.trim(); if (q.length >= 3) { clearTimeout(qsTimer); runQuick(); addRecent(q); } };
+    try { rec.start(); } catch { mic.classList.remove("on"); inp.placeholder = PH; rec = null; toast("تعذّر تشغيل المايكروفون"); }
+  });
+})();
+
+/* ---------------- مشاركة التطبيق برمز QR ---------------- */
+const PUBLIC_URL = "https://hamed204a-cyber.github.io/sanad/";
+function appUrl() {
+  const h = location.hostname;
+  if (location.protocol === "https:" && !/claude|anthropic|localhost|\.test$/.test(h)) return location.origin + location.pathname.replace(/index\.html$/, "");
+  return PUBLIC_URL;
+}
+function renderShare() {
+  const url = appUrl(), box = $("#qr-img");
+  if (box.dataset.url === url) return;
+  try { const q = window.qrcode(0, "M"); q.addData(url); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); box.dataset.url = url; }
+  catch { box.textContent = ""; }
+}
+
+/* ---------------- الجولة التعريفية (تظهر أول مرة، ومتاحة دائماً من الرئيسية والإعدادات) ---------------- */
+const tabIcon = (v) => document.querySelector(`.tabs button[data-view="${v}"] svg`)?.outerHTML || "";
+const TOUR = [
+  { ic: `<img src="icons/icon-192.png" alt="">`, t: "أهلاً بك في سَنَد", p: "مرجعك للتكييف النظامي لمخالفات الأنظمة الصحية. يعمل بدون إنترنت، ومجاني بالكامل." },
+  { ic: tabIcon("search"), t: "ابحث عن المادة", p: "اكتب المخالفة بكلماتك أو قلها بالصوت، ويظهر لك نص المادة المنطبقة. ثبّت ☆ المواد التي تستخدمها كثيراً لتجدها في الصفحة الرئيسية." },
+  { ic: tabIcon("tayyeef"), t: "كيّف الواقعة", p: "اكتب الواقعة كاملة أو صوّر الشكوى، وحدّد المواد المناسبة، ويظهر لك التكييف النظامي." },
+  { ic: tabIcon("fines"), t: "احسب الغرامة", p: "من «الغرامات» اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
+  { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب لمذكرة جديدة." },
+  { ic: tabIcon("settings"), t: "خصّص وشارك", p: "من «الإعدادات»: الوضع الداكن وحجم الخط، ورمز QR لمشاركة التطبيق مع زملائك." },
+];
+let tourI = 0;
+function drawTour() {
+  const s = TOUR[tourI], last = tourI === TOUR.length - 1;
+  $("#tour-body").innerHTML = `<div class="tour-ic">${s.ic}</div><h3>${s.t}</h3><p>${s.p}</p>`;
+  $("#tour-dots").innerHTML = TOUR.map((_, i) => `<i class="${i === tourI ? "on" : ""}"></i>`).join("");
+  $("#tour-next").textContent = last ? "ابدأ" : "التالي";
+  $("#tour-prev").hidden = tourI === 0; $("#tour-skip").hidden = last;
+}
+function openTour() { tourI = 0; drawTour(); if (!$("#tour").open) $("#tour").showModal(); $("#tour-next").focus(); }
+function stepTour(d) { const n = tourI + d; if (n >= TOUR.length) return $("#tour").close(); if (n >= 0) { tourI = n; drawTour(); } }
+$("#tour-next").addEventListener("click", () => stepTour(1));
+$("#tour-prev").addEventListener("click", () => stepTour(-1));
+$("#tour-skip").addEventListener("click", () => $("#tour").close());
+$("#tour").addEventListener("close", () => LS.set("sanad-tour", 1));
+(() => { let x0 = null; const t = $("#tour");
+  t.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  t.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 45) stepTour(dx > 0 ? 1 : -1); });
+})();
+document.addEventListener("click", (e) => { if (e.target.closest(".tour-open")) openTour(); });
+if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
