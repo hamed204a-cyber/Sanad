@@ -1005,3 +1005,5 @@ html, body { overflow-x: clip; }
 
 /* الصياغة التلقائية مخفية مؤقتاً */
 .ai-off[hidden] { display: none !important; }
+
+.qs-why { margin: 4px 0 6px; font-size: .8rem; color: var(--muted, #5b6b73); }

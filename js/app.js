@@ -1344,6 +1344,7 @@ function runQuick() {
     const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
     return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
+      ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
       <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share">مشاركة</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
