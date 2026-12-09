@@ -668,3 +668,11 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .ty-upload .up-ic svg { width: 16px; height: 16px; }
 .ty-upload .up-card b { font-size: clamp(.8rem, 3.7vw, .95rem); white-space: normal; overflow: visible; text-overflow: clip; text-align: center; line-height: 1.25; }
 .h3-sub { display: block; margin: -6px 0 6px; padding-inline-end: 14px; font-family: system-ui, sans-serif; font-size: .82rem; font-weight: 600; color: var(--muted); text-align: right; letter-spacing: .02em; }
+
+/* warning when the search is limited to chosen sources */
+.scope-warn { background: #fff4e0; border: 1.5px solid #e2a73c; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; color: #5b3d06; display: flex; flex-direction: column; gap: 6px; }
+.scope-warn b { color: #8a5a00; font-size: 1rem; }
+.scope-warn span { font-size: .9rem; line-height: 1.7; }
+.scope-warn .row { margin: 4px 0 0; gap: 8px; }
+.scope-warn .row button { margin: 0; font-size: .9rem; padding: 9px 12px; }
+@media (prefers-color-scheme: dark) { .scope-warn { background: #2e2513; border-color: #a77a26; color: #f1dfbd; } .scope-warn b { color: #f0c46a; } }

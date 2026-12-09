@@ -120,7 +120,8 @@ async function loadLibrary() {
 // يُستعمل لخانة البحث السريع (qs) ولخانة التكييف (ds)، ولكلٍّ اختياره المحفوظ
 function scopePicker(px, key, onChange) {
   const el = (n) => $(`#${px}-scope-${n}`);
-  const P = { set: new Set(JSON.parse(localStorage.getItem(key) || "[]")), wide: false };
+  try { localStorage.removeItem(key); } catch {}
+  const P = { set: new Set(JSON.parse(sessionStorage.getItem(key) || "[]")), wide: false };
   P.fill = (docs) => {
     const axNum = (d) => +(d.id.match(/^annex-(\d+)/)?.[1] || 0);
     const laws = docs.filter((d) => !d.id.startsWith("annex-")).sort((a, b) => a.title.localeCompare(b.title, "ar"));
@@ -152,7 +153,7 @@ function scopePicker(px, key, onChange) {
     if (!open && r.top < 70) el("btn").scrollIntoView({ block: "center", behavior: "smooth" });
   };
   P.sync = () => { for (const cb of el("list").querySelectorAll("input")) cb.checked = P.set.has(cb.value); };
-  P.save = () => { localStorage.setItem(key, JSON.stringify([...P.set])); P.label(); onChange(); };
+  P.save = () => { try { sessionStorage.setItem(key, JSON.stringify([...P.set])); } catch {} P.label(); onChange(); };
   P.only = (ids, wide = false) => { P.set = new Set(ids.filter((id) => state.docs.has(id))); P.wide = wide && !P.set.size; P.sync(); P.save(); };
   P.get = () => (P.set.size ? P.set : null);
   el("btn").addEventListener("click", () => P.toggle(el("panel").hidden));
@@ -434,6 +435,7 @@ $("#ty-home .ty-chips").addEventListener("click", (e) => {
   $("#facts").value = b.dataset.q; $("#btn-search").click();
 });
 $("#scope-note").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-scope-doc]"); if (d) { DS.only([d.dataset.scopeDoc]); return; }
   const b = e.target.closest("[data-scope]"); if (!b) return;
   const v = b.dataset.scope;
   DS.only([], v === "__wide");
@@ -457,7 +459,13 @@ function scopeNote() {
   const scope = F ? (F.size === 1 ? "«" + esc(state.docs.get([...F][0])?.title || "") + "» فقط" : `${F.size} مصادر محددة فقط: ` + [...F].map((id) => "«" + esc(state.docs.get(id)?.title.replace(/:.*/, "") || id) + "»").join("، "))
     : DS.wide ? "بحث شامل في كل الأنظمة والمرفقات (" + state.docs.size + ")"
     : "كل الأنظمة والمرفقات (" + state.docs.size + ")، مع تقديم الأقرب لنوع المخالفة";
-  $("#scope-note").innerHTML = `<b>نطاق البحث:</b> ${scope}${F || DS.wide ? ' <button type="button" class="annex" data-scope="">ابحث في الكل</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث شامل بلا أولوية</button>'}`
+  // تنبيه واضح متى حُصر البحث في مصادر محددة، وخاصة إن كانت الواقعة أقرب لمرفق آخر
+  const sug = (state.sugAnnex || []).filter((id) => !F?.has(id));
+  const off = F && sug.length && !(state.sugAnnex || []).some((id) => F.has(id));
+  const warn = F ? `<div class="scope-warn"><b>⚠ البحث محصور في ${F.size === 1 ? "«" + esc(state.docs.get([...F][0])?.title.replace(/:.*/, "") || "") + "»" : F.size + " مصادر"} فقط</b>`
+    + `<span>${off ? `واقعتك أقرب إلى «${esc(state.docs.get(sug[0])?.title || "")}»، والمواد المنطبقة قد لا تظهر هنا.` : "قد لا تظهر المواد المنطبقة من الأنظمة والمرفقات الأخرى."}</span>`
+    + `<div class="row wrap"><button type="button" class="primary" data-scope="">ابحث في كل الأنظمة والمرفقات</button>${off ? `<button type="button" data-scope-doc="${esc(sug[0])}">ابحث في ${esc(state.docs.get(sug[0])?.title.replace(/:.*/, "") || "")}</button>` : ""}</div></div>` : "";
+  $("#scope-note").innerHTML = warn + `<b>نطاق البحث:</b> ${scope}${F ? "" : DS.wide ? ' <button type="button" class="annex" data-scope="">ابحث في الكل</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث شامل بلا أولوية</button>'}`
     + (from ? `<div class="muted">النتائج من: ${from}</div>` : "");
 }
 
@@ -994,17 +1002,19 @@ async function readIntake() {
 function showClassification(text) {
   const res = catsFor(text);
   const box = $("#cls");
-  state.category = res[0] || null;
+  state.category = res[0] || null; state.sugAnnex = [];
   const act = annexesFor(text).filter((n) => state.docs.has("annex-" + n)).slice(0, 4);
   const short = (n) => esc((state.docs.get("annex-" + n)?.title || "").replace(/^المرفق \(\d+\):\s*/, "").slice(0, 34));
   const annexBtns = [...new Set([...act, ...res.flatMap((r) => r.annexes)])]
     .filter((n) => state.docs.has("annex-" + n)).slice(0, 8)
+    .map((n, i, all) => { if (!i) state.sugAnnex = (act.length ? act : all.slice(0, 1)).map((x) => "annex-" + x); return n; })
     .map((n) => `<button type="button" class="annex${act.includes(n) ? " act" : ""}" data-doc="annex-${n}" title="${short(n)}">المرفق ${n}${act.includes(n) ? " · " + short(n) : ""}</button>`).join("");
-  if (!res.length && !act.length) { box.hidden = true; return; }
+  if (!res.length && !act.length) { box.hidden = true; if (!$("#results-wrap").hidden || state.results.length) scopeNote(); return; }
   box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.length ? "" : "—"}${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
     <div style="margin-top:4px"><select id="cat-pick" aria-label="تغيير التصنيف"><option value="">${res[0]?.forced ? "✓ تصنيف يدوي — تغيير" : "التصنيف غير دقيق؟ اختر الصحيح"}</option>${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__auto">↺ الرجوع للتصنيف الآلي</option></select></div>
     <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بحث شامل</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
   box.hidden = false;
+  if (state.results.length) scopeNote();
 }
 
 $("#cmp-camera").addEventListener("change", (e) => { addIntakeFiles([...e.target.files]); e.target.value = ""; });
