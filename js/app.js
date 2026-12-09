@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { FACILITIES, VIOLATIONS, guessViolation, fineText, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.4";
+const APP_VERSION = "1.9.5";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -458,7 +458,7 @@ function renderResults() {
     return `<div class="res ${r.on ? "on" : ""}" data-i="${i}">
       <input type="checkbox" ${r.on ? "checked" : ""} aria-label="اختيار المادة">
       <div class="body">
-        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة — راجِعها</span>' : r.soft ? '<span class="tag">استثناء — للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
+        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة — راجِعها</span>' : r.soft ? '<span class="tag">للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
         <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
         <button class="more" type="button">عرض النص كاملاً</button>
       </div></div>`;
@@ -570,7 +570,9 @@ $("#btn-offline").addEventListener("click", () => {
   const refs = selectedRefs();
   if (!refs.length) return toast("حدد مادة واحدة على الأقل");
   const facts = startMemo("offline", refs);
-  state.memo.md = buildOfflineMemo(facts, refs, state.docs, catsFor(facts)[0]);
+  // صياغة المواد المقصودة بالواقعة المحددة (مثل «ترخيص كلا المؤسستين ساري المفعول») توجّه الاقتباس إلى البند المنطبق
+  const cat0 = catsFor(facts)[0], fc = state.index.correct(facts), qh = qsExpand(fc).q.slice(fc.length).trim();
+  state.memo.md = buildOfflineMemo(facts, refs, state.docs, cat0 && qh ? { ...cat0, hint: [cat0.hint, qh].filter(Boolean).join(" ") } : cat0);
   renderMemo();
 });
 
@@ -774,7 +776,6 @@ function finalHtml(model) {
     <div class="fd-body">${renderMarkdown(model.md)}</div>
     ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><div class="ai-head"><span class="fn">${a.n}</span><b>${esc(a.head)}</b></div><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
     <div class="fd-sig"><div class="sig-title">${esc(model.signature.title) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${esc(model.signature.name) || "&nbsp;"}</div></div>
-    <div class="fd-foot"><p class="fd-disc">${esc(model.disclaimer)}</p></div>
     <div class="fd-credit">${esc(model.credit)}</div>
     ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
   </div>`;
@@ -1103,6 +1104,18 @@ const QS_EXPAND = [
   // صرف أو بيع دواء بلا وصفة ← «يحظر على الصيدلي أن يصرف أي دواء إلا بوصفة طبية» (مزاولة المهن م23)
   { re: /(بدون|دون|بلا|من غير|بغير) (ال)?(وصف|روشت)/,
     add: "يحظر على الصيدلي أن يصرف أي دواء إلا بوصفه طبية", target: [["law-hp", 23], ["reg-hp", 23], ["law-hp", 28], ["reg-pharm", 16, null, "soft"]], noAnnex: true },
+  // ممارس (مرخص) يعمل في منشأة غير مرخصة أو ملغى ترخيصها ← المخالفة الأصل على المنشأة: لا تشغيل إلا بترخيص (المؤسسات م4) وعقوبتها (م20)؛
+  //   والممارس: لا يعمل في مؤسسة أخرى إلا وترخيصها ساري (لائحة المؤسسات 2/8-أ-1)، ويحظر عليه مساعدة من يمارس بصورة غير مشروعة (مزاولة م14/أ) وعقوبتها (م28/7)
+  { re: new RegExp((() => {
+      const who = "(ممارس|طبيب|طبيبه|طبيبة|دكتور|دكتوره|ممرض|ممرضه|ممرضة|صيدلي|صيدلانية|فني|فنية|اخصائي|أخصائي|اخصائيه|أخصائية|معالج|معالجة|قابله|قابلة|جراح|استشاري|موظف|كادر)";
+      const place = "(منشأ|منشا|عياد|مستوصف|مجمع|مستشفى|مستشفي|مركز|مختبر|مؤسس|موسس|محل|صالون|مشغل|استراح|شق[هة]|بيت|منزل)";
+      const unl = "(غير (مرخصه|مرخصة|مرخص|نظاميه|نظامية|نظامي)|(ليس لها|ما لها|مالها|ما عندها|ماعندها|ليس لديها|بدون|دون|بلا|من غير) (ال)?(ترخيص|رخص|تصريح)|(ترخيصها|رخصتها|ترخيصه|رخصته) (منته|ملغ|موقوف|مسحوب|ما ?جدد)|(ملغى|ملغي|مسحوب|منتهي|موقوف) (ترخيصها|ترخيصه)|مغلق|مقفل|بالشمع)";
+      return `${who}\\S*[^.]{0,40}${place}\\S*( \\S+)?\\s${unl}`;
+    })()),
+    add: "لا يجوز افتتاح أي مؤسسة صحية خاصة أو تشغيلها إلا بعد الحصول على التراخيص اللازمة يعاقب كل من قام بفتح مؤسسة صحية خاصة دون ترخيص لا يجوز تشغيل الممارس الصحي على مؤسسة صحية أخرى إلا أن يكون ترخيص كلا المؤسستين ساري المفعول تقديم مساعدة لأي شخص يمارس مهنة صحية بصورة غير مشروعة",
+    target: [["law-phi", 4], ["law-phi", 20], ["reg-phi", 8], ["law-hp", 14], ["law-hp", 28],
+      ["reg-hp", 3, /(ملغ|مسحوب|موقوف|منته|مغلق|مقفل|بالشمع)/, "soft"]],
+    drop: [["law-hp", 2], ["law-phi", 8], ["law-phi", 21], ["law-hp", 23], ["reg-pharm", 10], ["reg-hp", 14], ["law-hp", 12]], noAnnex: true },
   // ترخيص الممارس منتهٍ ← على المؤسسة إيقافه حتى التجديد (لائحة المؤسسات الخاصة 1/8)، ومدة الترخيص سنتان (لائحة المزاولة 2/2)
   { re: /(ترخيص|رخص|الترخيص|الرخص)\S*[^.]{0,25}(منتهي|انتهى|انتهت|انتهاء|منتهى|غير ساري|غير ساريه|غير سارية|لم يجدد|لم يتم تجديد|ما جدد|بدون تجديد|ملغي|ملغى)|(انتهى|انتهت|انتهاء) (ال)?(ترخيص|رخص)/,
     add: "تلتزم المؤسسة الصحية في حال انتهاء ترخيص الممارس بإيقافه عن العمل حتى تجديد الترخيص يحظر ممارسة أي مهنة صحية إلا بعد الحصول على ترخيص زاول المهن الصحية دون ترخيص",

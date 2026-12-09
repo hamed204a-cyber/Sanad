@@ -222,6 +222,9 @@ function editDist(a, b, max) {
 }
 
 /* ---------- فهرس البحث BM25 ---------- */
+// ألفاظ الشكاوى الشائعة التي قد لا ترد في المكتبة بصيغتها: لا تُصحَّح إلى كلمة قريبة الرسم (ملغي ≠ ملفي)
+const KEEP = new Set("ملغي ملغى ملغيه ملغية ملغاه ملغاة مسحوب مسحوبه موقوف موقوفه مغلق مغلقه مقفل مقفله منتهي منتهيه سكليف زكام رشح".split(" ").map((w) => norm(w)));
+
 export class SearchIndex {
   constructor() { this.clear(); }
   clear() { this.docs = []; this.post = new Map(); this.lens = []; this.avg = 1; this.titleTok = []; this.keysByLen = null; }
@@ -267,7 +270,7 @@ export class SearchIndex {
     const fixed = new Map();
     for (const w of query.split(/[^\p{L}\p{N}]+/u)) {
       const nw = norm(w);
-      if (nw.length < 4 || STOP.has(nw) || fixed.has(w)) continue;
+      if (nw.length < 4 || STOP.has(nw) || KEEP.has(nw) || fixed.has(w)) continue;
       const st = stem(nw);
       if (st.length < 3) continue;
       const own = this.df(st);

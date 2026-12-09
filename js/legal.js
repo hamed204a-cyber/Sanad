@@ -1,5 +1,5 @@
 // صياغة التكييف: تعليمات النموذج، القالب بدون إنترنت، عرض النص، التحقق من الإحالات
-import { tokenize, termMatcher } from "./text.js";
+import { tokenize, termMatcher, norm } from "./text.js";
 import { annexesFor } from "./annexmap.js";
 
 export const SYSTEM_PROMPT = `أنت مستشار قانوني متخصص في الأنظمة واللوائح الصحية في المملكة العربية السعودية، تكتب مذكرات "تكييف نظامي" بأسلوب قانوني رصين.
@@ -54,7 +54,20 @@ export function relevantExcerpt(text, facts, max = 2) {
   // عدد كلمات الواقعة المختلفة في الجملة
   // الجمل المشوّهة (خلايا جداول «|»، أو أغلبها حروف لاتينية وأرقام) لا تُعرض ما دام غيرها مطابقاً
   const bad = (x) => (x.match(/\|/g) || []).length >= 2 || (x.match(/[\u0600-\u06FF]/g) || []).length / (x.replace(/\s/g, "").length || 1) < 0.6;
-  const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size - (bad(x) ? 10 : 0) }));
+  // جملة تحمل عبارة من ثلاث كلمات بنصها من صياغة الواقعة أو المادة المقصودة (مثل «ترخيص كلا المؤسستين») هي المقصودة
+  const words = (t) => norm(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const fw = words(facts), tri = new Set(fw.slice(2).map((w, i) => fw[i] + " " + fw[i + 1] + " " + w));
+  const hits = (x) => { const w = words(x); let n = 0; for (let i = 2; i < w.length; i++) if (tri.has(w[i - 2] + " " + w[i - 1] + " " + w[i])) n++; return n; };
+  const phrase = (x) => (hits(x) ? 3 : 0);
+  const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size + phrase(x) - (bad(x) ? 10 : 0) }));
+  // عبارة بنصها من صياغة المادة المقصودة: يُقتبس البند الذي يحملها مسبوقاً برأس فقرته (مثل «2/8 لا يجوز… إلا من خلال ما يلي»)
+  const ph = scored.map((o) => ({ ...o, h: hits(o.x) })).filter((o) => o.h >= 2 && !bad(o.x)).sort((a, b) => b.h - a.h || a.i - b.i).slice(0, max);
+  if (ph.length) {
+    const idx = new Set(ph.map((o) => o.i));
+    for (const o of ph) if (!/^\d+\/\d+\s/.test(o.x)) for (let j = o.i - 1; j >= 0; j--) if (/^\d+\/\d+\s/.test(sents[j])) { idx.add(j); break; }
+    const pick = [...idx].sort((a, b) => a - b);
+    return (pick[0] > 0 ? "… " : "") + pick.map((i, k) => (k && i !== pick[k - 1] + 1 ? "… " : "") + sents[i]).join(" ") + (pick.at(-1) < sents.length - 1 ? " …" : "");
+  }
   // جملة إضافية لا تُقتبس إلا إذا قاربت الأفضل صلةً بالواقعة (لا بند مجاور يشترك معها في «المريض» فقط)
   const top = Math.max(0, ...scored.map((o) => o.s));
   const best = scored.filter((o) => o.s > 0 && o.s >= top * 0.5).sort((a, b) => b.s - a.s).slice(0, max).sort((a, b) => a.i - b.i);
@@ -115,7 +128,7 @@ function withRule(a, ex) {
   const rule = first.length > 220 ? first.slice(0, 220).replace(/\s+\S*$/, "") + " …" : first;
   // الحكم ثم الاستثناءات (إلا في الأحوال الآتية): المخالفة تقع على الحكم، فيُقتبس وحده
   if (/(إلا|الا) في (الأحوال|الاحوال|الحالات)/.test(rule)) return rule.replace(/\s*(إلا|الا) في (الأحوال|الاحوال|الحالات)[^.]*$/, ".");
-  return `${rule} … ${ex}`;
+  return `${rule} … ${ex.replace(/^…\s*/, "")}`;
 }
 
 export function penaltyText(text, facts, cited = []) {
@@ -136,7 +149,7 @@ export function penaltyText(text, facts, cited = []) {
   if (/بالعقوبات|العقوبات (التالية|الآتية)|هي:?$/.test(head)) pick = items;
   else {
     // البند الذي يُحيل إلى رقم المادة المخالَفة نفسها (مثل «خالف أحكام المواد: … (الثالثة والعشرين)») هو المنطبق
-    const forms = cited.flatMap((l) => [l, l.replace(/ون(?=$|\s)/g, "ين"), l.replace(/ين(?=$|\s)/g, "ون")]).filter(Boolean);
+    const forms = cited.flatMap((l) => [l, l.replace(/ون(?=$|\s)/g, "ين"), l.replace(/ين(?=$|\s)/g, "ون"), l.replace(/عشر$/, "عشرة"), l.replace(/عشرة$/, "عشر")]).filter(Boolean);
     const hit = forms.length ? items.find((x) => forms.some((f) => x.includes(`(${f})`))) : null;
     if (hit) {
       const f = forms.find((g) => hit.includes(`(${g})`));
