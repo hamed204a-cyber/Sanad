@@ -1,5 +1,5 @@
 // يحفظ التطبيق كاملاً على الجهاز ليعمل بدون إنترنت
-const CACHE = "sanad-v1.9.23";
+const CACHE = "sanad-v1.9.24";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
