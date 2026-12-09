@@ -881,3 +881,17 @@ html, body { overflow-x: clip; }
 #bk-remind-go { padding: 5px 14px; border-radius: 99px; font-size: .8rem; font-weight: 700; color: var(--brand); background: var(--card); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); }
 #bk-remind-later { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 1.2rem; line-height: 1; border-radius: 50%; }
 @keyframes bkrIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* زر تصوير المخالفة — ظاهر في الرئيسية وصفحة التكييف */
+.ev-cam { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; padding: 10px 14px; border-radius: 16px; cursor: pointer;
+  background: color-mix(in srgb, #d9643b 8%, var(--card)); border: 1.5px solid color-mix(in srgb, #d9643b 40%, transparent); }
+.ev-cam:active { transform: scale(.98); }
+.ev-cam-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #d9643b, #e8894f); }
+.ev-cam-ic svg { width: 21px; height: 21px; }
+.ev-cam-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ev-cam-t b { font-size: 1rem; color: #b8502c; }
+.ev-cam-t small { font-size: .76rem; color: var(--muted); line-height: 1.5; }
+.ev-cam-n { flex: none; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 99px; display: grid; place-items: center; background: #d9643b; color: #fff; font-weight: 800; font-size: .85rem; }
+.ev-cam-n[hidden] { display: none; }
+.ev-cam-home { margin: -4px 0 14px; }
+.ev-pending:not(:empty) { margin: 0 0 12px; }
+.ev-pend-note { flex-basis: 100%; margin: 0; }

@@ -558,7 +558,7 @@ function startMemo(mode, refs) {
   const facts = $("#facts").value.trim();
   state.memo = { id: uid(), facts, md: "", refs: snapshotRefs(refs), mode, model: mode === "ai" ? settings.model : "", createdAt: Date.now(), saved: false,
     attachments: $("#cmp-attach")?.checked ? state.attachments.slice() : [], category: state.category?.name || "",
-    fac: $("#ty-fac").value.trim(), evidence: [] };
+    fac: $("#ty-fac").value.trim(), evidence: (state.evidence || []).slice() };
   setEditing(false);
   $("#output-wrap").hidden = false;
   $("#verify").hidden = true;
@@ -817,6 +817,7 @@ $("#btn-save").addEventListener("click", async () => {
   if (state.memo.dupOf) state.memo.facts = $("#facts").value.trim() || state.memo.facts;
   state.memo.fac = $("#ty-fac").value.trim();
   await db.put("history", { ...state.memo });
+  if ((state.evidence || []).length && (state.memo.evidence || []).length) { state.evidence = []; evPendingSave(); }
   renderMemo(); toast("تم الحفظ في المحفوظات");
 });
 
@@ -1810,8 +1811,9 @@ $("#lock-on").addEventListener("click", () => lockOpen("set"));
 $("#lock-change").addEventListener("click", () => lockOpen("change"));
 $("#lock-off").addEventListener("click", () => lockOpen("off"));
 $("#lock-forgot").addEventListener("click", async () => {
-  if (!(await askConfirm("نسيت الرمز؟ لإزالته تُحذف المذكرات المحفوظة (والمحذوفات) من هذا الجهاز، وتبقى المكتبة والإعدادات. هل تريد المتابعة؟"))) return;
+  if (!(await askConfirm("نسيت الرمز؟ لإزالته تُحذف المذكرات المحفوظة والمحذوفات وصور المخالفة من هذا الجهاز، وتبقى المكتبة والإعدادات. إذا عندك نسخة احتياطية تقدر تستوردها بعدها. هل تريد المتابعة؟"))) return;
   for (const h of await db.getAll("history")) await db.del("history", h.id);
+  state.evidence = []; await db.setMeta("pendingEvidence", []).catch(() => {}); renderPending?.();
   localStorage.removeItem("sanad-pin"); lockClose(); lockUi(); toast("أُزيل الرمز وحُذفت المذكرات المحفوظة", 4000);
 });
 document.addEventListener("visibilitychange", () => {
@@ -2196,3 +2198,28 @@ $("#wn-ok").addEventListener("click", () => $("#whatsnew").close());
 // المستخدم الجديد يرى الجولة التعريفية بدل «ما الجديد»
 if (!LS.get("sanad-tour", 0)) LS.set("sanad-seen-ver", APP_VERSION); else whatsNew();
 $("#quiz-tile-sub").textContent = `${QUIZ.length} واقعة من جولات التفتيش · مستويات`;
+
+/* ---------------- تصوير المخالفة في أي وقت: الصور تُحفظ على الجهاز وتُرفق بالمذكرة التالية ---------------- */
+state.evidence = [];
+const evPendingSave = () => { db.setMeta("pendingEvidence", state.evidence).catch(() => {}); renderPending(); };
+function renderPending() {
+  const ev = state.evidence || [];
+  $("#ev-pending").innerHTML = ev.length ? ev.map((a, i) => `<div class="ev-th"><img src="${a.dataUrl}" alt="${esc(a.name)}"><button type="button" data-evp="${i}" aria-label="إزالة الصورة">×</button></div>`).join("")
+    + `<p class="hint small ev-pend-note">${ev.length === 1 ? "صورة واحدة جاهزة" : ev.length + " صور جاهزة"} — تُرفق بالمذكرة عند إنشائها.</p>` : "";
+  document.querySelectorAll("[data-ev-count]").forEach((n) => { n.hidden = !ev.length; n.textContent = ev.length; });
+}
+document.addEventListener("change", async (e) => {
+  const inp = e.target.closest("[data-ev-cam]"); if (!inp) return;
+  const files = [...inp.files]; inp.value = ""; if (!files.length) return;
+  let n = 0;
+  for (const f of files.slice(0, 10)) { try { const im = await imgToJpeg(f); im.at = Date.now(); state.evidence.push(im); if (state.memo && !state.memo.saved && !$("#output-wrap").hidden) (state.memo.evidence = state.memo.evidence || []).push(im); n++; } catch { toast("تعذّرت قراءة صورة"); } }
+  evPendingSave(); renderEvidence();
+  if (n) toast(inp.closest(".ev-cam-home") ? "حُفظت الصورة — تُرفق بالمذكرة القادمة من صفحة «تكييف»" : "حُفظت الصورة — تُرفق بالمذكرة عند إنشائها", 3500);
+});
+$("#ev-pending").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-evp]"); if (!b) return;
+  const [rm] = state.evidence.splice(+b.dataset.evp, 1);
+  if (rm && state.memo?.evidence && !state.memo.saved) state.memo.evidence = state.memo.evidence.filter((x) => x.dataUrl !== rm.dataUrl);
+  evPendingSave(); renderEvidence();
+});
+db.getMeta("pendingEvidence", []).then((v) => { state.evidence = Array.isArray(v) ? v : []; renderPending(); }).catch(() => {});
