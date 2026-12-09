@@ -3027,6 +3027,10 @@ async function camRead(file) {
   camRender();
 }
 $("#cam-open").addEventListener("click", () => { $("#cam").showModal(); camRender(); });
+// الكاميرا الذكية مخفية افتراضياً، وتظهر في الرئيسية من الإعدادات ← أدوات إضافية
+const camShow = (on) => { $("#cam-open").hidden = !on; $("#tool-cam").checked = on; };
+camShow(LS.get("sanad-tool-cam", false) === true);
+$("#tool-cam").addEventListener("change", (e) => { LS.set("sanad-tool-cam", e.target.checked); camShow(e.target.checked); toast(e.target.checked ? "ظهرت الكاميرا الذكية في الرئيسية" : "أُخفيت الكاميرا الذكية من الرئيسية"); });
 $("#cam-close").addEventListener("click", () => $("#cam").close());
 for (const id of ["#cam-file", "#cam-pick"]) $(id).addEventListener("change", (e) => { camRead(e.target.files[0]); e.target.value = ""; });
 $("#cam-kind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { CAM.kind = b.dataset.v; camRender(); } });
