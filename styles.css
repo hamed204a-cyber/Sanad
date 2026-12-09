@@ -948,3 +948,16 @@ html, body { overflow-x: clip; }
 .kit-arts { display: flex; flex-wrap: wrap; gap: 6px; }
 .kit-art { margin: 0; min-height: 0; padding: 4px 10px; border-radius: 99px; font-size: .78rem; background: var(--bg); white-space: normal; }
 .kit-go { align-self: flex-start; margin: 0; min-height: 0; padding: 6px 14px; border-radius: 10px; font-size: .84rem; font-weight: 700; color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+/* أزرار النطاق السريعة: صف واحد مضغوط، و«بحث بالكلمات فقط» سطر أنيق صغير */
+.qs-scope .sc-top .qs-scope-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
+.qs-scope .qs-scope-quick button { margin: 0; min-height: 0; padding: 7px 4px; font-size: .8rem; line-height: 1.3; border-radius: 10px; white-space: normal; }
+.qs-scope .qs-scope-quick .sc-wide { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; padding: 6px 10px; text-align: start; }
+.qs-scope .qs-scope-quick .sc-wide .scw-ic { flex: none; font-size: .95rem; }
+.qs-scope .qs-scope-quick .sc-wide .scw-t { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.qs-scope .qs-scope-quick .sc-wide b { font-size: .82rem; }
+.qs-scope .qs-scope-quick .sc-wide small { font-size: .7rem; color: var(--muted); font-weight: 400; text-align: start; line-height: 1.4; }
+.qs-scope .qs-scope-quick .sc-wide.on, .qs-scope .qs-scope-quick .sc-wide[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
+#ds-scope-panel .qs-scope-quick button, #qs-scope-panel .qs-scope-quick button { font-size: .78rem !important; padding: 6px 4px !important; }
+#ds-scope-panel .sc-wide, #qs-scope-panel .sc-wide { padding: 6px 10px !important; }
+#ds-scope-panel .sc-wide b, #qs-scope-panel .sc-wide b { font-size: .8rem !important; }
+#ds-scope-panel .sc-wide small, #qs-scope-panel .sc-wide small { font-size: .66rem !important; font-family: inherit; font-weight: 400 !important; }

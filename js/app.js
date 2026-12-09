@@ -144,6 +144,7 @@ function scopePicker(px, key, onChange) {
     el("sum").textContent = !n ? (P.wide ? "بالكلمات فقط، بدون تصنيف المخالفة" : "البحث في كل الأنظمة والمرفقات") : `محدد: ${n} ${n === 1 ? "مصدر" : n === 2 ? "مصدران" : n <= 10 ? "مصادر" : "مصدراً"}`;
     btn.classList.toggle("on", n > 0 || P.wide);
     btn.closest(".qs-scope").classList.toggle("open", open);
+    el("panel").querySelector(".sc-wide")?.classList.toggle("on", !n && P.wide);
   };
   P.toggle = (open) => {
     el("panel").hidden = !open; el("btn").setAttribute("aria-expanded", String(open)); P.label();
