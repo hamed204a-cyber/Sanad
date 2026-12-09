@@ -558,7 +558,7 @@ function startMemo(mode, refs) {
   const facts = $("#facts").value.trim();
   state.memo = { id: uid(), facts, md: "", refs: snapshotRefs(refs), mode, model: mode === "ai" ? settings.model : "", createdAt: Date.now(), saved: false,
     attachments: $("#cmp-attach")?.checked ? state.attachments.slice() : [], category: state.category?.name || "",
-    fac: $("#ty-fac").value.trim(), evidence: (state.evidence || []).slice() };
+    fac: $("#ty-fac").value.trim(), evidence: [] };
   setEditing(false);
   $("#output-wrap").hidden = false;
   $("#verify").hidden = true;
@@ -1695,7 +1695,7 @@ const TOUR = [
   { ic: tabIcon("fines"), t: "احسب الغرامة", p: "من «الغرامات» اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
   { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات ٣٠ يوماً." },
   { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف اللي تواجهك كثير في الجولة جاهزة بموادها، مع صلاحياتك كمفتش والإغلاق التحفظي والتظلم، وجدول العقوبات بسرعة. واضغط «كيّف هذه الحالة» تنكتب الواقعة لحالها.", go: ["افتح الحقيبة", () => kitOpen()] },
-  { ic: emo("📋"), t: "قائمة الزيارة", p: "اختر نوع المنشأة ومرّ على بنود الفحص أثناء الجولة. اضغط على البند المخالف، ويُكيَّف لك مباشرة بالمواد المنطبقة. وأرفق صور المخالفة بالمذكرة، وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح القائمة", () => chkOpen()] },
+  { ic: emo("📋"), t: "قائمة الزيارة", p: "اختر نوع المنشأة ومرّ على بنود الفحص أثناء الجولة. اضغط على البند المخالف، ويُكيَّف لك مباشرة بالمواد المنطبقة. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح القائمة", () => chkOpen()] },
   { ic: emo("🧠"), t: "نشّط معلوماتك", p: "تدريب للمفتش على وقائع من تفتيش المنشآت الصحية الخاصة والصيدليات. اختر المستوى (مبتدئ أو متقدم) وعدد الأسئلة، وتابع نتائجك وراجع أخطاءك.", go: ["جرّب الآن", () => quizStart()] },
   { ic: emo("🔒"), t: "خصوصيتك", p: "فعّل قفل التطبيق برمز سري من «الإعدادات»، فيُقفل تلقائياً إذا غبت عنه ٣ دقائق. وكل بياناتك محفوظة على جهازك فقط." },
   { ic: tabIcon("settings"), t: "خصّص وشارك", p: "من «الإعدادات»: بيانات المفتش للمذكرة، والوضع الداكن وحجم الخط، وتذكير النسخ الاحتياطي، ورمز QR لمشاركة التطبيق مع زملائك. وعلى أندرويد اضغط مطولاً على أيقونة التطبيق لاختصارات البحث والتكييف." },
@@ -2176,6 +2176,7 @@ function chkToTayyeef() {
 
 /* ---------------- صور المخالفة (الأدلة) ---------------- */
 function renderEvidence() {
+  if (!$("#ev-thumbs")) return;
   const ev = state.memo?.evidence || [];
   $("#ev-thumbs").innerHTML = ev.map((a, i) => `<div class="ev-th"><img src="${a.dataUrl}" alt="${esc(a.name)}"><button type="button" data-ev="${i}" aria-label="إزالة الصورة">×</button></div>`).join("");
 }
@@ -2188,7 +2189,7 @@ async function imgToJpeg(file, maxW = 1280, q = 0.78) {
   const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height);
   return { name: file.name, dataUrl: c.toDataURL("image/jpeg", q), width: c.width, height: c.height };
 }
-$("#ev-input").addEventListener("change", async (e) => {
+$("#ev-input")?.addEventListener("change", async (e) => {
   const files = [...e.target.files]; e.target.value = "";
   if (!state.memo || !files.length) return;
   state.memo.evidence = state.memo.evidence || [];
@@ -2197,7 +2198,7 @@ $("#ev-input").addEventListener("change", async (e) => {
   if (state.memo.saved) await db.put("history", { ...state.memo });
   toast(state.memo.saved ? "أُضيفت الصورة وحُفظت" : "أُضيفت الصورة — اضغط «حفظ» لحفظها مع المذكرة", 3500);
 });
-$("#ev-thumbs").addEventListener("click", async (e) => {
+$("#ev-thumbs")?.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-ev]"); if (!b || !state.memo) return;
   state.memo.evidence.splice(+b.dataset.ev, 1); renderEvidence();
   if (state.memo.saved) await db.put("history", { ...state.memo });
@@ -2281,6 +2282,7 @@ $("#quiz-tile-sub").textContent = `${QUIZ.length} واقعة من جولات ا�
 state.evidence = [];
 const evPendingSave = () => { db.setMeta("pendingEvidence", state.evidence).catch(() => {}); renderPending(); };
 function renderPending() {
+  if (!$("#ev-pending")) return;
   const ev = state.evidence || [];
   $("#ev-pending").innerHTML = ev.length ? ev.map((a, i) => `<div class="ev-th"><img src="${a.dataUrl}" alt="${esc(a.name)}"><button type="button" data-evp="${i}" aria-label="إزالة الصورة">×</button></div>`).join("")
     + `<p class="hint small ev-pend-note">${ev.length === 1 ? "صورة واحدة جاهزة" : ev.length + " صور جاهزة"} — تُرفق بالمذكرة عند إنشائها.</p>` : "";
@@ -2294,7 +2296,7 @@ document.addEventListener("change", async (e) => {
   evPendingSave(); renderEvidence();
   if (n) toast(inp.closest(".ev-cam-home") ? "حُفظت الصورة — تُرفق بالمذكرة القادمة من صفحة «تكييف»" : "حُفظت الصورة — تُرفق بالمذكرة عند إنشائها", 3500);
 });
-$("#ev-pending").addEventListener("click", (e) => {
+$("#ev-pending")?.addEventListener("click", (e) => {
   const b = e.target.closest("[data-evp]"); if (!b) return;
   const [rm] = state.evidence.splice(+b.dataset.evp, 1);
   if (rm && state.memo?.evidence && !state.memo.saved) state.memo.evidence = state.memo.evidence.filter((x) => x.dataUrl !== rm.dataUrl);
