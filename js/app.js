@@ -1321,7 +1321,7 @@ function runQuick() {
     return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
       <div class="head"><b>${esc(quickLabel(o))}</b>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       <p class="txt">${esc(ex)}</p>
-      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="share">مشاركة</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
@@ -1343,6 +1343,11 @@ $("#qs-results").addEventListener("click", async (e) => {
   const o = state.qs[+b.closest(".qs-item").dataset.i]; if (!o) return;
   const q = state.qsQuery || $("#qs-input").value.trim();
   if (b.dataset.act === "full") return openArticle(o.a);
+  if (b.dataset.act === "share") {
+    const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
+    const d = state.docs.get(o.a.docId);
+    return shareText(quickLabel(o), `${quickLabel(o)}${d ? " — " + d.title : ""}\n«${ex}»\n\n— عبر تطبيق سَنَد`);
+  }
   if (b.dataset.act === "copy") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 600);
     try { await navigator.clipboard.writeText(`${quickLabel(o)}: «${ex}»`); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
@@ -1367,6 +1372,7 @@ function openArticle(a, docLine) {
   $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "");
   $("#art-text").textContent = a.text;
   $("#art-copy").onclick = async () => { try { await navigator.clipboard.writeText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`); toast("تم النسخ"); } catch {} };
+  $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
   $("#art-dialog").showModal();
 }
 
@@ -1492,3 +1498,49 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   if (v0 === "library" || v0 === "history") show(v0);
   if (y0) requestAnimationFrame(() => scrollTo({ top: y0 }));
 })();
+
+
+/* ---------------- المشاركة ---------------- */
+async function shareText(title, text) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(text); toast("المشاركة غير مدعومة هنا — نُسخ النص لتلصقه"); } catch { toast("تعذّرت المشاركة"); }
+}
+
+/* ---------------- المظهر وحجم الخط ---------------- */
+const AP = {
+  theme: localStorage.getItem("sanad-theme") || "auto",
+  fs: localStorage.getItem("sanad-fs") || "1",
+  applyTheme() {
+    const t = this.theme;
+    for (const sh of document.styleSheets) {
+      let rules; try { rules = sh.cssRules; } catch { continue; }
+      for (const r of rules) {
+        if (r.type !== CSSRule.MEDIA_RULE) continue;
+        if (r.__orig == null) { if (!/prefers-color-scheme:\s*dark/.test(r.media.mediaText)) continue; r.__orig = r.media.mediaText; }
+        const m = t === "dark" ? r.__orig.replace(/\(prefers-color-scheme:\s*dark\)/, "all") : t === "light" ? "not all" : r.__orig;
+        if (r.media.mediaText !== m) r.media.mediaText = m;
+      }
+    }
+    const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.style.colorScheme = t === "auto" ? "" : t;
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = dark ? "#0f2524" : "#00817a";
+  },
+  applyFs() { document.documentElement.style.setProperty("--txt", this.fs); },
+  sync() {
+    for (const b of document.querySelectorAll("#ap-theme button")) b.classList.toggle("on", b.dataset.v === this.theme);
+    for (const b of document.querySelectorAll("#ap-fs button")) b.classList.toggle("on", b.dataset.v === this.fs);
+  },
+};
+AP.applyTheme(); AP.applyFs(); AP.sync();
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => AP.applyTheme());
+document.getElementById("ap-theme")?.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  AP.theme = b.dataset.v; localStorage.setItem("sanad-theme", AP.theme); AP.applyTheme(); AP.sync();
+});
+document.getElementById("ap-fs")?.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  AP.fs = b.dataset.v; localStorage.setItem("sanad-fs", AP.fs); AP.applyFs(); AP.sync();
+});

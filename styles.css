@@ -587,3 +587,15 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .qs-card { box-shadow: inset 0 5px 0 var(--brand), var(--shadow); }
 /* أزرار التصوير والرفع: منحنى أخضر من فوق فقط */
 .ty-upload .up-card { box-shadow: inset 0 3px 0 var(--brand), 0 3px 10px -7px rgba(15,94,90,.4); }
+
+/* ===== المظهر وحجم الخط ===== */
+.ap-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.ap-lbl { font-weight: 700; color: var(--ink, inherit); font-size: .95rem; }
+.seg { display: inline-flex; background: var(--brand-soft); border-radius: 99px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; border-radius: 99px; padding: 5px 12px; font-size: .85rem; color: var(--brand); min-height: 0; box-shadow: none; }
+.seg button.on { background: linear-gradient(115deg, var(--brand), var(--brand-2)); color: #fff; box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--brand) 60%, transparent); }
+.ap-sample { margin: 8px 0 0; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-family: var(--serif); font-size: calc(1.05rem * var(--txt, 1)); line-height: 1.8; }
+/* تكبير نصوص المواد والنتائج والمذكرة فقط */
+.res .txt, .qs-item .txt, #facts { font-size: calc(1.05rem * var(--txt, 1)); }
+.qs-item.more .txt { font-size: calc(.92rem * var(--txt, 1)); }
+.art-text, .memo { font-size: calc(1.12rem * var(--txt, 1)); }
