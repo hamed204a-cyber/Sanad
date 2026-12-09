@@ -230,7 +230,7 @@ const KEEP = new Set("ملغي ملغى ملغيه ملغية ملغاه ملغ�
 
 export class SearchIndex {
   constructor() { this.clear(); }
-  clear() { this.docs = []; this.post = new Map(); this.lens = []; this.avg = 1; this.titleTok = []; this.keysByLen = null; }
+  clear() { this.docs = []; this.post = new Map(); this.lens = []; this.avg = 1; this.titleTok = []; this.keysByLen = null; this.toks = []; }
 
   build(articles, docTitles) {
     this.clear();
@@ -238,6 +238,7 @@ export class SearchIndex {
     articles.forEach((a, i) => {
       const toks = tokenize(a.text);
       this.docs.push(a);
+      this.toks.push(toks);
       this.lens.push(toks.length);
       total += toks.length;
       this.titleTok.push(new Set(tokenize(docTitles.get(a.docId) || "")));
@@ -349,7 +350,7 @@ export class SearchIndex {
       // كلمات البحث في عنوان الصفحة أو أولها (مثل «مراقبة غرفة الضغط السالب») ⇒ هي موضوعها
       const inHead = qt.filter((t) => this.heads[i].has(t)).length;
       if (qt.length > 1 && inHead >= Math.min(qt.length, 2)) s *= 1.3;
-      out.push({ article: a, score: s, terms: [...matched.get(i)], exact: direct.get(i)?.size || 0, nq: qt.length });
+      out.push({ i, article: a, score: s, terms: [...matched.get(i)], exact: direct.get(i)?.size || 0, nq: qt.length });
     }
     out.sort((x, y) => y.score - x.score);
     // تقارب الكلمات: إذا وردت كلمتان متتاليتان من الواقعة متجاورتين في النص (مثل «درجة حرارته») فهو أدق صلة
@@ -357,7 +358,7 @@ export class SearchIndex {
       const head = out.slice(0, 40);
       const same = (w, t) => w === t || (t.length >= 4 && w.startsWith(t));
       for (const r of head) {
-        const toks = tokenize(r.article.text);
+        const toks = this.toks[r.i];
         const pos = qt.map((t) => { const p = []; toks.forEach((w, k) => { if (same(w, t)) p.push(k); }); return p; });
         let pairs = 0;
         for (let k = 0; k + 1 < qt.length && pairs < 3; k++)

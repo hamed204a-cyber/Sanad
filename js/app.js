@@ -36,6 +36,10 @@ const settings = {
   get model() { return localStorage.getItem("model") || "claude-opus-5-5"; },
   get topk() { return parseInt(localStorage.getItem("topk") || "4", 10); },
 };
+// صورة مرفقة: يُقبل رابط بيانات الصورة فقط
+const safeImg = (u) => (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(String(u || "")) ? u : "");
+// رابط خارجي في المكتبة: http/https فقط
+const safeUrl = (u) => (/^https?:\/\//i.test(String(u || "")) ? u : "");
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /* ---- بيئة Claude (عند فتح التطبيق من رابط claude.ai) ---- */
 const IN_CLAUDE = typeof window.claude?.use === "function";
@@ -75,11 +79,13 @@ async function download(name, content, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return true;
 }
+// المادة برقمها في نظام معيّن (من فهرس «النظام|الرقم»)
+function artBy(docId, num) { return state.byKey?.get(docId + "|" + num) || null; }
 function shortTitle(t, n = 28) { return t && t.length > n ? t.slice(0, n - 1) + "…" : t || ""; }
 
 /* ---------------- التنقل ---------------- */
 function show(view) {
-  document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  document.querySelectorAll(".tabs button").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("active", on); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   if (view === "library") renderLibrary();
   if (view === "history") renderHistory();
@@ -107,6 +113,7 @@ async function loadLibrary() {
   arts.sort((a, b) => (a.docId === b.docId ? a.seq - b.seq : a.docId < b.docId ? -1 : 1));
   state.articles = arts;
   state.byId = new Map(arts.map((a) => [a.id, a]));
+  state.byKey = new Map(); for (const a of arts) { const k = a.docId + "|" + a.num; if (!state.byKey.has(k)) state.byKey.set(k, a); }
   state.index.build(arts, new Map(docs.map((d) => [d.id, d.title])));
   $("#lib-empty").hidden = arts.length > 0;
   fillQsScope(docs);
@@ -208,7 +215,7 @@ function renderLibrary() {
     <div class="doc-wrap" data-id="${esc(d.id)}">
       <div class="doc-item">
         <div><div><b>${esc(d.title)}</b>${d.source === "bundled" ? ' <span class="chip">مدمج</span>' : ""}</div>
-          <div class="meta">${d.count} ${d.mode === "pages" ? "مقطع (حسب الصفحات)" : "مادة"}${d.ref ? " · " + esc(d.ref) : ""}${d.url ? ` · <a href="${esc(d.url)}" target="_blank" rel="noopener">الأصل ↗</a>` : ""}</div></div>
+          <div class="meta">${d.count} ${d.mode === "pages" ? "مقطع (حسب الصفحات)" : "مادة"}${d.ref ? " · " + esc(d.ref) : ""}${safeUrl(d.url) ? ` · <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">الأصل ↗</a>` : ""}</div></div>
         <div class="acts"><button data-act="view">المواد</button><button data-act="del">حذف</button></div>
       </div>
       <div class="doc-arts" hidden></div>
@@ -352,11 +359,11 @@ function runSearch(q, append = false, limit = 30) {
   let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: F, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
   // الوقائع المحددة المعروفة (صيدلي في صيدليتين، صرف بلا وصفة، إفشاء سر…) ← المادة الحاكمة لها أولاً
-  const qx0 = append ? null : qsExpand(q), byId = (id) => { const [d, n] = id.split(":"); return state.articles.find((a) => a.docId === d && String(a.num) === n); };
+  const qx0 = append ? null : qsExpand(q), byId = (id) => artBy(...id.split(":"));
   const exact = qx0 ? [...qx0.targets].map(byId) : [];
   const softArts = qx0 ? [...qx0.soft].map(byId).filter((a) => a && inF(a.docId)) : [];
   const pinned = [...exact, ...pinsFor(cats).filter(([doc, num]) => !qx0?.drop.has(doc + ":" + num))
-    .map(([doc, num]) => state.articles.find((a) => a.docId === doc && a.num === num))]
+    .map(([doc, num]) => artBy(doc, num))]
     .filter((a, i, arr) => a && inF(a.docId) && arr.indexOf(a) === i);
   // أقرب مادة من كل مرفق مختص بالنشاط (حتى لو لم تتصدر الترتيب العام)
   const picks = [];
@@ -374,12 +381,12 @@ function runSearch(q, append = false, limit = 30) {
   }
   // مرفق نشاط بلا مواد نظامية مثبّتة: تُقترح مادة العقوبة العامة في نظام المؤسسات الصحية الخاصة (غير محددة؛ للمراجعة)
   if (picks.length && cats[0]?.id !== "pharmacy" && !pinned.some((a) => a.docId.startsWith("law-")) && inF("law-phi")) {
-    const p21 = state.articles.find((a) => a.docId === "law-phi" && a.num === 21);
+    const p21 = artBy("law-phi", 21);
     if (p21) picks.push({ article: p21, score: null, terms: [], pinned: true, penalty: true, onDef: false });
   }
   // مخالفة صيدلية: مادة العقوبة في نظام المنشآت والمستحضرات الصيدلانية (للمراجعة)
   if (!append && cats[0]?.id === "pharmacy" && cats[0].clear && inF("law-pharm")) {
-    const p37 = state.articles.find((a) => a.docId === "law-pharm" && a.num === 37);
+    const p37 = artBy("law-pharm", 37);
     if (p37 && !picks.some((p) => p.article === p37)) picks.push({ article: p37, score: null, terms: [], pinned: true, penalty: true, onDef: false });
   }
   // نوع مخالفة واضح بمرفقات خاصة به (مثل التبليغ ← مرفق الأمراض المعدية/المواليد): أقرب مادة منها إن لم يُلتقط مرفق
@@ -571,7 +578,7 @@ function startMemo(mode, refs) {
 }
 
 /* ---------------- حاسبة الغرامات (صفحة مستقلة) ---------------- */
-const fn = { group: "", q: "", open: "", opts: {}, basket: JSON.parse(localStorage.getItem("fnBasket") || "[]") };
+const fn = { group: "", q: "", open: "", opts: {}, basket: (() => { try { const b = JSON.parse(localStorage.getItem("fnBasket") || "[]"); return Array.isArray(b) ? b : []; } catch { return []; } })() };
 const fnNorm = (t) => (t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
 const fnRange = (r) => r.exact != null ? `${SAR(r.exact)} ريال`
   : r.max ? (r.min ? `${SAR(r.min)} – ${SAR(r.max)} ريال` : `حتى ${SAR(r.max)} ريال`) : "إجراء — بلا غرامة";
@@ -887,8 +894,8 @@ function finalHtml(model) {
     ${model.annex.length ? `<div class="fd-annex"><h3>ملحق: المقتطفات المنطبقة من المواد المستند إليها</h3>${model.annex.map((a) => `<div class="annex-item"><div class="ai-head"><span class="fn">${a.n}</span><b>${esc(a.head)}</b></div><p>${esc(a.text).replace(/\n+/g, "<br>")}</p></div>`).join("")}</div>` : ""}
     <div class="fd-sig"><div class="sig-title">${esc(model.signature.title) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${esc(model.signature.name) || "&nbsp;"}</div></div>
     <div class="fd-credit">${esc(model.credit)}</div>
-    ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
-    ${model.evidence.length ? `<div class="fd-attach fd-ev"><h3>مرفق: صور المخالفة</h3>${model.evidence.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
+    ${model.attachments.length ? `<div class="fd-attach"><h3>مرفق: الشكوى الأصلية كما وردت</h3>${model.attachments.map((a) => `<img src="${esc(safeImg(a.dataUrl))}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
+    ${model.evidence.length ? `<div class="fd-attach fd-ev"><h3>مرفق: صور المخالفة</h3>${model.evidence.map((a) => `<img src="${esc(safeImg(a.dataUrl))}" alt="${esc(a.name)}">`).join("")}</div>` : ""}
   </div>`;
 }
 
@@ -983,7 +990,7 @@ async function addIntakeFiles(files) {
     } catch (err) { toast("تعذّر فتح الملف: " + err.message, 4000); }
   }
   state.attachments = state.intake.map((p) => ({ name: p.name, ...ocr.canvasToJpeg(p.canvas) }));
-  $("#cmp-thumbs").innerHTML = state.attachments.map((a) => `<img src="${a.dataUrl}" alt="${esc(a.name)}">`).join("");
+  $("#cmp-thumbs").innerHTML = state.attachments.map((a) => `<img src="${esc(safeImg(a.dataUrl))}" alt="${esc(a.name)}">`).join("");
   status.textContent = `${state.intake.length} صفحة جاهزة.`;
   if ($("#cmp-copytext").checked) readIntake();
 }
@@ -1044,7 +1051,8 @@ $("#cls").addEventListener("change", (e) => {
 });
 $("#cls").addEventListener("click", (e) => {
   const b = e.target.closest("[data-doc]"); if (!b) return;
-  DS.only([b.dataset.doc]);
+  const d = b.dataset.doc;
+  DS.only(d && d !== "__wide" ? [d] : [], d === "__wide");
   $("#btn-search").click();
 });
 
@@ -1060,7 +1068,7 @@ function quickResults(q, n = 12, scope = null) {
   // المواد المثبّتة تُعرض إذا كان التصنيف واضحاً (أو ظهرت أصلاً في نتائج البحث)
   // الأقرب نصاً للبحث أولاً، ومواد العقوبة بعد مواد الحظر
   const rank = new Map(found.map((r, k) => [r.article.id, k]));
-  const pins = pinsFor(cats).slice(0, 5).map(([doc, num]) => state.articles.find((x) => x.docId === doc && x.num === num))
+  const pins = pinsFor(cats).slice(0, 5).map(([doc, num]) => artBy(doc, num))
     .filter((a) => a && (cats[0]?.clear || hitIds.has(a.id)))
     .map((a) => ({ a, pen: PENALTY_TAG.test(a.text) }))
     .sort((A, B) => A.pen - B.pen || (rank.get(A.a.id) ?? 99) - (rank.get(B.a.id) ?? 99));
@@ -1232,6 +1240,11 @@ const QS_EXPAND = [
     target: [["law-phi", 4], ["law-phi", 20], ["reg-phi", 8], ["law-hp", 14], ["law-hp", 28],
       ["reg-hp", 3, /(ملغ|مسحوب|موقوف|منته|مغلق|مقفل|بالشمع)/, "soft"]],
     drop: [["law-hp", 2], ["law-phi", 8], ["law-phi", 21], ["law-hp", 23], ["reg-pharm", 10], ["reg-hp", 14], ["law-hp", 12]], noAnnex: true },
+  // ترخيص المنشأة (لا الممارس) منتهٍ ← لا يجوز الاستمرار بالتشغيل بعد انتهاء الترخيص دون البدء في التجديد (لائحة المؤسسات 1/19)،
+  //   ولا تشغيل إلا بعد الحصول على التراخيص (المؤسسات م4). مواد ترخيص الممارس لا تنطبق هنا
+  { re: /^(?![\s\S]*(ممارس|طبيب|دكتور|ممرض|صيدلي(?![هة])|صيدلاني|فني|اخصائي|أخصائي|موظف|عامل))[\s\S]*(عياد|مجمع|مستوصف|مستشف|منشأ|منشا|مؤسس|مختبر|مركز)[^.]{0,40}(ترخيص|رخص)\S*[^.]{0,25}(منتهي|انتهى|انتهت|انتهاء|منتهى|غير ساري|لم يجدد|لم يتم تجديد|ما جدد|بدون تجديد)|^(?![\s\S]*(ممارس|طبيب|دكتور|ممرض|صيدلي(?![هة])|فني|اخصائي|أخصائي))[\s\S]*(عياد|مجمع|مستوصف|مستشف|منشأ|منشا|مؤسس|مختبر|مركز)[^.]{0,40}(انتهى|انتهت|انتهاء) (ال)?(ترخيص|رخص)/,
+    add: "لا يجوز الاستمرار بتشغيل المؤسسة الصحية بعد انتهاء مدة الترخيص دون البدء في إجراءات التجديد لا يجوز افتتاح أي مؤسسة صحية خاصة أو تشغيلها إلا بعد الحصول على التراخيص اللازمة",
+    target: [["reg-phi", 19], ["law-phi", 4]], drop: [["reg-phi", 8], ["law-hp", 2], ["law-hp", 28], ["law-phi", 8], ["reg-hp", 3]] },
   // ترخيص الممارس منتهٍ ← على المؤسسة إيقافه حتى التجديد (لائحة المؤسسات الخاصة 1/8)، ومدة الترخيص سنتان (لائحة المزاولة 2/2)
   { re: /(ترخيص|رخص|الترخيص|الرخص)\S*[^.]{0,25}(منتهي|انتهى|انتهت|انتهاء|منتهى|غير ساري|غير ساريه|غير سارية|لم يجدد|لم يتم تجديد|ما جدد|بدون تجديد|ملغي|ملغى)|(انتهى|انتهت|انتهاء) (ال)?(ترخيص|رخص)/,
     add: "تلتزم المؤسسة الصحية في حال انتهاء ترخيص الممارس بإيقافه عن العمل حتى تجديد الترخيص يحظر ممارسة أي مهنة صحية إلا بعد الحصول على ترخيص زاول المهن الصحية دون ترخيص",
@@ -1337,7 +1350,7 @@ function runQuick() {
   const qx = qsExpand(q), scope = QS.get();
   const list = quickResults(qx.q, 12, scope).filter((o) => !qx.drop.has(o.a.docId + ":" + o.a.num));
   for (const id of [...qx.targets, ...qx.soft]) {
-    const [d, n] = id.split(":"), a = state.articles.find((x) => x.docId === d && String(x.num) === n && (!scope || scope.has(x.docId)));
+    const [d, n] = id.split(":"), a0 = artBy(d, n), a = a0 && (!scope || scope.has(a0.docId)) ? a0 : null;
     if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
   }
   state.qs = quickRank(qx.q, list, 4, qx.targets, !!scope);
@@ -1429,7 +1442,7 @@ async function renderHistory() {
   const box = $("#history");
   if (!items.length) { box.innerHTML = `<p class="hint">لا توجد مذكرات محفوظة.</p>`; return; }
   box.innerHTML = items.map((h) => `<div class="hist" data-id="${esc(h.id)}">
-    <div><div class="t">${esc(h.facts.slice(0, 140))}</div><div class="muted small">${h.fac ? "🏥 " + esc(h.fac) + " · " : ""}${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${h.refs.length} مادة</div></div>
+    <div><div class="t">${esc((h.facts || "").slice(0, 140))}</div><div class="muted small">${h.fac ? "🏥 " + esc(h.fac) + " · " : ""}${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${h.refs.length} مادة</div></div>
     <div class="acts row" style="margin:0"><button data-act="open">فتح</button><button data-act="dup">نسخ كمذكرة جديدة</button><button data-act="del">حذف</button></div></div>`).join("");
 }
 $("#history").addEventListener("click", async (e) => {
@@ -1490,7 +1503,7 @@ $("#bk-import").addEventListener("change", async (e) => {
     if (data.app !== "tayyeef") throw new Error("ملف غير صالح");
     await db.importAll(data); await loadLibrary();
     if (Array.isArray(data.facilities)) { for (const f of data.facilities) if (f && (f.name || f.lic) && !FACS.some((x) => facSame(x, f))) FACS.push(f); await db.setMeta("facilities", FACS); facLoad(); }
-    $("#bk-status").textContent = `تم الاستيراد: ${data.docs.length} نظام، ${data.articles.length} مادة، ${data.history.length} مذكرة.`;
+    $("#bk-status").textContent = `تم الاستيراد: ${(data.docs || []).length} نظام، ${(data.articles || []).length} مادة، ${(data.history || []).length} مذكرة.`;
   } catch (err) { $("#bk-status").textContent = "فشل الاستيراد: " + err.message; }
 });
 $("#bk-bundled").addEventListener("click", async () => {
@@ -1757,7 +1770,7 @@ function renderTrash(trash) {
   const left = (h) => Math.max(1, Math.ceil((h.deletedAt + 30 * 864e5 - Date.now()) / 864e5));
   w.innerHTML = `<details class="trash"><summary>🗑 سلة المحذوفات (${trash.length})</summary>
     <p class="hint">تُحذف نهائياً بعد ٣٠ يوماً من حذفها.</p>
-    ${trash.map((h) => `<div class="tr-row" data-id="${esc(h.id)}"><div class="tr-t"><b>${esc(h.facts.slice(0, 90))}</b><span class="muted small">تُحذف نهائياً بعد ${left(h)} يوم</span></div>
+    ${trash.map((h) => `<div class="tr-row" data-id="${esc(h.id)}"><div class="tr-t"><b>${esc((h.facts || "").slice(0, 90))}</b><span class="muted small">تُحذف نهائياً بعد ${left(h)} يوم</span></div>
       <div class="tr-acts"><button type="button" data-tr="restore">استرجاع</button><button type="button" data-tr="kill" class="tr-kill">حذف نهائي</button></div></div>`).join("")}
     <button type="button" data-tr="empty" class="bk-t tr-empty">إفراغ السلة</button></details>`;
 }
@@ -1800,6 +1813,9 @@ function lockDots(err) {
   $("#lock-dots").querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i < LOCK.buf.length));
   if (err) { const el = $("#lock-dots"); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); navigator.vibrate?.(120); }
 }
+// بعد كل 5 محاولات خاطئة: انتظار 30 ثانية ثم يتضاعف (حتى 10 دقائق)
+function pinWait() { const t = LS.get("sanad-pin-try", { n: 0, until: 0, lv: 0 }); return t.until > Date.now() ? Math.ceil((t.until - Date.now()) / 1000) : 0; }
+function pinFail() { const t = LS.get("sanad-pin-try", { n: 0, until: 0, lv: 0 }); t.n++; if (t.n >= 5) { t.n = 0; t.lv = (t.lv || 0) + 1; t.until = Date.now() + Math.min(600, 30 * 2 ** (t.lv - 1)) * 1000; } LS.set("sanad-pin-try", t); }
 async function lockDigit(k) {
   if (k === "b") { LOCK.buf = LOCK.buf.slice(0, -1); return lockDots(); }
   if (k === "x") return lockClose();
@@ -1808,7 +1824,11 @@ async function lockDigit(k) {
   if (LOCK.buf.length < 4) return;
   const pin = LOCK.buf; await new Promise((r) => setTimeout(r, 120));
   const ok = async () => (await pinHash(pin)) === localStorage.getItem("sanad-pin");
-  if (LOCK.mode === "unlock") { if (await ok()) lockClose(); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
+  if (LOCK.mode === "unlock") {
+    const w = pinWait(); if (w) { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = `محاولات كثيرة — انتظر ${w} ثانية`; return; }
+    if (await ok()) { localStorage.removeItem("sanad-pin-try"); lockClose(); } else { pinFail(); LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = pinWait() ? `محاولات كثيرة — انتظر ${pinWait()} ثانية` : "الرمز غير صحيح"; }
+    return;
+  }
   if (LOCK.mode === "recverify") { if (await ok()) recSetup(true); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
   if (LOCK.mode === "off") { if (await ok()) { localStorage.removeItem("sanad-pin"); recClear(); lockClose(); lockUi(); toast("أُوقف القفل"); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
   if (LOCK.mode === "change") { if (await ok()) { LOCK.mode = "set"; LOCK.buf = ""; $("#lock-title").textContent = "اختر الرمز الجديد"; $("#lock-sub").textContent = ""; lockDots(); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
@@ -1922,7 +1942,7 @@ const QUIZ = [
   { q: "صيدلي يعمل مديراً مسؤولاً في صيدليتين في الوقت نفسه.", k: "law-hp|23" },
   // المنشأة الصحية الخاصة: الترخيص والتشغيل
   { q: "أثناء الجولة تبيّن أن مجمعاً طبياً افتُتح وبدأ يستقبل المرضى قبل صدور ترخيصه.", k: "law-phi|4" },
-  { q: "عيادة أسنان مستمرة في استقبال المرضى رغم انتهاء ترخيصها وعدم تجديده.", k: "law-phi|4" },
+  { q: "عيادة أسنان استمرت في التشغيل واستقبال المرضى بعد إلغاء ترخيصها بقرار من الوزارة.", k: "law-phi|4" },
   { q: "مستوصف يشغّل طبيب أسنان لم يحصل على ترخيص مزاولة المهنة.", k: "law-phi|8" },
   { q: "مجمع طبي متعاقد مع ممرضة ما زال ترخيصها المهني قيد الإصدار، وتعمل في العيادات.", k: "law-phi|8" },
   { q: "منشأة صحية تركت ممارساً يعمل بعد انتهاء ترخيصه دون إيقافه حتى التجديد.", k: "reg-phi|8", lv: 2 },
@@ -1932,11 +1952,11 @@ const QUIZ = [
   { q: "مجمع طبي لا يوجد فيه مشرف متفرغ تفرغاً كاملاً للإشراف عليه.", k: "law-phi|2" },
   { q: "عيادة يملكها طبيب سعودي لكنه غير متفرغ لها ويعمل بدوام كامل في جهة أخرى.", k: "law-phi|2", lv: 2 },
   // المبنى والتجهيزات والكوادر
-  { q: "مجمع طبي لا يوجد لديه نظام للتخلص من النفايات الطبية ولا نظام لمكافحة العدوى.", k: "reg-phi|3" },
+  { q: "مجمع طبي لا يوجد لديه نظام للتخلص من النفايات الطبية ولا نظام لمكافحة العدوى.", k: "law-phi|3" },
   { q: "مبنى منشأة صحية خاصة غير مطابق للشروط الصحية والمواصفات الهندسية.", k: "law-phi|3" },
   { q: "مستشفى خاص لا توجد فيه غرف عزل ولا أسرة عناية مركزة.", k: "law-phi|11" },
   { q: "مستشفى خاص لا توجد فيه صيدلية داخلية.", k: "law-phi|11" },
-  { q: "مستشفى عام خاص يعمل بعشرين سريراً فقط.", k: "law-phi|9", lv: 2 },
+  { q: "مستشفى خاص مرخّص مستشفىً عاماً يعمل بعشرين سريراً فقط.", k: "law-phi|9", lv: 2 },
   { q: "مجمع طبي لا تتوفر فيه الأدوية والوسائل الإسعافية المحددة في اللائحة.", k: "law-phi|13" },
   { q: "مجمع طبي عام لا يوجد فيه استشاري في أحد التخصصات الرئيسة المرخص بها.", k: "law-phi|14", lv: 2 },
   { q: "عيادات مجمع طبي تعمل دون تخصيص ممرض أو ممرضة لكل عيادة.", k: "law-phi|14" },
@@ -1981,7 +2001,7 @@ const QUIZ = [
   { q: "مستشفى خاص لا يوفّر العدد اللازم من الأطباء المقيمين والممرضين بحسب سعته وتصنيفه.", k: "law-phi|10", lv: 2 },
   { q: "مجمع طبي تعاقد مع ممارس دون أن يوضّح له نظام العمل والوصف الوظيفي قبل التعاقد.", k: "law-phi|26", lv: 2 },
   { q: "مستشفى خاص يمنع ممارسيه من حضور برامج التعليم الطبي المستمر.", k: "law-phi|27" },
-  { q: "مستشفى خاص لا توجد فيه مكتبة طبية ولا مكتبة إلكترونية.", k: "law-phi|28", lv: 2 },
+  { q: "مستشفى خاص لا توجد فيه مكتبة طبية ولا يشترك في الدوريات العلمية.", k: "law-phi|28", lv: 2 },
   { q: "مستشفى خاص لا يحتفظ بسجل كامل للحوادث المرورية والإصابات.", k: "law-phi|30", lv: 2 },
   // إضافات: المنشآت الصيدلية
   { q: "صيدلية افتُتحت وبدأت البيع قبل الحصول على الترخيص.", k: "law-pharm|2" },
@@ -2001,12 +2021,12 @@ const QZ_GROUP = { "law-hp|2": "lic", "law-phi|4": "lic", "law-phi|8": "lic", "r
   "law-phi|3": "build", "law-phi|11": "build", "law-phi|9": "build", "law-phi|13": "build", "law-phi|14": "build",
   "law-phi|7": "price", "law-phi|31": "ads", "law-phi|20": "penalty", "law-phi|21": "penalty",
   "law-hp|10": "ads", "law-hp|12": "kick", "law-hp|13": "place", "law-hp|14": "lic", "law-hp|15": "records", "law-hp|17": "consult", "law-hp|20": "report",
-  "law-hp|22": "abort", "law-hp|24": "colleague", "law-hp|7": "hr", "law-hp|41": "insur", "reg-phi|30": "detain", "reg-phi|19": "lic", "reg-phi|7": "price",
+  "law-hp|22": "abort", "law-hp|24": "colleague", "law-hp|7": ["hr", "care"], "law-hp|41": "insur", "reg-phi|30": "detain", "reg-phi|19": "lic", "reg-phi|7": ["price", "consent"], "reg-phi|3": "build",
   "reg-phi|12": "report", "law-phi|10": "build", "law-phi|26": "hr", "law-phi|27": "hr", "law-phi|28": "build",
   "law-pharm|2": "lic", "law-pharm|10": "lic", "law-pharm|18": "stock", "law-pharm|19": "stock", "law-pharm|14": "stock",
   "law-hp|28": "penalty", "law-hp|29": "penalty", "law-hp|30": "penalty", "law-pharm|37": "penalty" };
 const QZ = { list: [], i: 0, score: 0 };
-const qzArt = (k) => state.articles.find((a) => a.docId + "|" + a.num === k);
+const qzArt = (k) => artBy(...String(k).split("|"));
 const qzLabel = (a) => `${articleLabel(a)} — ${state.docs.get(a.docId)?.title || ""}`;
 function shuffle(x) { x = x.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; }
 // الإعدادات والسجل: المستوى، وعدد الأسئلة، ونتائج الجولات، والأسئلة التي أخطأت فيها
@@ -2051,31 +2071,58 @@ function quizBegin() {
   if (!pool.length) return toast("لا توجد أسئلة في هذا المستوى");
   QZ.list = shuffle(pool).slice(0, +st.n || pool.length); QZ.i = 0; QZ.score = 0; QZ.lv = st.lv; quizDraw();
 }
-// الفقرة الأقرب إلى السؤال داخل المادة (مثل 2/12) بدل أول المادة دائماً
-function qzPickClause(text, question) {
-  // مقارنة بالجذر: تُحذف «ال» و«و» من أول الكلمة، ويُقارن أول أربعة أحرف
-  const root = (w) => { let x = w.replace(/^(وال|بال|لل|ال|و)/, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي"); return x.slice(0, 4); };
-  const words = (t) => t.split(/[\s،؟?.,!()«»"]+/).filter((w) => w.length >= 3).map(root);
-  const qw = new Set(words(question));
-  const parts = String(text).split(/\s(?=\d+\/\d+\s)/);
-  let best = parts[0], score = 0;
-  for (const p of parts) { const sc = new Set(words(p).filter((w) => qw.has(w))).size; if (sc > score) { score = sc; best = p; } }
-  return best;
+// الفقرة أو البند الأقرب إلى السؤال داخل المادة (مثل 2/12، أو البند 2 من «أ- يحظر على الصيدلي:») بدل أول المادة دائماً.
+// سؤال العقوبة: يُعرض نص «يعاقب…» نفسه
+function qzPickClause(text, question, penalty = false) {
+  // مقارنة بأول أربعة أحرف بعد حذف التشكيل و«ال» وأخواتها، مع صيغة ثانية بلا حرف الجر أو حرف المضارعة (بوصفه/وصفة، يصرف/صرف)
+  const nrm = (w) => w.replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+  const STOP = new Set(["دون", "علي", "الي", "غير", "بعد", "قبل", "التي", "الذي", "عند", "حتي", "ذلك", "هذا", "هذه", "لها", "منه", "فيه", "بها", "كان", "سواء"]);
+  const keys = (w) => { const b = nrm(w).replace(/^(وال|بال|فال|كال|ولل|لل|ال)/, ""), k = new Set([b.slice(0, 4)]); if (/^[وبفليتن]/.test(b) && b.length > 3) k.add(b.slice(1, 5)); return k; };
+  const toks = (t) => t.split(/[\s،؟?.,!()«»":؛\-]+/).filter((w) => nrm(w).length >= 3 && !STOP.has(nrm(w))).map(keys);
+  const qws = toks(question);
+  // عدد كلمات السؤال الواردة في الفقرة، مع ترجيح يسير لصيغة الحكم (لا يجوز، يجب، يحظر…) عند التقارب
+  const score = (p) => { const pk = new Set(); for (const k of toks(p)) for (const x of k) pk.add(x);
+    return qws.filter((ks) => [...ks].some((x) => pk.has(x))).length + (/(^|\s)(لا يجوز|يجب|يحظر|يلتزم|تلتزم|لا يحق|يشترط)/.test(p) ? 0.5 : 0); };
+  const best = (parts) => { let bi = 0, bs = -1; parts.forEach((p, i) => { const v = score(p); if (v > bs) { bs = v; bi = i; } }); return [bi, bs]; };
+  const flat = String(text).replace(/\s+/g, " ").trim();
+  const head = (parts) => (penalty ? parts.find((p) => /يعاقب|يُعاقب|العقوبات/.test(p)) : null);
+  // مادة مقسّمة إلى فقرات مرقّمة (1/8، 2/8): تُعرض الفقرة الأقرب كاملة
+  if (/(^|\s)\d+\/\d+\s/.test(flat)) { const parts = flat.split(/\s(?=\d+\/\d+\s)/); return head(parts) || parts[best(parts)[0]]; }
+  // وإلا فالبنود (أ- ب- / 1- 2-): يُعرض البند الأقرب مسبوقاً بآخر جملة من تمهيده («يحظر على الصيدلي:»)
+  const parts = flat.split(/\s(?=(?:[أ-ي]|\d{1,2})\s?-\s?\S)/);
+  const h = head(parts); if (h) return h;
+  const [bi, bs] = best(parts);
+  // حكم تتبعه قائمة استثناءات («إلا في الأحوال الآتية») وصلة السؤال بالبنود ضعيفة: يُعرض الحكم وحده لا الاستثناء
+  if (bs < 2 && /(إلا|الا) في (الأحوال|الاحوال|الحالات)/.test(parts[0])) return parts[0].replace(/\s*(إلا|الا) في (الأحوال|الاحوال|الحالات) (الآتية|الاتية|التالية)\s*:?$/, ".");
+  let lead = "";
+  if (bi > 0) for (let j = bi - 1; j >= 0; j--) if (/:$/.test(parts[j])) { lead = parts[j].split(/(?<=[.،])\s/).pop(); break; }
+  return (lead ? lead + " " : "") + parts[bi];
 }
+// موضوعات المادة في الاختبار (قد تكون أكثر من موضوع)، ومادتان تشتركان في موضوع لا تكون إحداهما بديلاً خاطئاً للأخرى
+const qzGroups = (k) => [].concat(QZ_GROUP[k] || []);
+const qzSameTopic = (a, b) => qzGroups(a).some((g) => qzGroups(b).includes(g));
 function quizDraw() {
   const it = QZ.list[QZ.i]; if (!it) return quizEnd();
-  // البدائل من موضوعات أخرى فقط، حتى لا يكون بين الخيارات مادة صحيحة أيضاً
-  const all = [...new Set(QUIZ.map((x) => x.k))].filter((k) => QZ_GROUP[k] !== QZ_GROUP[it.k] && qzArt(k));
-  // البدائل المقنعة: مواد من النظام نفسه وأرقامها قريبة من المادة الصحيحة، فتحتاج تمييزاً حقيقياً
-  const [docId, num] = [it.k.split("|")[0], +it.k.split("|")[1]];
-  const near = all.filter((k) => k.split("|")[0] === docId).sort((a, b) => Math.abs(+a.split("|")[1] - num) - Math.abs(+b.split("|")[1] - num)).slice(0, 6);
-  const far = shuffle(all.filter((k) => !near.includes(k)));
-  const picks = [...shuffle(near).slice(0, 3)];
-  for (const k of far) { if (picks.length >= 3) break; picks.push(k); }
+  const isPen = qzGroups(it.k).includes("penalty");
+  // البدائل من موضوعات أخرى فقط، حتى لا يكون بين الخيارات مادة صحيحة أيضاً.
+  // سؤال العقوبة: بدائله مواد عقوبة أخرى. وسؤال المخالفة: لا تُعرض فيه مادة عقوبة، لأنها تنطبق على المخالفة أيضاً
+  const all = [...new Set(QUIZ.map((x) => x.k))].filter((k) => k !== it.k && qzArt(k) && (isPen || (!qzSameTopic(k, it.k) && !qzGroups(k).includes("penalty"))));
+  let picks;
+  if (isPen) {
+    picks = shuffle(all.filter((k) => qzGroups(k).includes("penalty"))).slice(0, 3);
+    for (const k of shuffle(all)) { if (picks.length >= 3) break; if (!picks.includes(k)) picks.push(k); }
+  } else {
+    // البدائل المقنعة: مواد من النظام نفسه وأرقامها قريبة من المادة الصحيحة، فتحتاج تمييزاً حقيقياً
+    const [docId, num] = [it.k.split("|")[0], +it.k.split("|")[1]];
+    const near = all.filter((k) => k.split("|")[0] === docId).sort((a, b) => Math.abs(+a.split("|")[1] - num) - Math.abs(+b.split("|")[1] - num)).slice(0, 6);
+    const far = shuffle(all.filter((k) => !near.includes(k)));
+    picks = [...shuffle(near).slice(0, 3)];
+    for (const k of far) { if (picks.length >= 3) break; picks.push(k); }
+  }
   const opts = shuffle([it.k, ...picks]);
   $("#qz-prog").textContent = `سؤال ${QZ.i + 1} من ${QZ.list.length}`;
   $("#qz-body").innerHTML = `<div class="qz-case"><small>الواقعة</small><p>${esc(it.q)}</p></div>
-    <p class="qz-ask">${QZ_GROUP[it.k] === "penalty" ? "اختر مادة العقوبة:" : "ما المادة المنطبقة؟"}</p>
+    <p class="qz-ask">${isPen ? "اختر مادة العقوبة:" : "ما المادة المنطبقة؟"}</p>
     <div class="qz-opts">${opts.map((k) => `<button type="button" data-k="${esc(k)}">${esc(qzLabel(qzArt(k)))}</button>`).join("")}</div>
     <div id="qz-fb"></div>`;
 }
@@ -2105,7 +2152,7 @@ $("#qz-body").addEventListener("click", (e) => {
   b.closest(".qz-opts").classList.add("done");
   b.closest(".qz-opts").querySelectorAll("button").forEach((x) => { if (x.dataset.k === it.k) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
   $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(qzLabel(a))}</b>
-    <p>«${esc(qsTidy(qzPickClause(a.text, it.q), 240))}»</p></div>
+    <p>«${esc(qsTidy(qzPickClause(a.text, it.q, qzGroups(it.k).includes("penalty")), 260))}»</p></div>
     <button type="button" id="qz-next" class="primary qz-next">${QZ.i + 1 < QZ.list.length ? "السؤال التالي" : "عرض النتيجة"}</button>`;
   $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
@@ -2181,6 +2228,17 @@ $("#chk-body").addEventListener("click", (e) => {
   const tg = e.target.closest(".chk-it"); if (tg && e.target.closest(".chk-tg")) { const i = +tg.dataset.i; CK.bad.has(i) ? CK.bad.delete(i) : CK.bad.add(i); ckSave(); return chkDraw(); }
   if (e.target.id === "chk-go") chkToTayyeef();
 });
+// يحدّد في نتائج التكييف هذه المواد وحدها ويقدّمها أول القائمة (من قائمة الزيارة والحقيبة)
+function selectOnly(keys) {
+  const arts = keys.map(qzArt).filter(Boolean);
+  for (const r of state.results) r.on = false;
+  for (const a of arts.reverse()) {
+    const j = state.results.findIndex((r) => r.article.id === a.id);
+    const r = j >= 0 ? state.results.splice(j, 1)[0] : { article: a, terms: [], score: 0 };
+    r.on = true; r.pinned = true; state.results.unshift(r);
+  }
+  renderResults();
+}
 function chkToTayyeef() {
   const T = CHK.find((x) => x.id === CK.type); if (!T || !CK.bad.size) return;
   const its = [...CK.bad].sort((a, b) => a - b).map((i) => T.items[i]);
@@ -2190,14 +2248,7 @@ function chkToTayyeef() {
   show("tayyeef");
   $("#btn-search").click();
   // المواد المرتبطة بالبنود تُحدَّد وتُقدَّم أولاً، وما سواها يبقى للاختيار
-  const keys = [...new Set(its.map((x) => x.k))].map(qzArt).filter(Boolean);
-  for (const r of state.results) r.on = false;
-  for (const a of keys.reverse()) {
-    const j = state.results.findIndex((r) => r.article.id === a.id);
-    const r = j >= 0 ? state.results.splice(j, 1)[0] : { article: a, terms: [], score: 0 };
-    r.on = true; r.pinned = true; state.results.unshift(r);
-  }
-  renderResults();
+  selectOnly([...new Set(its.map((x) => x.k))]);
   toast("حُدّدت مواد البنود المخالفة — راجعها ثم أنشئ المذكرة", 4500);
 }
 
@@ -2205,7 +2256,7 @@ function chkToTayyeef() {
 function renderEvidence() {
   if (!$("#ev-thumbs")) return;
   const ev = state.memo?.evidence || [];
-  $("#ev-thumbs").innerHTML = ev.map((a, i) => `<div class="ev-th"><img src="${a.dataUrl}" alt="${esc(a.name)}"><button type="button" data-ev="${i}" aria-label="إزالة الصورة">×</button></div>`).join("");
+  $("#ev-thumbs").innerHTML = ev.map((a, i) => `<div class="ev-th"><img src="${esc(safeImg(a.dataUrl))}" alt="${esc(a.name)}"><button type="button" data-ev="${i}" aria-label="إزالة الصورة">×</button></div>`).join("");
 }
 async function imgToJpeg(file, maxW = 1280, q = 0.78) {
   const bmp = await createImageBitmap(file).catch(() => null);
@@ -2441,7 +2492,7 @@ const evPendingSave = () => { db.setMeta("pendingEvidence", state.evidence).catc
 function renderPending() {
   if (!$("#ev-pending")) return;
   const ev = state.evidence || [];
-  $("#ev-pending").innerHTML = ev.length ? ev.map((a, i) => `<div class="ev-th"><img src="${a.dataUrl}" alt="${esc(a.name)}"><button type="button" data-evp="${i}" aria-label="إزالة الصورة">×</button></div>`).join("")
+  $("#ev-pending").innerHTML = ev.length ? ev.map((a, i) => `<div class="ev-th"><img src="${esc(safeImg(a.dataUrl))}" alt="${esc(a.name)}"><button type="button" data-evp="${i}" aria-label="إزالة الصورة">×</button></div>`).join("")
     + `<p class="hint small ev-pend-note">${ev.length === 1 ? "صورة واحدة جاهزة" : ev.length + " صور جاهزة"} — تُرفق بالمذكرة عند إنشائها.</p>` : "";
   document.querySelectorAll("[data-ev-count]").forEach((n) => { n.hidden = !ev.length; n.textContent = ev.length; });
 }
@@ -2581,12 +2632,5 @@ $("#kit-body").addEventListener("click", (e) => {
   const fac = $("#ty-fac").value.trim();
   $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
   $("#kit").close(); show("tayyeef"); $("#btn-search").click();
-  const keys = it.ks.map(qzArt).filter(Boolean);
-  for (const r of state.results) r.on = false;
-  for (const art of keys.slice().reverse()) {
-    const j = state.results.findIndex((r) => r.article.id === art.id);
-    const r = j >= 0 ? state.results.splice(j, 1)[0] : { article: art, terms: [], score: 0 };
-    r.on = true; r.pinned = true; state.results.unshift(r);
-  }
-  renderResults(); toast("حُدّدت مواد الحالة — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
+  selectOnly(it.ks); toast("حُدّدت مواد الحالة — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
 });

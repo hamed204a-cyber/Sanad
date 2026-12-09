@@ -1007,3 +1007,23 @@ html, body { overflow-x: clip; }
 .ai-off[hidden] { display: none !important; }
 
 .qs-why { margin: 4px 0 6px; font-size: .8rem; color: var(--muted, #5b6b73); }
+
+/* ===== مراجعة المظهر 2026-12 ===== */
+/* حلقة تركيز واضحة لمن يستخدم لوحة المفاتيح، بدون أثر على اللمس */
+button:focus-visible, .btn-like:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.tile:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+/* بلاطة «نشّط معلوماتك»: تدرّج أغمق قليلاً ليكون النص الأبيض مقروءاً (التباين كان ضعيفاً على الأصفر الفاتح) */
+.tile-quiz { background: linear-gradient(135deg, #8f6516, #c0901f); }
+.tile b, .tile small { text-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.tile small { opacity: 1; }
+.quiz-card .qz-ic { background: linear-gradient(135deg, #8f6516, #c0901f); }
+/* النصوص النظامية والمذكرة: كسر الكلمات الطويلة والأرقام بدل الخروج عن الشاشة */
+.art-text, .memo, .final-doc, .qs-res, .res-item { overflow-wrap: anywhere; }
+/* عناوين المذكرة أوضح */
+.memo h3, .memo h4 { border-bottom-width: 2px; border-bottom-color: color-mix(in srgb, var(--brand) 25%, var(--line)); }
+/* مساحة لمس مريحة (44px) للأزرار في الجوال */
+@media (pointer: coarse) { button, .btn-like { min-height: 44px; } .tabs button { min-height: 52px; } }
+/* الشاشات الصغيرة جداً (≤360px): تسميات الشريط السفلي أصغر قليلاً حتى لا تُقص */
+@media (max-width: 360px) { .tabs button { font-size: .7rem; } .tabs button .ico { font-size: 1.1rem; } .home-tiles { gap: 8px; } .tile { padding: 12px; } }
+/* من يفضّل تقليل الحركة في نظامه */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
