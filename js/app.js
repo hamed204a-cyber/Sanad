@@ -1182,7 +1182,8 @@ function quickRank(q, list, n = 5, targets = null, scoped = false) {
   // مواد الواقعة المحددة تُعرض متى ورد فيها شيء من الواقعة، ولو لم تبلغ حدّ الإبقاء العام
   const isT = (o) => targets?.has(o.a.docId + ":" + o.a.num) && o.sent.raw >= 0.15;
   let keep = top > 0 ? scored.filter((o) => o.tb || isT(o) || o.cov >= top * 0.6) : scored;
-  if (scoped) keep = keep.filter((o) => o.tb || o.sent.raw >= 0.3);
+  // إن أسقط الشرط المشدد كل النتائج في نطاق محدد، تُعرض نتائج الفهرس كما تُعرض بدون نطاق
+  if (scoped) { const strict = keep.filter((o) => o.tb || o.sent.raw >= 0.3); keep = strict.length ? strict : scored; }
   // عند التقارب: مادة الحظر قبل العقوبة، والنظام والمرفق قبل سياسة الإجراءات، ثم الترتيب النظامي
   // المادة الحاكمة للواقعة المحددة ليست «عقوبة» تُؤخَّر حتى لو كانت مادة عقوبة (م28/6: امتنع عن علاج مريض)
   const pen = (o) => (o.a.docId + ":" + o.a.num === first ? 0 : o.tag === "عقوبة" || PENALTY_TAG.test(o.sent.x) ? 1 : 0), pol = (o) => (o.a.docId.startsWith("pol-") ? 1 : 0);
