@@ -573,3 +573,17 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .ty-upload .up-card b { font-size: 1rem; line-height: 1.2; white-space: nowrap; }
 /* أسماء التبويبات الستة كاملة على الشاشات الضيقة (بدل «المحفو…») */
 @media (max-width: 460px) { .tabs button { padding-inline: 0; } .tabs button > span { font-size: .7rem; text-overflow: clip; } .tabs button svg.ico, .tabs button.active svg.ico { padding: 3px 10px; } }
+
+/* ===== «جرّب البحث عن»: أزرار أصغر ===== */
+.home-card .qs-chips { gap: 5px; }
+.home-card .qs-chips button { font-size: .74rem; padding: 3px 10px; min-height: 0; line-height: 1.5; border-radius: 99px; }
+
+/* ===== أزرار التصوير والرفع بمقاس واحد ===== */
+.ty-upload { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ty-upload .up-card { min-width: 0; width: 100%; box-sizing: border-box; padding: 9px 8px; }
+.ty-upload .up-card b { font-size: .95rem; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== الإطار العلوي للبطاقة: أخضر فقط (منحني مع زوايا البطاقة) ===== */
+.qs-card { box-shadow: inset 0 5px 0 var(--brand), var(--shadow); }
+/* أزرار التصوير والرفع: منحنى أخضر من فوق فقط */
+.ty-upload .up-card { box-shadow: inset 0 3px 0 var(--brand), 0 3px 10px -7px rgba(15,94,90,.4); }
