@@ -999,3 +999,6 @@ html, body { overflow-x: clip; }
 #ty-fac-note:empty { display: none; }
 #ty-fac-note .fac-hit { margin: 0 10px 10px; }
 .fac-sugg[hidden], .fac-list[hidden] { display: none !important; }
+
+/* ---------- ملاحظة الاجتهاد الفردي ---------- */
+.app-note { margin: 10px auto 0; max-width: 620px; font-size: .76rem; line-height: 1.8; color: var(--muted); padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--brand-soft) 60%, transparent); }
