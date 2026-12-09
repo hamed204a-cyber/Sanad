@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.22";
+const APP_VERSION = "1.9.23";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -323,7 +323,9 @@ $("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp
 /* ---------------- البحث ---------------- */
 // التصنيف: الآلي، أو ما اختاره المستخدم يدوياً لهذه الواقعة
 function catsFor(text) {
-  const res = classify(text);
+  // سطر «أثناء الجولة…» من قائمة الزيارة يذكر نوع المنشأة (عيادة، مستشفى…)، فلا يدخل في التصنيف؛ يُصنَّف نص البنود فقط
+  const body = text.replace(/^أثناء الجولة التفتيشية[^\n]*\n?/, "");
+  const res = classify(body.trim() ? body : text);
   const f = state.forcedCat && state.forcedText === text.trim() ? CATEGORIES.find((c) => c.id === state.forcedCat) : null;
   if (!f) return res;
   const top = Math.max(4, (res[0]?.score || 0) + 1);
@@ -2383,6 +2385,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.23": [
+    ["🧰", "قائمة الزيارة", "صار التصنيف يعتمد على البنود المحددة، فلا تظهر فئة «المبنى» بسبب كلمة «عيادة» في عنوان الزيارة."],
+    ["⚖️", "التكييف", "البنود المتعلقة بالكادر، مثل غياب المشرف المتفرغ، تُصنَّف ضمن نقص الكوادر."],
+  ],
   "1.9.22": [
     ["🔎", "المساعد السريع", "اكتب سؤالك كجملة كاملة، وتحت كل نتيجة تظهر كلمات سؤالك التي طابقتها."],
     ["🧰", "الصفحة الرئيسية", "البطاقات الثلاث فوق خانة البحث، وتبقى ظاهرة بعد البحث."],
