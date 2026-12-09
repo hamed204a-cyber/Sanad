@@ -1027,3 +1027,31 @@ button:focus-visible, .btn-like:focus-visible, a:focus-visible, summary:focus-vi
 @media (max-width: 360px) { .tabs button { font-size: .7rem; } .tabs button .ico { font-size: 1.1rem; } .home-tiles { gap: 8px; } .tile { padding: 12px; } }
 /* من يفضّل تقليل الحركة في نظامه */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* ===== ورقة المادة ===== */
+.sheet-dialog { width: min(96vw, 430px); max-height: 94dvh; padding: 0; border: 0; border-radius: 22px; background: #e9efee; overflow: hidden; }
+.sheet-dialog::backdrop { background: rgba(8,20,22,.6); }
+.sheet-dialog > form { display: flex; flex-direction: column; max-height: 94dvh; }
+.sheet-scroll { overflow: auto; padding: 14px 12px 6px; flex: 1 1 auto; min-height: 0; }
+.sheet { background: #fffdf8; color: #1d2b2c; border-radius: 20px; overflow: hidden; box-shadow: 0 14px 30px -18px rgba(0,40,40,.5); font-family: var(--serif); }
+.sh-top { position: relative; background: linear-gradient(120deg, #0f6e68, #1a4f86); color: #fff; padding: 14px 16px 50px; }
+.sh-law { font-size: 1rem; opacity: .92; padding-inline-end: 60px; }
+.sh-brand { position: absolute; inset-inline-end: 16px; top: 10px; font-family: "KhalidArt", var(--serif); font-size: 1.45rem; }
+.sh-num { position: absolute; inset-inline-start: 16px; bottom: -36px; width: 80px; height: 80px; border-radius: 22px; background: #fffdf8; color: #0f6e68; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; box-shadow: 0 8px 18px -8px rgba(0,0,0,.35); }
+.sh-num b { font-size: 2.4rem; } .sh-num small { font-size: .85rem; color: #6b7c7c; margin-top: 3px; }
+.sh-title { padding: 8px 16px 0; padding-inline-start: 104px; min-height: 50px; }
+.sh-title h3 { margin: 0; font-size: 1.18rem; line-height: 1.5; color: #0f6e68; } .sh-title span { font-size: .9rem; color: #6b7c7c; }
+.sh-body { padding: 10px 16px 2px; font-size: calc(1.15rem * var(--txt, 1)); line-height: 1.95; overflow-wrap: anywhere; }
+.sh-body p { margin: .3em 0; color: #3e4c4c; }
+.sh-body mark { background: #ffeaa6; -webkit-box-decoration-break: clone; box-decoration-break: clone; border-radius: 3px; color: #1d2b2c; font-weight: 700; padding: 0 2px; }
+.sh-sep { display: flex; align-items: center; gap: 10px; margin: 12px 16px 8px; color: #b23a2a; font-weight: 700; font-size: 1.05rem; }
+.sh-sep::before, .sh-sep::after { content: ""; flex: 1; height: 1px; background: #efc9c3; }
+.sh-pen { margin: 0 16px; border-radius: 14px; background: #fff4f2; border: 1px solid #f3d3cd; padding: 10px 12px; }
+.sh-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sh-row span { color: #7a4a43; font-size: .98rem; } .sh-row b { color: #b23a2a; font-size: 1.3rem; }
+.sh-sub { color: #7a4a43; font-size: .92rem; line-height: 1.6; margin-top: 4px; }
+.sh-case { margin: 12px 16px 0; padding: 8px 12px; border-inline-start: 4px solid #c0901f; background: #fbf5e6; border-radius: 10px; font-size: .98rem; line-height: 1.7; overflow-wrap: anywhere; }
+.sh-case b { color: #8f6516; }
+.sh-foot { margin-top: 12px; padding: 12px 16px 14px; border-top: 1px dashed #d5dfde; font-size: .82rem; color: #8a9898; line-height: 1.6; }
+.sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; flex: none; }
+.sheet-acts button { flex: 1 1 0; margin: 0; } .sheet-acts .primary { flex: 1 1 100%; order: -1; } .sheet-acts .sheet-x { flex: 0 0 48px; font-size: 1.4rem; padding: 0; }

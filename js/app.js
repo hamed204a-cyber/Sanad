@@ -1386,7 +1386,7 @@ $("#qs-results").addEventListener("click", async (e) => {
   const q = state.qsQuery || $("#qs-input").value.trim();
   addRecent($("#qs-input").value);
   if (b.dataset.act === "pin") { const on = togglePin(o.a, quickLabel(o)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; return; }
-  if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms);
+  if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms, o.sent?.x || o.clause?.text);
   if (b.dataset.act === "cite") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
     return copyText(citation(quickLabel(o), ex), "تم نسخ الاستشهاد — الصقه في المذكرة");
@@ -1402,18 +1402,11 @@ $("#qs-results").addEventListener("click", async (e) => {
     return;
   }
   // نقل البحث إلى صفحة التكييف (خانة الواقعة) مع تحديد هذه المادة
-  show("tayyeef");
-  if (!$("#facts").value.trim()) $("#facts").value = q;
-  runSearch($("#facts").value.trim()); showClassification($("#facts").value.trim());
-  let r = state.results.find((x) => x.article.id === o.a.id);
-  if (!r) { r = { article: o.a, score: null, terms: [], pinned: true }; state.results.unshift(r); }
-  r.on = true; renderResults();
-  $("#results-wrap").hidden = false; $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
-  toast("أُضيفت المادة إلى مواد التكييف");
+  toTayyeef(o.a, q);
 });
 
 /* ---------------- نافذة المادة ---------------- */
-function openArticle(a, docLine, terms) {
+function openArticle(a, docLine, terms, hint) {
   if (!a) return;
   stopListen();
   $("#art-title").textContent = articleLabel(a);
@@ -1426,11 +1419,103 @@ function openArticle(a, docLine, terms) {
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
+  $("#art-sheet").hidden = !(a.docId && a.num);
+  $("#art-sheet").onclick = () => openSheet(a, terms, hint);
   $("#art-dialog").showModal();
   const mk = $("#art-text mark"); $("#art-text").scrollTop = 0;
   if (mk) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
 }
 $("#art-dialog").addEventListener("close", () => stopListen());
+
+/* ---------------- ورقة المادة ---------------- */
+// العقوبة المقررة لمخالفة المادة، كما نصت عليها مواد العقوبات نفسها (بلا اجتهاد):
+// المؤسسات الصحية: م4 (الترخيص) ← م20، وغيرها ← م21 | المهن الصحية: م28 (فقرة 7) وم29 وغيرهما ← م30 | الصيدليات ← م37
+function sheetPenalty(a, ctx) {
+  const n = +a.num, v = (id) => VIOLATIONS.find((x) => x.id === id);
+  if (/^(law|reg)-phi$/.test(a.docId)) {
+    if (a.docId === "law-phi" && n >= 20 && n <= 31) return null;
+    if (a.docId === "law-phi" && n === 4) {
+      const f = FACILITIES.find((x) => x.re.test(ctx || ""));
+      return { v: v("phi20"), amt: f ? `${SAR(f.phi20[0] / 1000)} – ${SAR(f.phi20[1] / 1000)} ألف ريال` : "10 – 300 ألف ريال", lbl: f ? "غرامة " + f.name : "غرامة حسب نوع المنشأة",
+        sub: "مع إغلاق المؤسسة والحرمان من الترخيص من ستة أشهر إلى سنتين" };
+    }
+    return { v: v("phi21"), amt: "10 – 100 ألف ريال", lbl: "غرامة مالية", sub: "أو إغلاق حتى ستين يوماً، أو سحب الترخيص (عقوبة أو أكثر)" };
+  }
+  if (/^(law|reg)-hp$/.test(a.docId)) {
+    if (a.docId === "law-hp" && n >= 28 && n <= 43) return null;
+    if (a.docId === "law-hp" && n === 14) return { v: v("hp28"), amt: "حتى 100 ألف ريال", lbl: "الفقرتان (أ، و) — م28", sub: "والفقرات (ب–هـ): م29 غرامة حتى 50 ألف ريال" };
+    if (a.docId === "law-hp" && (n === 7 || n === 27)) return { v: v("hp28"), amt: "حتى 100 ألف ريال", lbl: n === 7 ? "الفقرة (ب)" : "الفقرة (3)", sub: "أو السجن حتى ستة أشهر، أو بهما — وباقي الفقرات: م30 غرامة حتى 20 ألف ريال" };
+    if (a.docId === "law-hp" && [2, 9, 11, 19, 20, 22, 23, 24].includes(n)) return { v: v("hp28"), amt: "حتى 100 ألف ريال", lbl: "غرامة مالية", sub: "أو السجن مدة لا تتجاوز ستة أشهر، أو بهما معاً" };
+    if (a.docId === "law-hp" && [10, 12, 13].includes(n)) return { v: v("hp29"), amt: "حتى 50 ألف ريال", lbl: "غرامة مالية", sub: "" };
+    return { v: v("hp30"), amt: "حتى 20 ألف ريال", lbl: "غرامة مالية", sub: "ما لم يرد لها نص عقوبة خاص" };
+  }
+  if (/^(law|reg)-pharm$/.test(a.docId)) {
+    if (a.docId === "law-pharm" && n === 37) return null;
+    return { v: v("pharm37"), amt: "حتى 100 ألف ريال", lbl: "غرامة مالية", sub: "أو الإنذار، أو الإغلاق حتى ستين يوماً، أو إلغاء الترخيص" };
+  }
+  return null;
+}
+// فقرات المادة، والفقرة الأقرب لموضوع البحث تُظلَّل
+// hint: الفقرة التي اختارها المساعد السريع لهذه الواقعة (إن وُجدت) تُقدَّم على المطابقة بالكلمات
+function sheetParas(text, ctx, hint) {
+  const ITEM = /^(\d+\s*\/\s*\d+|\d{1,2}\s*[-–)]|[أابجدهوزحطي]\s*[-–)])/;
+  const ps = [];
+  for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
+    if (ps.length && !ITEM.test(l) && !/[.:؛]$/.test(ps.at(-1))) ps[ps.length - 1] += " " + l; else ps.push(l);
+  }
+  // البنود المتتالية في سطر واحد («1 - … 2 - …») تُفصل ليُظلَّل البند المقصود وحده
+  for (let i = 0; i < ps.length; i++) { const sp = ps[i].split(/\s(?=\d{1,2}\s?-\s?[^\d\s])/); if (sp.length > 1) { ps.splice(i, 1, ...sp); i += sp.length - 1; } }
+  // مطابقة بجذع الكلمة (أول 4 أحرف بعد حذف «ال» وحروف الجر والمضارعة) حتى تتطابق «تصرف/يصرف» و«وصفة/بوصفه»
+  const stem = (w) => w.replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/^(وال|بال|فال|كال|لل|ال)/, "").replace(/^[وبفل](?=\S{4})/, "").replace(/^[يتن](?=\S{3})/, "").slice(0, 4);
+  const STOP = new Set(["بدون", "عدم", "يوجد", "وجود", "منشا", "منشه", "مؤسس", "الذي", "التي"].map(stem));
+  const words = (t) => new Set((t.match(/[\u0600-\u06FF]{3,}/g) || []).map(stem).filter((w) => w.length >= 3 && !STOP.has(w)));
+  let bi = -1, bs = 1;
+  const pick = (want, min) => { bs = min; if (want.size && ps.length > 1) ps.forEach((p, i) => { const s = [...words(p)].filter((w) => want.has(w)).length; if (s > bs) { bs = s; bi = i; } }); };
+  if (hint) pick(words(hint), 2);
+  if (bi < 0) pick(words(ctx || ""), 1);
+  return ps.map((p, i) => `<p>${i === bi ? `<mark>${esc(p)}</mark>` : esc(p)}</p>`).join("");
+}
+const arNum = (n) => Number(n).toLocaleString("ar-SA-u-nu-arab");
+function openSheet(a, terms, hint) {
+  const d = state.docs.get(a.docId), ctx = $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
+  const pen = sheetPenalty(a, ctx);
+  const hijri = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
+  $("#sheet").innerHTML = `
+    <div class="sh-top"><div class="sh-law">${esc(d?.title || "")}</div><div class="sh-brand">سَنَد</div>
+      <div class="sh-num"><b>${arNum(a.num)}</b><small>المادة</small></div></div>
+    <div class="sh-title"><h3>${esc(articleLabel(a))}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
+    <div class="sh-body">${sheetParas(a.text, ctx, hint)}</div>
+    ${pen ? `<div class="sh-sep">العقوبة — ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
+      <div class="sh-pen"><div class="sh-row"><span>${esc(pen.lbl)}</span><b>${esc(pen.amt)}</b></div>${pen.sub ? `<div class="sh-sub">${esc(pen.sub)}</div>` : ""}</div>` : ""}
+    ${ctx ? `<div class="sh-case"><b>الواقعة:</b> ${esc(ctx.length > 160 ? ctx.slice(0, 160) + "…" : ctx)}</div>` : ""}
+    <div class="sh-foot">صادرة من «سَنَد» — ${esc(hijri)}<br>للاسترشاد — يُرجع للنص الرسمي</div>`;
+  const plain = () => `${articleLabel(a)} — ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.sub ? " — " + pen.sub : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
+  $("#sheet-copy").onclick = () => copyText(plain());
+  $("#sheet-memo").onclick = () => { $("#sheet-dialog").close(); $("#art-dialog").close(); toTayyeef(a, ctx); };
+  $("#sheet-img").onclick = async () => {
+    const b = $("#sheet-img"); b.disabled = true; b.textContent = "جاري التجهيز…";
+    try {
+      const ex = await import("../vendor/export.bundle.js"); await document.fonts?.ready;
+      const blob = await ex.renderImage($("#sheet"), { scale: 2, backgroundColor: "#fffdf8" });
+      const name = `Sanad-${a.docId}-${a.num}.png`, file = new File([blob], name, { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: articleLabel(a) }); } catch (e) { if (e?.name !== "AbortError") throw e; } }
+      else if (await download(name, blob)) toast("تم حفظ الصورة");
+    } catch (e) { toast("تعذّر إنشاء الصورة: " + (e?.message || e), 4000); }
+    finally { b.disabled = false; b.textContent = "مشاركة كصورة"; }
+  };
+  $("#sheet-dialog").showModal(); $(".sheet-scroll").scrollTop = 0;
+}
+// يضيف المادة إلى مواد التكييف ويحددها (من ورقة المادة والمساعد السريع)
+function toTayyeef(a, q) {
+  show("tayyeef");
+  if (q && !$("#facts").value.trim()) $("#facts").value = q;
+  const f = $("#facts").value.trim(); if (f) { runSearch(f); showClassification(f); }
+  let r = state.results.find((x) => x.article.id === a.id);
+  if (!r) { r = { article: a, score: null, terms: [], pinned: true }; state.results.unshift(r); }
+  r.on = true; renderResults();
+  $("#results-wrap").hidden = false; $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+  toast("أُضيفت المادة إلى مواد التكييف");
+}
 
 /* ---------------- المحفوظات ---------------- */
 async function renderHistory() {
