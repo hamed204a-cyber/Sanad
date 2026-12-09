@@ -1195,3 +1195,5 @@ html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; 
 .tr-pick { min-width: 0; padding: 12px 6px; }
 .tr-pick b { display: block; width: 100%; white-space: normal; font-size: .86rem; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
 .tr-pick span { font-size: 1.6rem; }
+.tr-note { z-index: 1; max-width: 70%; }
+.tr-hs { z-index: 2; }

@@ -2845,9 +2845,10 @@ function trSummary() {
   const max = n.reduce((a, p) => a + (p.bad ? 15 : 5), 0), sec = Math.round((Date.now() - TR.t0) / 1000);
   const best = LS.get("sanad-train-best", {}); const nb = best[TR.sc.id] == null || TR.score > best[TR.sc.id];
   if (nb) { best[TR.sc.id] = TR.score; LS.set("sanad-train-best", best); }
-  const miss = n.filter((p) => p.bad && !TR.st[spots.indexOf(p)].ok);
+  const miss = n.filter((p) => !TR.st[spots.indexOf(p)].ok && trArt(p));
+  const wrongOk = n.filter((p) => !p.bad && !TR.st[spots.indexOf(p)].ok).length;
   return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div><p>${ok} من ${n.length} صحيحة بالكامل — في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
-    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : "<p>ما فاتك شي — شغل مفتش محترف 👏</p>"}
+    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>ما فاتك شي — شغل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} إنها مخالفة — المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
     <div class="tr-nav"><button type="button" id="tr-again">أعد المشهد</button><button type="button" class="primary" id="tr-home">مشهد آخر</button></div></div>`;
 }
 $("#tr-open").addEventListener("click", () => { trHome(); $("#train").showModal(); });
