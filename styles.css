@@ -599,3 +599,11 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .res .txt, .qs-item .txt, #facts { font-size: calc(1.05rem * var(--txt, 1)); }
 .qs-item.more .txt { font-size: calc(.92rem * var(--txt, 1)); }
 .art-text, .memo { font-size: calc(1.12rem * var(--txt, 1)); }
+
+/* backup buttons — option A */
+.bk-btns { display:flex; flex-direction:column; gap:10px; margin-top:12px; }
+.bk-btns > button, .bk-btns > .btn-like { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; box-sizing:border-box; margin:0; padding:13px; border-radius:14px; font-weight:700; font-size:1rem; color:inherit; }
+.bk-btns .bk-p { background:linear-gradient(135deg,var(--brand),var(--brand-2,#1d4f8c)); color:#fff; border:0; }
+.bk-btns .bk-s { background:transparent; color:var(--brand); border:1.5px solid var(--brand); cursor:pointer; }
+.bk-btns .bk-t { background:transparent; border:0; box-shadow:none; color:var(--muted); font-weight:600; padding:6px; }
+.bk-btns .bk-t:hover { color:var(--brand); }
