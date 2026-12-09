@@ -676,3 +676,6 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .scope-warn .row { margin: 4px 0 0; gap: 8px; }
 .scope-warn .row button { margin: 0; font-size: .9rem; padding: 9px 12px; }
 @media (prefers-color-scheme: dark) { .scope-warn { background: #2e2513; border-color: #a77a26; color: #f1dfbd; } .scope-warn b { color: #f0c46a; } }
+
+.qs-scope-quick .sc-wide { flex-basis: 100%; grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: normal; line-height: 1.4; padding-top: 9px; padding-bottom: 9px; }
+.qs-scope-quick .sc-wide small { font-size: .76rem; font-weight: 400; color: var(--muted); text-align: center; }

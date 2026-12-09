@@ -136,12 +136,12 @@ function scopePicker(px, key, onChange) {
   P.label = () => {
     const n = P.set.size, btn = el("btn"), open = !el("panel").hidden;
     const names = [...P.set].map((id) => state.docs.get(id)?.title || id);
-    const txt = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات — شامل بلا أولوية" : "البحث في: كل الأنظمة والمرفقات")
+    const txt = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات — بالكلمات فقط" : "البحث في: كل الأنظمة والمرفقات")
       : n === 1 ? `البحث في: ${names[0]}`
       : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""}`;
     // القائمة مفتوحة: زر «إغلاق» واضح في المكان الذي فُتحت منه
     btn.innerHTML = `<span class="sc-lbl">${esc(txt)}</span>${open ? '<span class="sc-x">إغلاق ▴</span>' : '<span class="sc-arw">▾</span>'}`;
-    el("sum").textContent = !n ? (P.wide ? "كل الأنظمة والمرفقات بلا أولوية" : "البحث في كل الأنظمة والمرفقات") : `محدد: ${n} ${n === 1 ? "مصدر" : n === 2 ? "مصدران" : n <= 10 ? "مصادر" : "مصدراً"}`;
+    el("sum").textContent = !n ? (P.wide ? "بالكلمات فقط، بدون تصنيف المخالفة" : "البحث في كل الأنظمة والمرفقات") : `محدد: ${n} ${n === 1 ? "مصدر" : n === 2 ? "مصدران" : n <= 10 ? "مصادر" : "مصدراً"}`;
     btn.classList.toggle("on", n > 0 || P.wide);
     btn.closest(".qs-scope").classList.toggle("open", open);
   };
@@ -457,7 +457,7 @@ function scopeNote() {
   for (const r of state.results) counts.set(r.article.docId, (counts.get(r.article.docId) || 0) + 1);
   const from = [...counts].sort((a, b) => b[1] - a[1]).map(([id, n]) => `${esc(state.docs.get(id)?.title.replace(/:.*/, "") || id)} (${n})`).join("، ");
   const scope = F ? (F.size === 1 ? "«" + esc(state.docs.get([...F][0])?.title || "") + "» فقط" : `${F.size} مصادر محددة فقط: ` + [...F].map((id) => "«" + esc(state.docs.get(id)?.title.replace(/:.*/, "") || id) + "»").join("، "))
-    : DS.wide ? "بحث شامل في كل الأنظمة والمرفقات (" + state.docs.size + ")"
+    : DS.wide ? "كل الأنظمة والمرفقات (" + state.docs.size + ")، بالكلمات فقط بدون تصنيف المخالفة"
     : "كل الأنظمة والمرفقات (" + state.docs.size + ")، مع تقديم الأقرب لنوع المخالفة";
   // تنبيه واضح متى حُصر البحث في مصادر محددة، وخاصة إن كانت الواقعة أقرب لمرفق آخر
   const sug = (state.sugAnnex || []).filter((id) => !F?.has(id));
@@ -465,7 +465,7 @@ function scopeNote() {
   const warn = F ? `<div class="scope-warn"><b>⚠ البحث محصور في ${F.size === 1 ? "«" + esc(state.docs.get([...F][0])?.title.replace(/:.*/, "") || "") + "»" : F.size + " مصادر"} فقط</b>`
     + `<span>${off ? `واقعتك أقرب إلى «${esc(state.docs.get(sug[0])?.title || "")}»، والمواد المنطبقة قد لا تظهر هنا.` : "قد لا تظهر المواد المنطبقة من الأنظمة والمرفقات الأخرى."}</span>`
     + `<div class="row wrap"><button type="button" class="primary" data-scope="">ابحث في كل الأنظمة والمرفقات</button>${off ? `<button type="button" data-scope-doc="${esc(sug[0])}">ابحث في ${esc(state.docs.get(sug[0])?.title.replace(/:.*/, "") || "")}</button>` : ""}</div></div>` : "";
-  $("#scope-note").innerHTML = warn + `<b>نطاق البحث:</b> ${scope}${F ? "" : DS.wide ? ' <button type="button" class="annex" data-scope="">ابحث في الكل</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث شامل بلا أولوية</button>'}`
+  $("#scope-note").innerHTML = warn + `<b>نطاق البحث:</b> ${scope}${F ? "" : DS.wide ? ' <button type="button" class="annex" data-scope="">رجوع للبحث العادي</button>' : ' <button type="button" class="annex" data-scope="__wide">بحث بالكلمات فقط</button>'}`
     + (from ? `<div class="muted">النتائج من: ${from}</div>` : "");
 }
 
@@ -1012,7 +1012,7 @@ function showClassification(text) {
   if (!res.length && !act.length) { box.hidden = true; if (!$("#results-wrap").hidden || state.results.length) scopeNote(); return; }
   box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.length ? "" : "—"}${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
     <div style="margin-top:4px"><select id="cat-pick" aria-label="تغيير التصنيف"><option value="">${res[0]?.forced ? "✓ تصنيف يدوي — تغيير" : "التصنيف غير دقيق؟ اختر الصحيح"}</option>${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__auto">↺ الرجوع للتصنيف الآلي</option></select></div>
-    <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بحث شامل</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
+    <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بالكلمات فقط</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
   box.hidden = false;
   if (state.results.length) scopeNote();
 }
