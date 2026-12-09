@@ -1132,3 +1132,5 @@ button:focus-visible, .btn-like:focus-visible, a:focus-visible, summary:focus-vi
 /* علامات التدريب أصغر وشفافة حتى يظهر الشيء المفحوص تحتها */
 .tr-hs { width: 26px; height: 26px; font-size: .85rem; font-family: system-ui, sans-serif; }
 .tr-hs.q { background: rgba(255,255,255,.55); border-width: 2px; }
+.tr-info { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 9%, var(--card)); border-inline-start: 4px solid var(--brand); line-height: 1.8; font-size: .97rem; }
+.tr-info b { display: block; color: var(--brand); margin-bottom: 2px; }

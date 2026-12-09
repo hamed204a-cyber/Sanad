@@ -2743,7 +2743,11 @@ $("#kit-open").addEventListener("click", kitOpen);
 /* ---------------- وضع التدريب: جولة افتراضية ---------------- */
 const TR = { sc: null, st: {}, cur: null, score: 0, t0: 0 };
 const trShuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
-const trArtName = (k) => { const a = qzArt(k); return a ? `${articleLabel(a)} — ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : k; };
+// المرجع: مفتاح «النظام|الرقم» (ولصفحات المرفقات عبارة تحدد الجزء الصحيح من الصفحة) وتسمية اختيارية
+const trRef = (o) => (typeof o === "string" ? { k: o } : o);
+const trArt = (o) => { o = trRef(o); if (!o?.k) return null; if (!o.f) return qzArt(o.k); const [d, n] = o.k.split("|"); return state.articles.find((a) => a.docId === d && String(a.num) === n && a.text.includes(o.f)) || qzArt(o.k); };
+const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)} — ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
+const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
 function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
@@ -2752,7 +2756,7 @@ function trHome() {
 }
 function trStart(id) {
   TR.sc = SCENES.find((s) => s.id === id); TR.st = {}; TR.cur = null; TR.score = 0; TR.t0 = Date.now();
-  TR.sc.spots.forEach((p, i) => { if (p.bad && !qzArt(p.k)) TR.st[i] = "skip"; });
+  TR.sc.spots.forEach((p, i) => { if (p.bad && !trArt(p)) TR.st[i] = "skip"; });
   $("#tr-title").textContent = `${TR.sc.icon} ${TR.sc.name}`;
   trDraw();
 }
@@ -2777,15 +2781,15 @@ function trJudge(bad) {
   const i = TR.cur, p = TR.sc.spots[i], right = bad === p.bad;
   if (right) TR.score += 5;
   if (p.bad) {
-    const opts = trShuffle([p.k, ...p.d.filter((k) => qzArt(k))]);
+    const opts = trShuffle([p, ...p.d.filter((k) => trArt(k))]); TR.opts = opts;
     $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "صح، هذي مخالفة! +5" : "انتبه: هذي مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">وش المادة اللي تنطبق؟</div>
-      <div class="tr-opts">${opts.map((k) => `<button type="button" data-k="${k}">${esc(trArtName(k))}</button>`).join("")}</div>`;
+      <div class="tr-opts">${opts.map((o, j) => `<button type="button" data-o="${j}">${esc(trArtName(o))}</button>`).join("")}</div>`;
     TR.pend = { right };
   } else { TR.st[i] = { ok: right, bad: false }; trResult(i); }
   $("#tr-score").textContent = `⭐ ${TR.score}`;
 }
-function trPickArt(k) {
-  const i = TR.cur, p = TR.sc.spots[i], hit = k === p.k;
+function trPickArt(j) {
+  const i = TR.cur, p = TR.sc.spots[i], hit = trId(TR.opts[j]) === trId(p);
   if (hit) TR.score += 10;
   TR.st[i] = { ok: TR.pend.right && hit, bad: true, judged: TR.pend.right, art: hit };
   trResult(i);
@@ -2794,7 +2798,8 @@ function trResult(i) {
   const p = TR.sc.spots[i], s = TR.st[i]; trDraw(); TR.cur = i;
   const head = !p.bad ? (s.ok ? "صح، هذا سليم ✓ +5" : "هذا سليم — ما فيه مخالفة") : s.ok ? "ممتاز! الحكم والمادة صح +15" : s.art ? "المادة صح +10" : "المادة الصحيحة:";
   $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div><p>${esc(p.see)}</p>
-    ${p.bad ? `<button type="button" class="tr-art" data-k="${p.k}">📄 ${esc(trArtName(p.k))}</button>` : ""}
+    ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
+    ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
     <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
 }
 function trSummary() {
@@ -2804,7 +2809,7 @@ function trSummary() {
   if (nb) { best[TR.sc.id] = TR.score; LS.set("sanad-train-best", best); }
   const miss = n.filter((p) => p.bad && !TR.st[spots.indexOf(p)].ok);
   return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div><p>${ok} من ${n.length} صحيحة بالكامل — في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
-    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-k="${p.k}">📄 ${esc(p.t)}: ${esc(trArtName(p.k))}</button>`).join("")}` : "<p>ما فاتك شي — شغل مفتش محترف 👏</p>"}
+    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : "<p>ما فاتك شي — شغل مفتش محترف 👏</p>"}
     <div class="tr-nav"><button type="button" id="tr-again">أعد المشهد</button><button type="button" class="primary" id="tr-home">مشهد آخر</button></div></div>`;
 }
 $("#tr-open").addEventListener("click", () => { trHome(); $("#train").showModal(); });
@@ -2814,8 +2819,8 @@ $("#tr-body").addEventListener("click", (e) => {
   const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s);
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
-  const op = t.closest(".tr-opts [data-k]"); if (op) return trPickArt(op.dataset.k);
-  const ar = t.closest(".tr-art"); if (ar) return openArticle(qzArt(ar.dataset.k));
+  const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
+  const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) return trOpenSpot(nx); return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
   if (t.closest("#tr-home")) return trHome();
