@@ -5,6 +5,7 @@ import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { dialect } from "./dialect.js";
+import { SCENES } from "./train.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.23";
@@ -1360,7 +1361,7 @@ function runQuick() {
   state.qsTerms = tokenize(q).filter((t) => t.length >= 3);
   const fix = q !== q0 ? `<p class="hint qs-fix">بحثتُ عن: <b>${esc(q)}</b></p>` : "";
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
-    const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 110 : 260);
+    const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 90 : 200);
     return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
@@ -2738,6 +2739,87 @@ function kitOpen() {
   if (!$("#kit").open) $("#kit").showModal();
 }
 $("#kit-open").addEventListener("click", kitOpen);
+
+/* ---------------- وضع التدريب: جولة افتراضية ---------------- */
+const TR = { sc: null, st: {}, cur: null, score: 0, t0: 0 };
+const trShuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map((x) => x[1]);
+const trArtName = (k) => { const a = qzArt(k); return a ? `${articleLabel(a)} — ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : k; };
+function trHome() {
+  TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
+  const best = LS.get("sanad-train-best", {});
+  $("#tr-body").innerHTML = `<p class="hint">ادخل المنشأة واضغط على كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة، ثم اختر المادة المنطبقة. كل حكم صحيح بـ5 نقاط، وكل مادة صحيحة بـ10.</p>
+    <div class="tr-scenes">${SCENES.map((s) => `<button type="button" class="tr-pick" data-s="${s.id}"><span>${s.icon}</span><b>${esc(s.name)}</b><small>${s.spots.length} نقاط فحص${best[s.id] != null ? ` · أفضل نتيجة ${best[s.id]}` : ""}</small></button>`).join("")}</div>`;
+}
+function trStart(id) {
+  TR.sc = SCENES.find((s) => s.id === id); TR.st = {}; TR.cur = null; TR.score = 0; TR.t0 = Date.now();
+  TR.sc.spots.forEach((p, i) => { if (p.bad && !qzArt(p.k)) TR.st[i] = "skip"; });
+  $("#tr-title").textContent = `${TR.sc.icon} ${TR.sc.name}`;
+  trDraw();
+}
+function trDraw() {
+  const sc = TR.sc, spots = sc.spots, done = spots.filter((_, i) => TR.st[i]).length;
+  $("#tr-score").textContent = `⭐ ${TR.score}`;
+  const body = $("#tr-body");
+  if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div></div><div id="tr-card" class="tr-card"></div>`;
+  $("#tr-n").textContent = `فحصت ${done} من ${spots.length}`; $("#tr-bar").style.width = (done / spots.length * 100) + "%";
+  $("#tr-spots").innerHTML = spots.map((p, i) => { const s = TR.st[i]; if (s === "skip") return "";
+    return `<button type="button" class="tr-hs ${s ? (s.ok ? "ok" : "no") + (s.bad ? " bad" : " fine") : "q"}${TR.cur === i ? " cur" : ""}" data-i="${i}" style="left:${(p.x / 366 * 100).toFixed(2)}%;top:${(p.y / 300 * 100).toFixed(2)}%" aria-label="${esc(p.t)}">${s ? (s.bad ? "!" : "✓") : "?"}</button>`; }).join("");
+  if (TR.cur == null) $("#tr-card").innerHTML = done === spots.length ? trSummary() : `<p class="hint tr-tip">اضغط على أي علامة <b>؟</b> في المشهد لتفحصها.</p>`;
+}
+function trOpenSpot(i) {
+  const p = TR.sc.spots[i]; TR.cur = i; trDraw();
+  const s = TR.st[i];
+  if (s) return trResult(i);
+  $("#tr-card").innerHTML = `<div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">وش حكمك؟</div>
+    <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>`;
+}
+function trJudge(bad) {
+  const i = TR.cur, p = TR.sc.spots[i], right = bad === p.bad;
+  if (right) TR.score += 5;
+  if (p.bad) {
+    const opts = trShuffle([p.k, ...p.d.filter((k) => qzArt(k))]);
+    $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "صح، هذي مخالفة! +5" : "انتبه: هذي مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">وش المادة اللي تنطبق؟</div>
+      <div class="tr-opts">${opts.map((k) => `<button type="button" data-k="${k}">${esc(trArtName(k))}</button>`).join("")}</div>`;
+    TR.pend = { right };
+  } else { TR.st[i] = { ok: right, bad: false }; trResult(i); }
+  $("#tr-score").textContent = `⭐ ${TR.score}`;
+}
+function trPickArt(k) {
+  const i = TR.cur, p = TR.sc.spots[i], hit = k === p.k;
+  if (hit) TR.score += 10;
+  TR.st[i] = { ok: TR.pend.right && hit, bad: true, judged: TR.pend.right, art: hit };
+  trResult(i);
+}
+function trResult(i) {
+  const p = TR.sc.spots[i], s = TR.st[i]; trDraw(); TR.cur = i;
+  const head = !p.bad ? (s.ok ? "صح، هذا سليم ✓ +5" : "هذا سليم — ما فيه مخالفة") : s.ok ? "ممتاز! الحكم والمادة صح +15" : s.art ? "المادة صح +10" : "المادة الصحيحة:";
+  $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div><p>${esc(p.see)}</p>
+    ${p.bad ? `<button type="button" class="tr-art" data-k="${p.k}">📄 ${esc(trArtName(p.k))}</button>` : ""}
+    <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
+}
+function trSummary() {
+  const spots = TR.sc.spots, n = spots.filter((_, i) => TR.st[i] !== "skip"), ok = n.filter((p) => TR.st[spots.indexOf(p)].ok).length;
+  const max = n.reduce((a, p) => a + (p.bad ? 15 : 5), 0), sec = Math.round((Date.now() - TR.t0) / 1000);
+  const best = LS.get("sanad-train-best", {}); const nb = best[TR.sc.id] == null || TR.score > best[TR.sc.id];
+  if (nb) { best[TR.sc.id] = TR.score; LS.set("sanad-train-best", best); }
+  const miss = n.filter((p) => p.bad && !TR.st[spots.indexOf(p)].ok);
+  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div><p>${ok} من ${n.length} صحيحة بالكامل — في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
+    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-k="${p.k}">📄 ${esc(p.t)}: ${esc(trArtName(p.k))}</button>`).join("")}` : "<p>ما فاتك شي — شغل مفتش محترف 👏</p>"}
+    <div class="tr-nav"><button type="button" id="tr-again">أعد المشهد</button><button type="button" class="primary" id="tr-home">مشهد آخر</button></div></div>`;
+}
+$("#tr-open").addEventListener("click", () => { trHome(); $("#train").showModal(); });
+$("#tr-close").addEventListener("click", () => $("#train").close());
+$("#tr-body").addEventListener("click", (e) => {
+  const t = e.target;
+  const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s);
+  const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
+  const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
+  const op = t.closest(".tr-opts [data-k]"); if (op) return trPickArt(op.dataset.k);
+  const ar = t.closest(".tr-art"); if (ar) return openArticle(qzArt(ar.dataset.k));
+  if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) return trOpenSpot(nx); return trDraw(); }
+  if (t.closest("#tr-again")) return trStart(TR.sc.id);
+  if (t.closest("#tr-home")) return trHome();
+});
 
 /* ---------------- الكاميرا الذكية: قراءة الترخيص ---------------- */
 // المواد بحسب نوع الترخيص: المنشأة (تجديد الترخيص وشرطه)، الصيدلية (الترخيص ومدته)، الممارس (الترخيص ومدته)

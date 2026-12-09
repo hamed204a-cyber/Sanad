@@ -77,6 +77,7 @@
         <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>قائمة الزيارة</b><small>بنود الفحص حسب نوع المنشأة</small></button>
         <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
         <button type="button" id="cam-open" class="tile tile-cam"><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
+        <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
       </div>
     <div class="card qs-card">
       <label for="qs-input" class="lbl qs-title">المساعد السريع<small>اكتب سؤالك كجملة كاملة، ويطلع لك نص المادة مباشرة</small></label>
@@ -483,6 +484,12 @@
     </div>
     <div id="cam-res"></div>
   </div>
+</dialog>
+
+<!-- وضع التدريب -->
+<dialog id="train" class="quiz train" aria-label="وضع التدريب">
+  <div class="qz-top"><b id="tr-title">🎯 وضع التدريب</b><span id="tr-score"></span><button type="button" id="tr-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div id="tr-body"></div>
 </dialog>
 
 <!-- ما الجديد -->
