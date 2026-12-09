@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.6";
+const APP_VERSION = "1.9.7";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -578,7 +578,7 @@ function fnBody(v) {
       <ul class="fn-lines">${r.lines.map((l) => `<li${l.startsWith("  ") ? ' class="sub"' : ""}>${esc(l.trim())}</li>`).join("")}</ul>`;
   return `<div class="fn-body">${fnInputs(v, o)}${res}
     <p class="fn-src"><b>السند:</b> ${esc(r.src)}<br><b>الجهة المختصة:</b> ${esc(r.body)}</p>
-    <div class="row wrap"><button class="primary" data-act="add"${r.need ? " disabled" : ""}>أضف إلى القائمة</button>${state.memo ? `<button data-act="memo"${r.need ? " disabled" : ""}>إدراج في المذكرة</button>` : ""}</div></div>`;
+    <div class="row wrap"><button class="primary" data-act="add"${r.need ? " disabled" : ""}>＋ اجمعها مع مخالفات أخرى</button>${state.memo ? `<button data-act="memo"${r.need ? " disabled" : ""}>إدراج في المذكرة</button>` : ""}</div></div>`;
 }
 function renderFines() {
   const q = fnNorm(fn.q).trim().split(/\s+/).filter((w) => w.length > 1);
@@ -605,7 +605,7 @@ $("#fn-list").addEventListener("click", (e) => {
   if (e.target.closest(".fn-head")) { fn.open = fn.open === id ? "" : id; renderFines(); if (fn.open) $(`.fn-item[data-id="${id}"]`).scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
   const act = e.target.closest("[data-act]")?.dataset.act; if (!act) return;
   const r = fnResult(id); if (!r || r.need) return;
-  if (act === "add") { fn.basket.push({ id, o: { ...fn.opts[id] } }); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket(); toast("أُضيفت إلى القائمة"); }
+  if (act === "add") { fn.basket.push({ id, o: { ...fn.opts[id] } }); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket(); toast(`أُضيفت إلى «مجموع المخالفات» أسفل الصفحة (${fn.basket.length})`, 3000); }
   if (act === "memo") toMemo([fineMarkdown(r)]);
 });
 $("#fn-list").addEventListener("change", (e) => {
@@ -636,7 +636,7 @@ function initFine(facts) {
   const g = guessViolation(facts, catsFor(facts)[0]?.id);
   fn.open = g.violation; fn.group = ""; fn.q = "";
   const v = VIOLATIONS.find((x) => x.id === g.violation);
-  fn.opts[v.id] = { ...fnDefaults(v), ...(g.facility && v.kind === "phi20" ? { facility: g.facility } : {}) };
+  fn.opts[v.id] = { ...fnDefaults(v), ...(g.facility && v.kind === "phi20" ? { facility: g.facility } : {}), ...(g.sub != null && v.subs ? { sub: g.sub } : {}) };
 }
 $("#fine-open").addEventListener("click", () => {
   $("#fn-q").value = ""; $("#fn-groups").querySelectorAll("button").forEach((x) => x.classList.toggle("on", !x.dataset.g));
@@ -1247,6 +1247,17 @@ const QS_EXPAND = [
   { re: /^(?=[\s\S]*(مريض|مرضى|مرافق|مراجع|ذوي|اهل|أهل|طفل|مسن|حامل|والد|والدة))(?=[\s\S]*(سوء|بسوء|إساء|اساء|أساء|صرخ|يصرخ|تصرخ|زعق|يزعق|شتم|يشتم|(^|\s)(سب|سبه|سبها|سبهم)(\s|$)|اهان|أهان|يهين|تهين|إهان|استهز|يستهزئ|تستهزئ|سخر|يسخر|تسخر|تنمر|تلفظ|ألفاظ|الفاظ|جارح|بذي|عنصري|تحقير|يحتقر|تحتقر|طرد|ضرب|يضرب|تضرب|عنف|تحرش|يتحرش|تجاهل|يتجاهل|تتجاهل|بأسلوب|باسلوب|أسلوب سيء|اسلوب سيء|غير لائق))/,
     add: "يزاول الممارس الصحي مهنته في نطاق احترام حق الإنسان في سلامته وكرامته على الممارس الصحي احترام حقوق المرضى وذويهم دليل أخلاقيات مزاولة المهنة خروجا على مقتضيات مهنته أو آدابها",
     target: [["law-hp", 5], ["reg-hp", 5], ["law-hp", 31], ["law-hp", 32]], drop: [["law-hp", 19], ["law-hp", 21]] },
+  // ممارس يتجاوز تخصصه أو صلاحياته الإكلينيكية أو إمكاناته (في غير حالة الضرورة)
+  // ← حظر عمل يجاوز الاختصاص والإمكانات (مزاولة م9/ب) وعقوبته (م28 فقرة 7)، والعمل وفق جدول الصلاحيات (اللائحة 2/8)،
+  //   وامتيازات المؤسسة (لائحة المؤسسات 6/8–9/8)؛ وإن سمحت المنشأة بذلك فالبند البلدي 9/3/5، وأثناء العمليات الإجراء 27.5
+  { re: /^(?![\s\S]*(بدون|دون|بلا|غير) (ترخيص|مرخص))[\s\S]*((يتجاوز|تتجاوز|تجاوز|تجاوزت|يتعدى|تتعدى|تعدى|تعدت|خارج|غير|خلاف|يخالف|تخالف|فوق|اكبر من|أكبر من|ليس من|ليست من|مو من|مب من|ما هو من|ما هي من)\s?(حدود |نطاق )?(ال)?(تخصص|اختصاص|امتياز|صلاحي|امكان|إمكان)|(ليس|ليست|مو|مب|ما هو|ما هي|غير) (من )?(ال)?(اختصاص|تخصص)(ه|ها)?)/,
+    add: "في غير حالة الضرورة يجاوز اختصاصه أو إمكاناته جدول الصلاحيات والامتيازات الإكلينيكية المعتمدة إبراز الصلاحيات كتابيا",
+    target: [["law-hp", 9], ["law-hp", 28], ["reg-hp", 9], ["reg-phi", 8],
+      ["tbl-muni9", 9, /(سمح|تسمح|يسمح|سماح|تمكين|مكنت|تكلف|يكلف|كلفت|تكليف)/],
+      ["pol-compl", 28, /(عملي|جراح)/, "soft"]],
+    drop: [["law-hp", 2], ["law-phi", 4], ["law-phi", 20], ["law-phi", 8], ["law-hp", 7], ["reg-phi", 14, /^(?![\s\S]*(عملي|جراح))/]],
+    // مرفقات الامتيازات الإكلينيكية لا تُرجَّح إلا إذا ذُكرت الامتيازات أو الصلاحيات أو العمليات
+    noAnnex: /^(?![\s\S]*(امتياز|صلاحي|عملي|جراح))/ },
   // وصف مضاد حيوي أو دواء أو علاج دون داعٍ طبي (زكام وفيروسات، بإفراط، لكل مريض، بلا فحص)
   // ← بذل العناية اليقظة وفق الأصول العلمية (مزاولة م26) والتشخيص بالعناية اللازمة (م15)، والمساءلة التأديبية (م31) وعقوباتها (م32)؛
   //   وإن ترتب ضرر: الخطأ في العلاج (م27/1) واختصاص الهيئة الصحية الشرعية (م34)
@@ -1274,7 +1285,7 @@ function qsExpand(q) {
   for (const e of QS_EXPAND) if (e.re.test(q)) {
     x += " " + e.add; for (const [d, n, need, w] of e.target) if (!need || need.test(q)) (w === "soft" ? soft : targets).add(d + ":" + n);
     for (const [d, n, need] of e.drop || []) if (!need || need.test(q)) drop.add(d + ":" + n);
-    if (e.noAnnex) drop.add("annex");
+    if (e.noAnnex === true || (e.noAnnex instanceof RegExp && e.noAnnex.test(q))) drop.add("annex");
     break;
   }
   return { q: x, targets, soft, drop };

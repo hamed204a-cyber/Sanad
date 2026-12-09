@@ -50,7 +50,6 @@ export function relevantExcerpt(text, facts, max = 2) {
   const match = termMatcher(facts);
   // تقسيم إلى جمل وبنود (دون القطع عند نطاق رقمي مثل 18-15)
   const sents = text.replace(/\n+/g, " ").split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)]\s*[^\d\s])/).map((x) => x.trim()).filter((x) => x.length > 15);
-  if (sents.length <= max) return text.replace(/\n+/g, " ").trim();
   // عدد كلمات الواقعة المختلفة في الجملة
   // الجمل المشوّهة (خلايا جداول «|»، أو أغلبها حروف لاتينية وأرقام) لا تُعرض ما دام غيرها مطابقاً
   const bad = (x) => (x.match(/\|/g) || []).length >= 2 || (x.match(/[\u0600-\u06FF]/g) || []).length / (x.replace(/\s/g, "").length || 1) < 0.6;
@@ -58,6 +57,12 @@ export function relevantExcerpt(text, facts, max = 2) {
   const words = (t) => norm(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const fw = words(facts), tri = new Set(fw.slice(2).map((w, i) => fw[i] + " " + fw[i + 1] + " " + w));
   const hits = (x) => { const w = words(x); let n = 0; for (let i = 2; i < w.length; i++) if (tri.has(w[i - 2] + " " + w[i - 1] + " " + w[i])) n++; return n; };
+  if (sents.length <= max) {
+    // مادة قصيرة من بندين: إن حمل أحدهما وحده صياغة المادة المقصودة (مثل م9/ب «يجاوز اختصاصه») اقتُبس وحده
+    const hs = sents.map(hits);
+    if (sents.length === 2 && Math.max(...hs) >= 2 && Math.min(...hs) === 0) { const k = hs[0] ? 0 : 1; return (k ? "… " : "") + sents[k] + (k ? "" : " …"); }
+    return text.replace(/\n+/g, " ").trim();
+  }
   const phrase = (x) => (hits(x) ? 3 : 0);
   const scored = sents.map((x, i) => ({ x, i, s: new Set(tokenize(x).map(match).filter(Boolean)).size + phrase(x) - (bad(x) ? 10 : 0) }));
   // عبارة بنصها من صياغة المادة المقصودة: يُقتبس البند الذي يحملها مسبوقاً برأس فقرته (مثل «2/8 لا يجوز… إلا من خلال ما يلي»)
@@ -124,7 +129,10 @@ export function bestClause(text, facts, docTitle = "") {
 function withRule(a, ex) {
   if (a.page || a.chunk) return ex;
   const first = (a.text.trim().split(/\n|(?<=[.:؛])\s/)[0] || "").trim();
-  if (!/^(\d+\/\d+\s*)?(أ\s*[-–]\s*)?(يجب|يحظر|لا يجوز|يلتزم|على الممارس|على المؤسسة)/.test(first) || ex.includes(first.slice(0, 40))) return ex;
+  const RULE = /^(\d+\/\d+\s*)?([أابجدهـو]\s*[-–]\s*)?(يجب|يحظر|لا يجوز|يلتزم|على الممارس|على المؤسسة)/;
+  if (!RULE.test(first) || ex.includes(first.slice(0, 40))) return ex;
+  // المقتبس حكمٌ مستقل بنفسه (مثل م9/ب «لا يجوز…» أو 2/8 «يلتزم…»): لا يُسبق بحكم الفقرة الأولى
+  if (RULE.test(ex.replace(/^…\s*/, ""))) return ex;
   const rule = first.length > 220 ? first.slice(0, 220).replace(/\s+\S*$/, "") + " …" : first;
   // الحكم ثم الاستثناءات (إلا في الأحوال الآتية): المخالفة تقع على الحكم، فيُقتبس وحده
   if (/(إلا|الا) في (الأحوال|الاحوال|الحالات)/.test(rule)) return rule.replace(/\s*(إلا|الا) في (الأحوال|الاحوال|الحالات)[^.]*$/, ".");

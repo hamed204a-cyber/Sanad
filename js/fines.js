@@ -191,6 +191,7 @@ export function guessViolation(facts, catId) {
   const facility = FACILITIES.slice().reverse().find((x) => x.re.test(f))?.id || "";
   let v = "phi21";
   if (catId === "license") v = /(منشا|منشأ|مؤسس|مستوصف|عياد|مجمع|مستشف|مركز|مختبر)\S*[^.]{0,15}(غير مرخص|بدون ترخيص|دون ترخيص)/.test(f) ? "phi20" : "hp28";
+  else if (catId === "scope") return /(سمح|تسمح|يسمح|سماح|تمكين|مكنت|تكليف|تكلف|يكلف)/.test(f) ? { violation: "m935", facility } : { violation: "hp28", facility, sub: 6 };
   else if (["conflict", "reports"].includes(catId)) v = "hp29";
   else if (["conduct", "malpractice", "prescribing"].includes(catId)) v = "hp32";
   else if (["altmed", "drugs", "refusal"].includes(catId)) v = "hp28";
