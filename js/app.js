@@ -2837,13 +2837,19 @@ function trJudge(bad) {
 function trPickArt(j) {
   const i = TR.cur, p = TR.sc.spots[i], hit = trId(TR.opts[j]) === trId(p);
   if (hit) TR.score += 10;
-  TR.st[i] = { ok: TR.pend.right && hit, bad: true, judged: TR.pend.right, art: hit };
+  TR.st[i] = { ok: TR.pend.right && hit, bad: true, judged: TR.pend.right, art: hit, pick: trArtName(TR.opts[j]) };
   trResult(i);
 }
 function trResult(i) {
   const p = TR.sc.spots[i], s = TR.st[i]; trDraw(); TR.cur = i;
-  const head = !p.bad ? (s.ok ? "صح، هذا سليم ✓ +5" : "هذا سليم — ما فيه مخالفة") : s.ok ? "ممتاز! الحكم والمادة صح +15" : s.art ? "المادة صح +10" : "المادة الصحيحة:";
-  $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div><p>${esc(p.see)}</p>
+  // النتيجة صريحة: حكمك صح أو خطأ، ومادتك صح أو خطأ (ومع الخطأ تظهر الصحيحة)
+  const ln = (ok, txt) => `<div class="tr-v ${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"}</span><div>${txt}</div></div>`;
+  const head = s.ok ? (p.bad ? "إجابة صحيحة بالكامل 🎉 +15" : "إجابة صحيحة 🎉 +5") : (p.bad && (s.judged || s.art)) ? "إجابة صحيحة جزئياً" : "إجابة خاطئة";
+  const verdict = !p.bad
+    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b> — صح" : "حكمك: <b>مخالفة</b> — خطأ، والصحيح أنها <b>سليمة</b>")
+    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b> — صح (+5)" : "حكمك: <b>سليم</b> — خطأ، والصحيح أنها <b>مخالفة</b>")
+      + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b> — صح (+10)` : `اخترت: <b>${esc(s.pick || "")}</b> — خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
+  $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
     ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
     <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
