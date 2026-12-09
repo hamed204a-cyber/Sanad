@@ -936,18 +936,41 @@ html, body { overflow-x: clip; }
 .tile-quiz b { font-size: 1.2rem; }
 .tile-kit { background: linear-gradient(135deg, #5b4b9a, #7f6cc4); }
 /* حقيبة المفتش */
-#kit-body { padding: 12px 16px 18px; }
-#kit-q { width: 100%; margin: 0 0 6px; }
-.kit-h { margin: 14px 0 8px; font-size: .95rem; color: var(--brand-2); }
-.kit-list { display: flex; flex-direction: column; gap: 8px; }
-.kit-it { border: 1.5px solid var(--line, #e2e8e8); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-.kit-top { display: flex; gap: 10px; align-items: flex-start; }
-.kit-ic { flex: none; font-size: 1.4rem; line-height: 1.3; }
-.kit-top b { display: block; font-size: .96rem; }
-.kit-top small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.6; }
+#kit-body { padding: 0 16px max(18px, env(safe-area-inset-bottom)); max-width: 680px; margin: 0 auto; }
+.kit-head { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 8px; margin: 0 -2px; }
+#kit-q { width: 100%; margin: 0; }
+.kit-count { display: block; font-size: .75rem; color: var(--muted); min-height: 0; }
+.kit-count:empty { display: none; }
+.kit-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 2px; scrollbar-width: none; }
+.kit-chips::-webkit-scrollbar { display: none; }
+#kit .kit-chip { flex: none; margin: 0; min-height: 0; height: 34px; line-height: 1; padding: 0 12px; border-radius: 99px; font-size: .82rem; background: var(--card); }
+.kit-chip small { opacity: .6; font-size: .72rem; }
+#kit .kit-chip.on { background: var(--brand) !important; color: #fff !important; border-color: transparent !important; }
+#kit .kit-it summary { color: var(--ink); }
+.kit-h { margin: 16px 2px 8px; font-size: .9rem; color: var(--brand-2); }
+.kit-list { display: flex; flex-direction: column; gap: 6px; }
+.kit-it { margin: 0; border: 1px solid var(--line, #e2e8e8); border-radius: 12px; background: var(--card); overflow: hidden; }
+.kit-it summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; min-height: 48px; }
+.kit-it summary::-webkit-details-marker { display: none; }
+.kit-it summary::after { content: "‹"; flex: none; font-size: 1.2rem; color: var(--muted); transition: transform .15s; margin-inline-start: 2px; }
+.kit-it[open] summary::after { transform: rotate(-90deg); }
+.kit-it[open] { border-color: color-mix(in srgb, var(--brand) 45%, transparent); }
+.kit-ic { flex: none; font-size: 1.15rem; width: 26px; text-align: center; }
+.kit-it summary b { flex: 1; font-size: .92rem; line-height: 1.5; font-weight: 600; }
+.kit-n { flex: none; font-size: .7rem; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 99px; }
+.kit-body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.kit-d { margin: 0; color: var(--muted); font-size: .84rem; line-height: 1.75; }
 .kit-arts { display: flex; flex-wrap: wrap; gap: 6px; }
-.kit-art { margin: 0; min-height: 0; padding: 4px 10px; border-radius: 99px; font-size: .78rem; background: var(--bg); white-space: normal; }
-.kit-go { align-self: flex-start; margin: 0; min-height: 0; padding: 6px 14px; border-radius: 10px; font-size: .84rem; font-weight: 700; color: var(--brand); border-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.kit-art { margin: 0; min-height: 0; padding: 5px 11px; border-radius: 99px; font-size: .78rem; background: var(--bg); white-space: normal; }
+.kit-art b { color: var(--brand); font-weight: 700; }
+.kit-acts { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.kit-acts button { margin: 0; min-height: 0; padding: 8px 12px; font-size: .85rem; border-radius: 10px; }
+.kit-empty { text-align: center; padding: 24px 0; }
+/* نافذة المادة: أزرار أصغر في شبكة */
+#art-dialog .art-acts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#art-dialog .art-acts button { margin: 0; min-height: 0; padding: 8px 4px; font-size: .8rem; border-radius: 10px; white-space: normal; line-height: 1.35; }
+#art-dialog .art-acts button[hidden] { display: none; }
+#art-dialog .art-acts button.primary { grid-column: 1 / -1; padding: 9px; font-size: .9rem; }
 /* أزرار النطاق السريعة: صف واحد مضغوط، و«بحث بالكلمات فقط» سطر أنيق صغير */
 .qs-scope .sc-top .qs-scope-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 4px; }
 .qs-scope .qs-scope-quick button { margin: 0; min-height: 0; padding: 7px 4px; font-size: .8rem; line-height: 1.3; border-radius: 10px; white-space: normal; }
@@ -1199,8 +1222,8 @@ html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; 
 .tr-hs { z-index: 2; }
 
 /* التدريب: صفحة كاملة، ونقاط أصغر، ونتيجة صريحة */
-dialog.train { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
-dialog.train .qz-top { z-index: 10; background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; padding-top: max(14px, env(safe-area-inset-top)); }
+dialog.train, dialog.full { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
+dialog.train .qz-top, dialog.full .qz-top { z-index: 10; background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; padding-top: max(14px, env(safe-area-inset-top)); }
 #tr-body { max-width: 640px; margin: 0 auto; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 .tr-scene { isolation: isolate; }
 .tr-hs { width: 20px; height: 20px; font-size: .7rem; line-height: 1; }
@@ -1215,4 +1238,4 @@ dialog.train .qz-top { z-index: 10; background: var(--card); backdrop-filter: no
 .tr-info { background: color-mix(in srgb, #d9a520 12%, var(--card)); border-inline-start-color: #d9a520; }
 .tr-info b { color: #a77a0a; }
 :root.night .tr-info b { color: #f0c54a; }
-dialog.train { background: var(--bg) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+dialog.train, dialog.full { background: var(--bg) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
