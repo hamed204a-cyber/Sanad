@@ -1191,3 +1191,7 @@ html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; 
 .ch-send { font-size: 1.05rem; transform: scaleX(-1); }
 
 .tr-note { position: absolute; left: 8px; top: 8px; direction: rtl; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.62); color: #fff; font-size: .72rem; pointer-events: none; }
+.tr-scenes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tr-pick { min-width: 0; padding: 12px 6px; }
+.tr-pick b { display: block; width: 100%; white-space: normal; font-size: .86rem; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.tr-pick span { font-size: 1.6rem; }
