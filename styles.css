@@ -546,3 +546,20 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 .fine-open small { display: block; font-family: var(--font); color: var(--muted); font-size: .8rem; }
 .tabs button > span { font-size: .74rem; }
 .fn-basket [hidden], .fn-body [hidden] { display: none !important; }
+
+/* ===== قائمة «البحث في»: إغلاق واضح وزر «تم» ثابت ===== */
+.qs-scope-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qs-scope-btn .sc-lbl { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.qs-scope-btn .sc-arw { flex: none; }
+.qs-scope-btn .sc-x { flex: none; font-size: .82rem; color: #fff; background: var(--brand); border-radius: 99px; padding: 3px 12px; }
+.qs-scope.open .qs-scope-btn { border: 1.5px solid var(--brand); background: var(--brand-soft); color: var(--brand); border-radius: 12px 12px 0 0; }
+.qs-scope .qs-scope-panel { margin-top: 0; padding: 0; display: flex; flex-direction: column; max-height: 62vh; max-height: 62dvh; overflow: hidden;
+  border: 1.5px solid var(--brand); border-top: 0; border-radius: 0 0 14px 14px; box-shadow: 0 10px 24px -14px rgba(0,60,60,.5); }
+.qs-scope .qs-scope-panel[hidden] { display: none; }
+.qs-scope .sc-top { padding: 10px 10px 4px; background: var(--card); flex: none; }
+.qs-scope .sc-top .qs-scope-quick { margin: 8px 0 4px; }
+#qs-scope-list, #ds-scope-list { flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 0 10px; border-top: 1px solid var(--line); overscroll-behavior: contain; }
+.qs-scope .sc-foot { flex: none; display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: linear-gradient(180deg, var(--gold-soft), var(--card)); border-top: 2px solid var(--gold); }
+.qs-scope .sc-foot span { flex: 1; font-size: .82rem; color: var(--gold-ink); font-weight: 700; }
+#qs-scope-done, #ds-scope-done { width: auto; margin: 0; padding: 8px 26px; flex: none; }
+.qs-scope-btn { scroll-margin-top: 78px; }

@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.7";
+const APP_VERSION = "1.9.8";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -131,19 +131,30 @@ function scopePicker(px, key, onChange) {
     P.label();
   };
   P.label = () => {
-    const n = P.set.size, btn = el("btn");
+    const n = P.set.size, btn = el("btn"), open = !el("panel").hidden;
     const names = [...P.set].map((id) => state.docs.get(id)?.title || id);
-    btn.textContent = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات — شامل بلا أولوية ▾" : "البحث في: كل الأنظمة والمرفقات ▾")
-      : n === 1 ? `البحث في: ${names[0]} ▾`
-      : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""} ▾`;
+    const txt = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات — شامل بلا أولوية" : "البحث في: كل الأنظمة والمرفقات")
+      : n === 1 ? `البحث في: ${names[0]}`
+      : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""}`;
+    // القائمة مفتوحة: زر «إغلاق» واضح في المكان الذي فُتحت منه
+    btn.innerHTML = `<span class="sc-lbl">${esc(txt)}</span>${open ? '<span class="sc-x">إغلاق ▴</span>' : '<span class="sc-arw">▾</span>'}`;
+    el("sum").textContent = !n ? (P.wide ? "كل الأنظمة والمرفقات بلا أولوية" : "البحث في كل الأنظمة والمرفقات") : `محدد: ${n} ${n === 1 ? "مصدر" : n === 2 ? "مصدران" : n <= 10 ? "مصادر" : "مصدراً"}`;
     btn.classList.toggle("on", n > 0 || P.wide);
+    btn.closest(".qs-scope").classList.toggle("open", open);
+  };
+  P.toggle = (open) => {
+    el("panel").hidden = !open; el("btn").setAttribute("aria-expanded", String(open)); P.label();
+    const r = el("btn").getBoundingClientRect();
+    // عند الفتح: تُرفع القائمة لأعلى الشاشة فيظهر «إغلاق» و«تم» معاً؛ وعند الإغلاق يبقى زرها ظاهراً
+    if (open && r.bottom + el("panel").offsetHeight > innerHeight - 70) el("btn").scrollIntoView({ block: "start", behavior: "smooth" });
+    if (!open && r.top < 70) el("btn").scrollIntoView({ block: "center", behavior: "smooth" });
   };
   P.sync = () => { for (const cb of el("list").querySelectorAll("input")) cb.checked = P.set.has(cb.value); };
   P.save = () => { localStorage.setItem(key, JSON.stringify([...P.set])); P.label(); onChange(); };
   P.only = (ids, wide = false) => { P.set = new Set(ids.filter((id) => state.docs.has(id))); P.wide = wide && !P.set.size; P.sync(); P.save(); };
   P.get = () => (P.set.size ? P.set : null);
-  el("btn").addEventListener("click", () => { const pn = el("panel"), open = pn.hidden; pn.hidden = !open; el("btn").setAttribute("aria-expanded", String(open)); });
-  el("done").addEventListener("click", () => { el("panel").hidden = true; el("btn").setAttribute("aria-expanded", "false"); });
+  el("btn").addEventListener("click", () => P.toggle(el("panel").hidden));
+  el("done").addEventListener("click", () => P.toggle(false));
   el("list").addEventListener("change", (e) => {
     const cb = e.target.closest("input[type=checkbox]"); if (!cb) return;
     if (cb.checked) P.set.add(cb.value); else P.set.delete(cb.value);
@@ -1324,7 +1335,7 @@ $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer 
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); } });
 $("#qs-go").addEventListener("click", () => {
   if ($("#qs-input").value.trim().length < 3) { toast("اكتب المخالفة أو الكلمة أولاً"); $("#qs-input").focus(); return; }
-  clearTimeout(qsTimer); $("#qs-scope-panel").hidden = true; runQuick();
+  clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick();
 });
 $("#qs-results").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]");

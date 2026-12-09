@@ -77,14 +77,16 @@
       <div class="qs-scope">
         <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
         <div id="qs-scope-panel" class="qs-scope-panel" hidden>
+          <div class="sc-top">
           <input id="qs-scope-find" type="search" autocomplete="off" placeholder="ابحث عن نظام أو مرفق… مثل: النفايات">
-          <div class="row wrap qs-scope-quick">
-            <button type="button" data-sc="laws">الأنظمة واللوائح</button>
-            <button type="button" data-sc="annexes">كل المرفقات</button>
-            <button type="button" data-sc="none">مسح التحديد</button>
+            <div class="row wrap qs-scope-quick">
+              <button type="button" data-sc="laws">الأنظمة واللوائح</button>
+              <button type="button" data-sc="annexes">كل المرفقات</button>
+              <button type="button" data-sc="none">مسح التحديد</button>
+            </div>
           </div>
           <div id="qs-scope-list"></div>
-          <button type="button" id="qs-scope-done" class="primary">تم</button>
+          <div class="sc-foot"><span id="qs-scope-sum"></span><button type="button" id="qs-scope-done" class="primary">تم</button></div>
         </div>
       </div>
       <button type="button" id="qs-go" class="primary qs-go">ابحث</button>
@@ -139,15 +141,17 @@
       <div class="qs-scope ds-scope">
         <button type="button" id="ds-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
         <div id="ds-scope-panel" class="qs-scope-panel" hidden>
+          <div class="sc-top">
           <input id="ds-scope-find" type="search" autocomplete="off" placeholder="ابحث عن نظام أو مرفق… مثل: مزاولة">
-          <div class="row wrap qs-scope-quick">
-            <button type="button" data-sc="laws">الأنظمة واللوائح</button>
-            <button type="button" data-sc="annexes">كل المرفقات</button>
-            <button type="button" data-sc="wide">الكل بلا أولوية</button>
-            <button type="button" data-sc="none">مسح التحديد</button>
+            <div class="row wrap qs-scope-quick">
+              <button type="button" data-sc="laws">الأنظمة واللوائح</button>
+              <button type="button" data-sc="annexes">كل المرفقات</button>
+              <button type="button" data-sc="wide">الكل بلا أولوية</button>
+              <button type="button" data-sc="none">مسح التحديد</button>
+            </div>
           </div>
           <div id="ds-scope-list"></div>
-          <button type="button" id="ds-scope-done" class="primary">تم</button>
+          <div class="sc-foot"><span id="ds-scope-sum"></span><button type="button" id="ds-scope-done" class="primary">تم</button></div>
         </div>
       </div>
       <button id="btn-search" class="primary qs-go">ابحث في الأنظمة</button>
