@@ -9,7 +9,7 @@ import { SCENES } from "./train.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.24";
+const APP_VERSION = "1.9.25";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -2642,6 +2642,13 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.25": [
+    ["🧰", "حقيبة المفتش", "صفحة كاملة بتصنيفات وبحث، وكل موقف ينفتح بضغطة بمواده وزر التكييف ونسخ الواقعة، مع ١٦ موقفاً ميدانياً جديداً."],
+    ["💬", "حاورني", "يفهم الأسئلة الحوارية أدق: الخطأ الطبي والوفاة، ورفض العلاج والإسعاف، والعمولة، والموافقة، والمناوبة، والتزوير."],
+    ["🎯", "وضع التدريب", "صفحة كاملة، ونقاط أصغر، ونتيجة واضحة لكل إجابة: صح أو خطأ مع الإجابة الصحيحة."],
+    ["📷", "الكاميرا الذكية", "صارت في الإعدادات ← أدوات إضافية، تظهرها في الرئيسية أو تخفيها."],
+    ["🎨", "المظهر", "أزرار نافذة المادة أصغر، والخيار المحدد صار واضحاً في الوضع الفاتح."],
+  ],
   "1.9.24": [
     ["💬", "حاورني", "اسأل بلهجتك عن أي مخالفة، بدون إنترنت: يرد بالمادة وعقوبتها، ويفهم «وش العقوبة؟» و«فيه مادة ثانية؟»."],
     ["🎯", "وضع التدريب", "جولات بصور لغرف النفايات والتعقيم والكشف وعيادة الأسنان والصيدلية: مخالف ونموذجي، مع المعلومة والمادة."],
@@ -3073,7 +3080,9 @@ const chText = (t) => esc(t).replace(/\n/g, "<br>");
 // جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة — وأزرار المتابعة
 function chArticle(o, intro) {
   const a = o.a, d = state.docs.get(a.docId), pen = sheetPenalty(a, CH.q);
-  const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), 220);
+  let ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), 220);
+  // جملة قصيرة مبتورة («يلتزم من ارتكبه بالتعويض») لا تكفي وحدها: يُعرض مطلع المادة الذي يحمل الحكم
+  if (ex.length < 70 && a.text.length > ex.length) ex = qsTidy(a.text, 220);
   CH.last = o;
   const el = chAdd("bot", `${intro ? `<p>${esc(intro)}</p>` : ""}<div class="ch-art"><b>${esc(quickLabel(o))}</b><small>${esc(d?.title || "")}</small>
     <p>${highlight(esc(ex), tokenize(CH.q).filter((t) => t.length >= 3))}</p>
