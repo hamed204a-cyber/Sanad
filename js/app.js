@@ -2050,8 +2050,14 @@ function quizBegin() {
 function quizDraw() {
   const it = QZ.list[QZ.i]; if (!it) return quizEnd();
   // البدائل من موضوعات أخرى فقط، حتى لا يكون بين الخيارات مادة صحيحة أيضاً
-  const keys = [...new Set(QUIZ.map((x) => x.k))].filter((k) => QZ_GROUP[k] !== QZ_GROUP[it.k] && qzArt(k));
-  const opts = shuffle([it.k, ...shuffle(keys).slice(0, 3)]);
+  const all = [...new Set(QUIZ.map((x) => x.k))].filter((k) => QZ_GROUP[k] !== QZ_GROUP[it.k] && qzArt(k));
+  // البدائل المقنعة: مواد من النظام نفسه وأرقامها قريبة من المادة الصحيحة، فتحتاج تمييزاً حقيقياً
+  const [docId, num] = [it.k.split("|")[0], +it.k.split("|")[1]];
+  const near = all.filter((k) => k.split("|")[0] === docId).sort((a, b) => Math.abs(+a.split("|")[1] - num) - Math.abs(+b.split("|")[1] - num)).slice(0, 6);
+  const far = shuffle(all.filter((k) => !near.includes(k)));
+  const picks = [...shuffle(near).slice(0, 3)];
+  for (const k of far) { if (picks.length >= 3) break; picks.push(k); }
+  const opts = shuffle([it.k, ...picks]);
   $("#qz-prog").textContent = `سؤال ${QZ.i + 1} من ${QZ.list.length}`;
   $("#qz-body").innerHTML = `<div class="qz-case"><small>الواقعة</small><p>${esc(it.q)}</p></div>
     <p class="qz-ask">${QZ_GROUP[it.k] === "penalty" ? "اختر مادة العقوبة:" : "ما المادة المنطبقة؟"}</p>
@@ -2084,7 +2090,7 @@ $("#qz-body").addEventListener("click", (e) => {
   b.closest(".qz-opts").classList.add("done");
   b.closest(".qz-opts").querySelectorAll("button").forEach((x) => { if (x.dataset.k === it.k) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
   $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(qzLabel(a))}</b>
-    <p>«${esc(qsTidy(relevantExcerpt(a.text, it.q, 1), 240))}»</p></div>
+    <p>«${esc(qsTidy(a.text, 240))}»</p></div>
     <button type="button" id="qz-next" class="primary qz-next">${QZ.i + 1 < QZ.list.length ? "السؤال التالي" : "عرض النتيجة"}</button>`;
   $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
