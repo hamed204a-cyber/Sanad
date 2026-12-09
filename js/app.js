@@ -1773,7 +1773,10 @@ function lockUi() {
   const on = !!localStorage.getItem("sanad-pin");
   $("#lock-status").innerHTML = on ? "🔒 القفل <b>مفعّل</b> على هذا الجهاز" : "🔓 القفل غير مفعّل";
   $("#lock-status").classList.toggle("on", on);
-  $("#lock-on").hidden = on; $("#lock-change").hidden = !on; $("#lock-off").hidden = !on;
+  $("#lock-on").hidden = on; $("#lock-change").hidden = !on; $("#lock-off").hidden = !on; $("#lock-rec").hidden = !on;
+  const r = recHas(); $("#lock-rec-status").hidden = !on;
+  $("#lock-rec-status").innerHTML = r.code && r.q ? "✓ رمز الاسترجاع وسؤال الأمان مضبوطان — تقدر تسترجع الرمز لو نسيته." : r.code || r.q ? "⚠ طريقة استرجاع واحدة فقط مضبوطة — يُفضّل ضبط الاثنتين." : "⚠ لم تضبط طريقة لاسترجاع الرمز — لو نسيته تُحذف مذكراتك.";
+  $("#lock-rec-status").classList.toggle("warn", !(r.code && r.q));
 }
 function lockOpen(mode) {
   LOCK.mode = mode; LOCK.buf = ""; LOCK.first = "";
@@ -1781,9 +1784,10 @@ function lockOpen(mode) {
   $("#lock-title").textContent = t[0]; $("#lock-sub").textContent = t[1];
   $("#lock-cancel").style.visibility = mode === "unlock" ? "hidden" : "visible";
   $("#lock-forgot").hidden = mode !== "unlock";
+  $("#lk-pane").hidden = false; $("#lk-form").hidden = true;
   lockDots(); $("#lock").hidden = false; document.documentElement.classList.add("locked");
 }
-function lockClose() { $("#lock").hidden = true; document.documentElement.classList.remove("locked"); LOCK.mode = ""; }
+function lockClose() { $("#lk-form").hidden = true; $("#lk-pane").hidden = false; $("#lock").hidden = true; document.documentElement.classList.remove("locked"); LOCK.mode = ""; }
 function lockDots(err) {
   $("#lock-dots").querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i < LOCK.buf.length));
   if (err) { const el = $("#lock-dots"); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); navigator.vibrate?.(120); }
@@ -1797,12 +1801,16 @@ async function lockDigit(k) {
   const pin = LOCK.buf; await new Promise((r) => setTimeout(r, 120));
   const ok = async () => (await pinHash(pin)) === localStorage.getItem("sanad-pin");
   if (LOCK.mode === "unlock") { if (await ok()) lockClose(); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
-  if (LOCK.mode === "off") { if (await ok()) { localStorage.removeItem("sanad-pin"); lockClose(); lockUi(); toast("أُوقف القفل"); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
+  if (LOCK.mode === "recverify") { if (await ok()) recSetup(true); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
+  if (LOCK.mode === "off") { if (await ok()) { localStorage.removeItem("sanad-pin"); recClear(); lockClose(); lockUi(); toast("أُوقف القفل"); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
   if (LOCK.mode === "change") { if (await ok()) { LOCK.mode = "set"; LOCK.buf = ""; $("#lock-title").textContent = "اختر الرمز الجديد"; $("#lock-sub").textContent = ""; lockDots(); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
   if (LOCK.mode === "set") {
     if (!LOCK.first) { LOCK.first = pin; LOCK.buf = ""; $("#lock-title").textContent = "أعد إدخال الرمز للتأكيد"; $("#lock-sub").textContent = ""; return lockDots(); }
     if (pin !== LOCK.first) { LOCK.first = ""; LOCK.buf = ""; lockDots(true); $("#lock-title").textContent = "اختر رمزاً من ٤ أرقام"; $("#lock-sub").textContent = "الرمزان غير متطابقين — حاول مرة أخرى"; return; }
-    localStorage.setItem("sanad-pin", await pinHash(pin)); lockClose(); lockUi(); toast("فُعّل القفل — احفظ الرمز جيداً", 3500);
+    localStorage.setItem("sanad-pin", await pinHash(pin)); lockUi();
+    if (LOCK.reset) { LOCK.reset = false; lockClose(); toast("تم تعيين الرمز الجديد ✓", 3000); return; }
+    const r = recHas(); if (!r.code || !r.q) return recSetup(false);
+    lockClose(); toast("تم حفظ الرمز ✓", 3000);
   }
 }
 $("#lock").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) lockDigit(b.dataset.k); });
@@ -1810,12 +1818,81 @@ document.addEventListener("keydown", (e) => { if ($("#lock").hidden) return; if 
 $("#lock-on").addEventListener("click", () => lockOpen("set"));
 $("#lock-change").addEventListener("click", () => lockOpen("change"));
 $("#lock-off").addEventListener("click", () => lockOpen("off"));
-$("#lock-forgot").addEventListener("click", async () => {
-  if (!(await askConfirm("نسيت الرمز؟ لإزالته تُحذف المذكرات المحفوظة والمحذوفات وصور المخالفة من هذا الجهاز، وتبقى المكتبة والإعدادات. إذا عندك نسخة احتياطية تقدر تستوردها بعدها. هل تريد المتابعة؟"))) return;
-  for (const h of await db.getAll("history")) await db.del("history", h.id);
-  state.evidence = []; await db.setMeta("pendingEvidence", []).catch(() => {}); renderPending?.();
-  localStorage.removeItem("sanad-pin"); lockClose(); lockUi(); toast("أُزيل الرمز وحُذفت المذكرات المحفوظة", 4000);
-});
+$("#lock-forgot").addEventListener("click", () => recForgot());
+$("#lock-rec").addEventListener("click", () => { lockOpen("recverify"); $("#lock-title").textContent = "أدخل الرمز الحالي"; $("#lock-sub").textContent = "لضبط طريقة الاسترجاع"; });
+
+/* ---- استرجاع الرمز: رمز استرجاع + سؤال أمان (يُحفظ منهما بصمة فقط، لا النص نفسه) ---- */
+const REC_QS = ["ما اسم أول مدرسة درست فيها؟", "ما اسم المدينة التي وُلدت فيها؟", "ما اسم صديق طفولتك المقرّب؟", "ما اسم أول مستشفى أو منشأة عملت فيها؟", "ما لقب كان يناديك به أهلك؟", "ما اسم أول معلّم/معلّمة أثّر فيك؟"];
+const recHas = () => ({ code: !!localStorage.getItem("sanad-rec"), q: !!(localStorage.getItem("sanad-sq") && localStorage.getItem("sanad-sa")) });
+const recClear = () => ["sanad-rec", "sanad-sq", "sanad-sa", "sanad-rec-try"].forEach((k) => localStorage.removeItem(k));
+const recNormCode = (x) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const recNormAns = (x) => qsNorm(String(x || "").toLowerCase()).replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+async function recHash(kind, v) { return pinHash(kind + ":" + v); }
+function recNewCode() { const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", b = crypto.getRandomValues(new Uint8Array(8)); const c = [...b].map((x) => A[x % A.length]).join(""); return c.slice(0, 4) + "-" + c.slice(4); }
+function recShow(html) { $("#lk-pane").hidden = true; const f = $("#lk-form"); f.hidden = false; f.innerHTML = html; f.scrollTop = 0; }
+function recSetup(fromSettings) {
+  const code = recNewCode(), oldQ = localStorage.getItem("sanad-sq") || "";
+  const isPreset = !oldQ || REC_QS.includes(oldQ);
+  recShow(`<div class="lk-ic">🛟</div><h2>طريقة استرجاع الرمز</h2><p class="lock-sub">لو نسيت الرمز، تسترجعه بإحدى الطريقتين بدون ما تفقد مذكراتك.</p>
+    <div class="lk-card"><b>١. رمز الاسترجاع</b><small>اكتبه في ورقة أو صوّره واحفظه في مكان آمن — لن يُعرض مرة أخرى.</small>
+      <div class="lk-code" dir="ltr">${code}</div><button type="button" class="lk-mini" id="rec-copy">نسخ الرمز</button></div>
+    <div class="lk-card"><b>٢. سؤال الأمان</b>
+      <select id="rec-q">${REC_QS.map((q) => `<option ${q === oldQ ? "selected" : ""}>${esc(q)}</option>`).join("")}<option value="__own" ${!isPreset ? "selected" : ""}>سؤال من اختياري…</option></select>
+      <input id="rec-own" type="text" placeholder="اكتب سؤالك" value="${!isPreset ? esc(oldQ) : ""}" ${isPreset ? "hidden" : ""}>
+      <input id="rec-a" type="text" autocomplete="off" placeholder="الجواب">
+      <small>الجواب لا يفرّق بين الهمزات والتاء المربوطة والمسافات.</small></div>
+    <label class="lk-chk"><input type="checkbox" id="rec-ok"> حفظت رمز الاسترجاع</label>
+    <p class="lk-err" id="rec-err"></p>
+    <button type="button" class="lk-btn" id="rec-save">حفظ</button>
+    <button type="button" class="link-btn" id="rec-later">${fromSettings ? "إلغاء" : "لاحقاً"}</button>`);
+  $("#rec-q").onchange = () => { $("#rec-own").hidden = $("#rec-q").value !== "__own"; };
+  $("#rec-copy").onclick = () => copyText(code, "نُسخ رمز الاسترجاع");
+  $("#rec-later").onclick = () => { lockClose(); lockUi(); if (!fromSettings) toast("تقدر تضبط الاسترجاع لاحقاً من الإعدادات ← قفل التطبيق", 4500); };
+  $("#rec-save").onclick = async () => {
+    const q = $("#rec-q").value === "__own" ? $("#rec-own").value.trim() : $("#rec-q").value, a = recNormAns($("#rec-a").value);
+    const err = (m) => { $("#rec-err").textContent = m; };
+    if (!q) return err("اكتب سؤال الأمان");
+    if (a.length < 2) return err("اكتب جواب سؤال الأمان");
+    if (!$("#rec-ok").checked) return err("تأكد أنك حفظت رمز الاسترجاع ثم علّم المربع");
+    localStorage.setItem("sanad-rec", await recHash("rec", recNormCode(code)));
+    localStorage.setItem("sanad-sq", q); localStorage.setItem("sanad-sa", await recHash("ans", a));
+    lockClose(); lockUi(); toast("تم ضبط طريقة الاسترجاع ✓", 3500);
+  };
+}
+function recWait() { const t = LS.get("sanad-rec-try", { n: 0, until: 0 }); return t.until > Date.now() ? Math.ceil((t.until - Date.now()) / 1000) : 0; }
+function recFail() { const t = LS.get("sanad-rec-try", { n: 0, until: 0 }); t.n++; if (t.n >= 5) { t.n = 0; t.until = Date.now() + 60e3; } LS.set("sanad-rec-try", t); }
+function recForgot(tab) {
+  const r = recHas(); tab = tab || (r.code ? "code" : r.q ? "q" : "wipe");
+  const seg = r.code || r.q ? `<div class="lk-seg">${r.code ? `<button type="button" data-rt="code" class="${tab === "code" ? "on" : ""}">رمز الاسترجاع</button>` : ""}${r.q ? `<button type="button" data-rt="q" class="${tab === "q" ? "on" : ""}">سؤال الأمان</button>` : ""}</div>` : "";
+  const body = tab === "code" ? `<input id="rec-in" type="text" dir="ltr" class="lk-codein" autocomplete="off" placeholder="XXXX-XXXX" maxlength="12">`
+    : tab === "q" ? `<p class="lk-q">${esc(localStorage.getItem("sanad-sq") || "")}</p><input id="rec-in" type="text" autocomplete="off" placeholder="الجواب">`
+    : `<p class="lock-sub">لم تُضبط طريقة استرجاع على هذا الجهاز.</p>`;
+  recShow(`<div class="lk-ic">🔑</div><h2>استرجاع الرمز</h2>${seg}${body}<p class="lk-err" id="rec-err"></p>
+    ${tab !== "wipe" ? `<button type="button" class="lk-btn" id="rec-go">تحقّق</button>` : ""}
+    <details class="lk-wipe" ${tab === "wipe" ? "open" : ""}><summary>ما أقدر أسترجع الرمز</summary>
+      <p>آخر حل: إزالة الرمز مع حذف المذكرات المحفوظة والمحذوفات وصور المخالفة من هذا الجهاز. المكتبة والإعدادات تبقى، وتقدر تستورد نسختك الاحتياطية بعدها.</p>
+      <button type="button" class="lk-danger" id="rec-wipe">حذف المذكرات وإزالة الرمز</button></details>
+    <button type="button" class="link-btn" id="rec-back">رجوع</button>`);
+  $("#lk-form").querySelectorAll("[data-rt]").forEach((b) => (b.onclick = () => recForgot(b.dataset.rt)));
+  $("#rec-back").onclick = () => lockOpen("unlock");
+  const inp = $("#rec-in"); inp?.focus();
+  inp?.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#rec-go").click(); });
+  if ($("#rec-go")) $("#rec-go").onclick = async () => {
+    const w = recWait(); if (w) return ($("#rec-err").textContent = `محاولات كثيرة — انتظر ${w} ثانية`);
+    const good = tab === "code" ? (await recHash("rec", recNormCode(inp.value))) === localStorage.getItem("sanad-rec")
+      : (await recHash("ans", recNormAns(inp.value))) === localStorage.getItem("sanad-sa");
+    if (!good) { recFail(); $("#rec-err").textContent = tab === "code" ? "رمز الاسترجاع غير صحيح" : "الجواب غير صحيح"; return; }
+    localStorage.removeItem("sanad-rec-try");
+    lockOpen("set"); LOCK.reset = true; $("#lock-title").textContent = "اختر الرمز الجديد"; $("#lock-sub").textContent = "تم التحقق ✓"; $("#lock-cancel").style.visibility = "hidden";
+  };
+  let armed = false;
+  $("#rec-wipe").onclick = async () => {
+    if (!armed) { armed = true; $("#rec-wipe").textContent = "متأكد؟ اضغط مرة ثانية للحذف"; return; }
+    for (const h of await db.getAll("history")) await db.del("history", h.id);
+    state.evidence = []; await db.setMeta("pendingEvidence", []).catch(() => {}); renderPending?.();
+    localStorage.removeItem("sanad-pin"); recClear(); lockClose(); lockUi(); toast("أُزيل الرمز وحُذفت المذكرات المحفوظة", 4000);
+  };
+}
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) LOCK.away = Date.now();
   else if (localStorage.getItem("sanad-pin") && !LOCK.mode && LOCK.away && Date.now() - LOCK.away > 3 * 60e3) lockOpen("unlock");

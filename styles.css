@@ -895,3 +895,32 @@ html, body { overflow-x: clip; }
 .ev-cam-home { margin: -4px 0 14px; }
 .ev-pending:not(:empty) { margin: 0 0 12px; }
 .ev-pend-note { flex-basis: 100%; margin: 0; }
+/* استرجاع الرمز */
+.lock { overflow-y: auto; padding: 20px 0; }
+.lk-form { gap: 10px; padding: 8px 0 24px; }
+.lk-form[hidden] { display: none; }
+.lk-ic { font-size: 2.4rem; line-height: 1; margin-bottom: 4px; }
+.lk-form h2 { margin: 0; font-size: 1.2rem; }
+.lk-card { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; text-align: start; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.12); }
+.lk-card small { opacity: .8; font-size: .78rem; line-height: 1.6; }
+.lk-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.6rem; letter-spacing: .14em; font-weight: 700; text-align: center; padding: 8px; border-radius: 10px; background: rgba(255,255,255,.95); color: #0b4f4b; user-select: all; }
+.lk-form input[type=text], .lk-form select { width: 100%; box-sizing: border-box; margin: 0; background: #fff; color: #10302e; border: 0; }
+.lk-codein { text-align: center; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.3rem; letter-spacing: .12em; text-transform: uppercase; }
+.lk-mini { align-self: center; margin: 0; min-height: 0; padding: 5px 14px; border-radius: 99px; font-size: .82rem; background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.35); box-shadow: none; }
+.lk-chk { display: flex; align-items: center; gap: 8px; align-self: flex-start; font-size: .9rem; }
+.lk-chk input { width: 18px; height: 18px; accent-color: #fff; }
+.lk-err { min-height: 1.3em; margin: 0; color: #ffd3c4; font-size: .86rem; }
+.lk-btn { width: 100%; margin: 0; padding: 11px; border-radius: 14px; border: 0; background: #fff; color: #0b4f4b; font-weight: 800; box-shadow: none; }
+.lk-seg { display: flex; width: 100%; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.12); }
+.lk-seg button { flex: 1; margin: 0; min-height: 0; padding: 7px; border: 0; border-radius: 9px; background: none; color: #fff; box-shadow: none; font-size: .88rem; white-space: normal; }
+.lk-seg button.on { background: #fff; color: #0b4f4b; font-weight: 700; }
+.lk-q { margin: 2px 0 0; font-weight: 700; font-size: 1rem; }
+.lk-wipe { width: 100%; text-align: start; font-size: .84rem; margin-top: 6px; }
+.lk-wipe summary { cursor: pointer; opacity: .85; text-align: center; }
+.lk-wipe p { opacity: .85; line-height: 1.7; margin: 8px 0; }
+.lk-danger { width: 100%; margin: 0; border: 1px solid rgba(255,190,170,.6); background: rgba(217,59,59,.35); color: #fff; border-radius: 12px; box-shadow: none; white-space: normal; }
+.lk-form .link-btn { margin-top: 4px; }
+#lock-rec-status.warn { color: #b8502c; }
+.lock-box[hidden] { display: none !important; }
+.lk-wipe summary { color: #fff; }
+.lock .lk-chk, .lock .lk-wipe summary, .lock .lk-wipe p { color: #fff; opacity: 1; }

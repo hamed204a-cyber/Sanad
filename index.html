@@ -324,8 +324,10 @@
       <div class="bk-btns">
         <button id="lock-on" class="bk-p">تفعيل القفل</button>
         <button id="lock-change" class="bk-s">تغيير الرمز</button>
+        <button id="lock-rec" class="bk-s">رمز الاسترجاع وسؤال الأمان</button>
         <button id="lock-off" class="bk-t">إيقاف القفل</button>
       </div>
+      <p id="lock-rec-status" class="hint small" hidden></p>
     </div>
     <div class="card">
       <h3>الصياغة التلقائية (اختيارية — يحتاج إنترنت)</h3>
@@ -404,7 +406,7 @@
 
 <!-- شاشة القفل -->
 <div id="lock" class="lock" hidden>
-  <div class="lock-box">
+  <div class="lock-box" id="lk-pane">
     <img src="icons/icon-192.png" alt="" class="lock-logo">
     <h2 id="lock-title">أدخل رمز الدخول</h2>
     <p id="lock-sub" class="lock-sub"></p>
@@ -417,6 +419,7 @@
     </div>
     <button type="button" id="lock-forgot" class="link-btn">نسيت الرمز؟</button>
   </div>
+  <div class="lock-box lk-form" id="lk-form" hidden></div>
 </div>
 
 <!-- التدريب -->
