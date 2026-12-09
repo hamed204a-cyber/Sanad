@@ -211,7 +211,7 @@
         <ol class="steps">
           <li><b>اكتب الواقعة</b><span>بتفاصيلها: من؟ ماذا حدث؟ وأين؟ أو صوّر الشكوى الورقية.</span></li>
           <li><b>راجع المواد</b><span>المحدد ✓ هو ما يُبنى عليه التكييف، وعدّله حسب الحاجة.</span></li>
-          <li><b>أنشئ المذكرة</b><span>بالذكاء الاصطناعي أو بالقالب بدون إنترنت، ثم احفظها أو صدّرها PDF.</span></li>
+          <li><b>أنشئ المذكرة</b><span>بالقالب بدون إنترنت، ثم احفظها أو صدّرها PDF.</span></li>
         </ol>
       </div>
     </div>
@@ -230,11 +230,11 @@
         <button id="btn-extra">أضف نتائج</button>
       </div>
       <div class="row sticky-actions">
-        <button id="btn-ai" class="primary act-btn"><span class="ab-ico">✦</span><span class="ab-txt"><b>صياغة بالذكاء الاصطناعي</b><small>مذكرة بصياغة نظامية</small></span></button>
+        <button id="btn-ai" class="primary act-btn ai-off" hidden><span class="ab-ico">✦</span><span class="ab-txt"><b>صياغة بالذكاء الاصطناعي</b><small>مذكرة بصياغة نظامية</small></span></button>
         <button id="btn-offline" class="act-btn alt"><span class="ab-ico">📄</span><span class="ab-txt"><b>قالب تكييف</b><small>يعمل بدون إنترنت</small></span></button>
       </div>
-      <p id="ai-hint" class="hint"></p>
-      <details class="free-box">
+      <p id="ai-hint" class="hint ai-off" hidden></p>
+      <details class="free-box ai-off" hidden>
         <summary>✦ صياغة مجانية بدون مفتاح API</summary>
         <ol class="hint">
           <li>اضغط «نسخ طلب التكييف».</li>
@@ -344,7 +344,7 @@
       </div>
       <p id="lock-rec-status" class="hint small" hidden></p>
     </div>
-    <div class="card">
+    <div class="card ai-off" hidden>
       <h3>الصياغة التلقائية (اختيارية — يحتاج إنترنت)</h3>
       <p class="hint">التطبيق مجاني بالكامل. هذا الخيار فقط يتطلب مفتاح API بالدفع حسب الاستخدام (ليس اشتراكاً). إن لم ترغب به استخدم «الصياغة المجانية» من شاشة التكييف أو القالب.</p>
       <label>مفتاح Anthropic API
