@@ -96,8 +96,9 @@
     <div id="qs-home">
       <div id="bk-remind" class="bk-remind" hidden><span class="bkr-ic">💾</span><div class="bkr-t"><b>تذكير بالنسخة الاحتياطية</b><small id="bk-remind-sub">احفظ نسخة من محفوظاتك على جهازك</small></div><div class="bkr-acts"><button type="button" id="bk-remind-go">صدّر</button><button type="button" id="bk-remind-later" aria-label="لاحقاً" title="لاحقاً">×</button></div></div>
       <div class="home-tiles">
-        <button type="button" id="quiz-open" class="tile tile-quiz"><span class="tile-ic">🎓</span><b>اختبر نفسك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
+        <button type="button" id="quiz-open" class="tile tile-quiz"><svg class="tile-art" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M48 14c-15 0-26 11-26 25 0 9 4 15 9 20 3 3 5 7 5 11v4h24v-4c0-4 2-8 5-11 5-5 9-11 9-20 0-14-11-25-26-25z" fill="rgba(255,255,255,.16)"/><path d="M38 80h20M41 87h14"/><path d="M48 24v40M48 34c-4-5-12-4-13 2-5 0-7 6-4 9-3 3-1 9 4 9 1 5 8 6 13 2M48 34c4-5 12-4 13 2 5 0 7 6 4 9 3 3 1 9-4 9-1 5-8 6-13 2" stroke-width="2.4"/><path d="M12 30l-6-3M10 44H3M84 30l6-3M86 44h7M20 14l-4-5M76 14l4-5" stroke-width="2.6"/></svg><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
         <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>قائمة الزيارة</b><small>بنود الفحص حسب نوع المنشأة</small></button>
+        <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
       </div>
       <label class="ev-cam ev-cam-home"><span class="ev-cam-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></span><span class="ev-cam-t"><b>تصوير مخالفة</b><small>صوّر الآن، وتُرفق الصور بالمذكرة تلقائياً</small></span><span class="ev-cam-n" data-ev-count hidden></span><input type="file" accept="image/*" capture="environment" multiple hidden data-ev-cam></label>
       <div class="card home-card" id="qs-pins-card" hidden>
@@ -423,8 +424,8 @@
 </div>
 
 <!-- التدريب -->
-<dialog id="quiz" class="quiz" aria-label="اختبر نفسك">
-  <div class="qz-top"><b>اختبر نفسك</b><span id="qz-prog"></span><button type="button" id="qz-close" class="qz-x" aria-label="إغلاق">×</button></div>
+<dialog id="quiz" class="quiz" aria-label="نشّط معلوماتك">
+  <div class="qz-top"><b>نشّط معلوماتك</b><span id="qz-prog"></span><button type="button" id="qz-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="qz-body"></div>
 </dialog>
 
@@ -432,6 +433,12 @@
 <dialog id="chk" class="quiz" aria-label="قائمة الزيارة">
   <div class="qz-top"><b>قائمة الزيارة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="chk-body"></div>
+</dialog>
+
+<!-- حقيبة المفتش -->
+<dialog id="kit" class="quiz" aria-label="حقيبة المفتش">
+  <div class="qz-top"><b>🧰 حقيبة المفتش</b><span></span><button type="button" id="kit-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div id="kit-body"></div>
 </dialog>
 
 <!-- ما الجديد -->
