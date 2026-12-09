@@ -2049,6 +2049,15 @@ function quizBegin() {
   if (!pool.length) return toast("لا توجد أسئلة في هذا المستوى");
   QZ.list = shuffle(pool).slice(0, +st.n || pool.length); QZ.i = 0; QZ.score = 0; QZ.lv = st.lv; quizDraw();
 }
+// الفقرة الأقرب إلى السؤال داخل المادة (مثل 2/12) بدل أول المادة دائماً
+function qzPickClause(text, question) {
+  const norm = (t) => t.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+  const qw = new Set(norm(question).split(/[\s،؟?.,!()]+/).filter((w) => w.length >= 3));
+  const parts = String(text).split(/\s(?=\d+\/\d+\s)/);
+  let best = parts[0], score = 0;
+  for (const p of parts) { const s2 = norm(p).split(/[\s،؟?.,!()]+/).filter((w) => qw.has(w)).length; if (s2 > score) { score = s2; best = p; } }
+  return best;
+}
 function quizDraw() {
   const it = QZ.list[QZ.i]; if (!it) return quizEnd();
   // البدائل من موضوعات أخرى فقط، حتى لا يكون بين الخيارات مادة صحيحة أيضاً
@@ -2092,7 +2101,7 @@ $("#qz-body").addEventListener("click", (e) => {
   b.closest(".qz-opts").classList.add("done");
   b.closest(".qz-opts").querySelectorAll("button").forEach((x) => { if (x.dataset.k === it.k) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
   $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(qzLabel(a))}</b>
-    <p>«${esc(qsTidy(a.text, 240))}»</p></div>
+    <p>«${esc(qsTidy(qzPickClause(a.text, it.q), 240))}»</p></div>
     <button type="button" id="qz-next" class="primary qz-next">${QZ.i + 1 < QZ.list.length ? "السؤال التالي" : "عرض النتيجة"}</button>`;
   $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
