@@ -924,3 +924,9 @@ html, body { overflow-x: clip; }
 .lock-box[hidden] { display: none !important; }
 .lk-wipe summary { color: #fff; }
 .lock .lk-chk, .lock .lk-wipe summary, .lock .lk-wipe p { color: #fff; opacity: 1; }
+/* نافذة المادة: زر إغلاق ظاهر دائماً، والنص يتمرّر داخلها والأزرار تبقى ظاهرة */
+#art-dialog { max-height: 92vh; max-height: 92dvh; overflow: hidden; }
+#art-dialog > form { display: flex; flex-direction: column; max-height: calc(92dvh - 32px); min-height: 0; }
+#art-dialog .art-text { flex: 1 1 auto; min-height: 120px; max-height: none; }
+#art-dialog .art-acts { flex: none; }
+.art-zoom .art-x { font-size: 1.5rem; line-height: 1; padding: 0 10px; font-weight: 400; background: var(--bg); }
