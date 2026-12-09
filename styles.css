@@ -1189,3 +1189,5 @@ html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; 
 .ch-form input { flex: 1; margin: 0; min-width: 0; border-radius: 999px; padding: 10px 14px; }
 .ch-form button { margin: 0; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; }
 .ch-send { font-size: 1.05rem; transform: scaleX(-1); }
+
+.tr-note { position: absolute; left: 8px; bottom: 8px; direction: rtl; padding: 3px 9px; border-radius: 999px; background: rgba(0,0,0,.62); color: #fff; font-size: .72rem; pointer-events: none; }
