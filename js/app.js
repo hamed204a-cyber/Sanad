@@ -4,6 +4,7 @@ import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMar
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
+import { dialect } from "./dialect.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.23";
@@ -331,7 +332,7 @@ $("#imp-cancel").addEventListener("click", () => { state.pending = null; $("#imp
 // التصنيف: الآلي، أو ما اختاره المستخدم يدوياً لهذه الواقعة
 function catsFor(text) {
   // سطر «أثناء الجولة…» من قائمة الزيارة يذكر نوع المنشأة (عيادة، مستشفى…)، فلا يدخل في التصنيف؛ يُصنَّف نص البنود فقط
-  const body = text.replace(/^أثناء الجولة التفتيشية[^\n]*\n?/, "");
+  const body = dialect(text.replace(/^أثناء الجولة التفتيشية[^\n]*\n?/, ""));
   const res = classify(body.trim() ? body : text);
   const f = state.forcedCat && state.forcedText === text.trim() ? CATEGORIES.find((c) => c.id === state.forcedCat) : null;
   if (!f) return res;
@@ -341,6 +342,7 @@ function catsFor(text) {
 }
 
 function runSearch(q, append = false, limit = 30) {
+  q = dialect(q);
   // النطاق: مصادر محددة (واحد أو أكثر)، أو الكل مع تقديم الأنسب، أو الكل شاملاً بلا أولوية
   const F = DS.get(), wide = !F && DS.wide, inF = (id) => !F || F.has(id);
   if (!append) { state.lastQ = q; state.limit = limit; }
@@ -1345,7 +1347,8 @@ function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
-  const q = state.index.correct(q0);
+  // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
+  const q = state.index.correct(dialect(q0));
   state.qsQuery = q;
   const qx = qsExpand(q), scope = QS.get();
   const list = quickResults(qx.q, 12, scope).filter((o) => !qx.drop.has(o.a.docId + ":" + o.a.num));
@@ -1428,30 +1431,38 @@ function openArticle(a, docLine, terms, hint) {
 $("#art-dialog").addEventListener("close", () => stopListen());
 
 /* ---------------- ورقة المادة ---------------- */
-// العقوبة المقررة لمخالفة المادة، كما نصت عليها مواد العقوبات نفسها (بلا اجتهاد):
-// المؤسسات الصحية: م4 (الترخيص) ← م20، وغيرها ← م21 | المهن الصحية: م28 (فقرة 7) وم29 وغيرهما ← م30 | الصيدليات ← م37
+// العقوبة المقررة لمخالفة المادة، كما نصت عليها مواد العقوبات نفسها. مادة اللائحة تحمل رقم مادة النظام التي تفصّلها،
+// فتأخذ عقوبتها. المؤسسات الصحية: م4 ← م20، والباقي ← م21 | المهن الصحية: م28 (البند 7 والبند 1) وم29، والباقي ← م30 | الصيدليات ← م37
+// وتُستبعد مواد التعريفات والإجراءات والعقوبات والأحكام الختامية (لا تقع عليها مخالفة).
+const DISC = "ويجوز مع ذلك مساءلة الممارس تأديبياً (م31–32): إنذار، أو غرامة حتى 10 آلاف ريال، أو إلغاء الترخيص";
 function sheetPenalty(a, ctx) {
-  const n = +a.num, v = (id) => VIOLATIONS.find((x) => x.id === id);
+  const n = +a.num, v = (id) => VIOLATIONS.find((x) => x.id === id), law = a.docId.startsWith("law-");
+  const P = (id, amt, lbl, ...notes) => ({ v: v(id), amt, lbl, notes: notes.filter(Boolean) });
   if (/^(law|reg)-phi$/.test(a.docId)) {
-    if (a.docId === "law-phi" && n >= 20 && n <= 31) return null;
-    if (a.docId === "law-phi" && n === 4) {
+    if ([1, 20, 21, 22, 23, 24, 25, 29, 32, 33, 34, 35].includes(n)) return null;
+    if (law && n === 4) {
       const f = FACILITIES.find((x) => x.re.test(ctx || ""));
-      return { v: v("phi20"), amt: f ? `${SAR(f.phi20[0] / 1000)} – ${SAR(f.phi20[1] / 1000)} ألف ريال` : "10 – 300 ألف ريال", lbl: f ? "غرامة " + f.name : "غرامة حسب نوع المنشأة",
-        sub: "مع إغلاق المؤسسة والحرمان من الترخيص من ستة أشهر إلى سنتين" };
+      return P("phi20", f ? `${SAR(f.phi20[0] / 1000)} – ${SAR(f.phi20[1] / 1000)} ألف ريال` : "10 – 300 ألف ريال حسب نوع المنشأة", f ? "غرامة " + f.name : "غرامة مالية",
+        "مع إغلاق المؤسسة والحرمان من الترخيص مدة لا تقل عن ستة أشهر ولا تزيد على سنتين");
     }
-    return { v: v("phi21"), amt: "10 – 100 ألف ريال", lbl: "غرامة مالية", sub: "أو إغلاق حتى ستين يوماً، أو سحب الترخيص (عقوبة أو أكثر)" };
+    return P("phi21", "10 – 100 ألف ريال", "غرامة مالية", "أو إغلاق المؤسسة حتى ستين يوماً، أو سحب الترخيص (عقوبة أو أكثر)",
+      n === 19 ? "التشغيل بعد انتهاء الترخيص دون تجديد قد تكيّفه اللجنة تشغيلاً دون ترخيص فتطبّق م20 — والتقدير لها" : "");
   }
   if (/^(law|reg)-hp$/.test(a.docId)) {
-    if (a.docId === "law-hp" && n >= 28 && n <= 43) return null;
-    if (a.docId === "law-hp" && n === 14) return { v: v("hp28"), amt: "حتى 100 ألف ريال", lbl: "الفقرتان (أ، و) — م28", sub: "والفقرات (ب–هـ): م29 غرامة حتى 50 ألف ريال" };
-    if (a.docId === "law-hp" && (n === 7 || n === 27)) return { v: v("hp28"), amt: "حتى 100 ألف ريال", lbl: n === 7 ? "الفقرة (ب)" : "الفقرة (3)", sub: "أو السجن حتى ستة أشهر، أو بهما — وباقي الفقرات: م30 غرامة حتى 20 ألف ريال" };
-    if (a.docId === "law-hp" && [2, 9, 11, 19, 20, 22, 23, 24].includes(n)) return { v: v("hp28"), amt: "حتى 100 ألف ريال", lbl: "غرامة مالية", sub: "أو السجن مدة لا تتجاوز ستة أشهر، أو بهما معاً" };
-    if (a.docId === "law-hp" && [10, 12, 13].includes(n)) return { v: v("hp29"), amt: "حتى 50 ألف ريال", lbl: "غرامة مالية", sub: "" };
-    return { v: v("hp30"), amt: "حتى 20 ألف ريال", lbl: "غرامة مالية", sub: "ما لم يرد لها نص عقوبة خاص" };
+    if ([1, 4, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44].includes(n)) return null;
+    const p28 = (lbl, ...x) => P("hp28", "حتى 100 ألف ريال", lbl, "و/أو السجن مدة لا تتجاوز ستة أشهر", ...x);
+    if (n === 2) return p28("مزاولة المهنة دون ترخيص (م28/1)");
+    if (n === 7) return p28("الفقرة (ب) — م28/7", "وباقي فقراتها: م30 غرامة حتى 20 ألف ريال", DISC);
+    if (n === 27) return p28("الفقرة (3) — م28/7", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
+    if (n === 14) return p28("الفقرتان (أ، و) — م28/7", "والفقرات (ب، ج، د، هـ): م29 غرامة حتى 50 ألف ريال", DISC);
+    if ([9, 11, 19, 20, 22, 23, 24].includes(n)) return p28("غرامة مالية — م28/7", DISC);
+    if ([10, 12, 13].includes(n)) return P("hp29", "حتى 50 ألف ريال", "غرامة مالية", DISC);
+    if (n === 26) return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
+    return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "لعدم ورود نص عقوبة خاص بها", n >= 5 && n <= 27 ? DISC : "");
   }
   if (/^(law|reg)-pharm$/.test(a.docId)) {
-    if (a.docId === "law-pharm" && n === 37) return null;
-    return { v: v("pharm37"), amt: "حتى 100 ألف ريال", lbl: "غرامة مالية", sub: "أو الإنذار، أو الإغلاق حتى ستين يوماً، أو إلغاء الترخيص" };
+    if ([1, 34, 35, 37, 38, 39, 40, 41].includes(n)) return null;
+    return P("pharm37", "حتى 100 ألف ريال", "غرامة مالية", "أو الإنذار، أو إغلاق المنشأة حتى ستين يوماً، أو إلغاء ترخيصها (عقوبة أو أكثر)");
   }
   return null;
 }
@@ -1486,10 +1497,10 @@ function openSheet(a, terms, hint) {
     <div class="sh-title"><h3>${esc(articleLabel(a))}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
     <div class="sh-body">${sheetParas(a.text, ctx, hint)}</div>
     ${pen ? `<div class="sh-sep">العقوبة — ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
-      <div class="sh-pen"><div class="sh-row"><span>${esc(pen.lbl)}</span><b>${esc(pen.amt)}</b></div>${pen.sub ? `<div class="sh-sub">${esc(pen.sub)}</div>` : ""}</div>` : ""}
+      <div class="sh-pen"><div class="sh-row"><span>${esc(pen.lbl)}</span><b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<div class="sh-sub">${esc(x)}</div>`).join("")}</div>` : ""}
     ${ctx ? `<div class="sh-case"><b>الواقعة:</b> ${esc(ctx.length > 160 ? ctx.slice(0, 160) + "…" : ctx)}</div>` : ""}
     <div class="sh-foot">صادرة من «سَنَد» — ${esc(hijri)}<br>للاسترشاد — يُرجع للنص الرسمي</div>`;
-  const plain = () => `${articleLabel(a)} — ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.sub ? " — " + pen.sub : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
+  const plain = () => `${articleLabel(a)} — ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.notes.length ? "\n- " + pen.notes.join("\n- ") : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
   $("#sheet-copy").onclick = () => copyText(plain());
   $("#sheet-memo").onclick = () => { $("#sheet-dialog").close(); $("#art-dialog").close(); toTayyeef(a, ctx); };
   $("#sheet-img").onclick = async () => {
@@ -1676,8 +1687,19 @@ async function shareText(title, text) {
 const AP = {
   theme: localStorage.getItem("sanad-theme") || "auto",
   fs: localStorage.getItem("sanad-fs") || "1",
+  // وضع الليل: يدوياً (theme = night) أو تلقائياً بين وقتين يحددهما المستخدم
+  night: (() => { try { return { auto: false, from: "19:00", to: "05:00", ...JSON.parse(localStorage.getItem("sanad-night") || "{}") }; } catch { return { auto: false, from: "19:00", to: "05:00" }; } })(),
+  isNight() {
+    if (this.theme === "night") return true;
+    if (!this.night.auto) return false;
+    const m = (s) => { const [h, mi] = String(s).split(":").map(Number); return (h || 0) * 60 + (mi || 0); };
+    const d = new Date(), now = d.getHours() * 60 + d.getMinutes(), f = m(this.night.from), t = m(this.night.to);
+    return f === t ? false : f < t ? now >= f && now < t : now >= f || now < t;
+  },
   applyTheme() {
-    const t = this.theme;
+    const night = this.isNight();
+    const t = night || this.theme === "night" ? "dark" : this.theme;
+    document.documentElement.classList.toggle("night", night);
     for (const sh of document.styleSheets) {
       let rules; try { rules = sh.cssRules; } catch { continue; }
       for (const r of rules) {
@@ -1690,16 +1712,23 @@ const AP = {
     const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.style.colorScheme = t === "auto" ? "" : t;
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = dark ? "#0f2524" : "#00817a";
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = night ? "#1c1610" : dark ? "#0f2524" : "#00817a";
   },
   applyFs() { document.documentElement.style.setProperty("--txt", this.fs); },
   sync() {
     for (const b of document.querySelectorAll("#ap-theme button")) b.classList.toggle("on", b.dataset.v === this.theme);
     for (const b of document.querySelectorAll("#ap-fs button")) b.classList.toggle("on", b.dataset.v === this.fs);
+    const na = document.getElementById("nt-auto"); if (na) { na.checked = this.night.auto; $("#nt-from").value = this.night.from; $("#nt-to").value = this.night.to; $("#nt-times").classList.toggle("off", !this.night.auto); }
   },
+  saveNight() { localStorage.setItem("sanad-night", JSON.stringify(this.night)); this.applyTheme(); this.sync(); },
 };
 AP.applyTheme(); AP.applyFs(); AP.sync();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => AP.applyTheme());
+// وضع الليل التلقائي: فحص كل دقيقة وعند الرجوع للتطبيق
+setInterval(() => { if (AP.night.auto && AP.isNight() !== document.documentElement.classList.contains("night")) AP.applyTheme(); }, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && AP.night.auto) AP.applyTheme(); });
+document.getElementById("nt-auto")?.addEventListener("change", (e) => { AP.night.auto = e.target.checked; AP.saveNight(); toast(AP.night.auto ? `يتفعّل وضع الليل من ${AP.night.from} إلى ${AP.night.to}` : "أُوقف التفعيل التلقائي لوضع الليل"); });
+for (const id of ["nt-from", "nt-to"]) document.getElementById(id)?.addEventListener("change", (e) => { if (!e.target.value) return; AP.night[id === "nt-from" ? "from" : "to"] = e.target.value; AP.saveNight(); });
 document.getElementById("ap-theme")?.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   AP.theme = b.dataset.v; localStorage.setItem("sanad-theme", AP.theme); AP.applyTheme(); AP.sync();
@@ -2709,6 +2738,94 @@ function kitOpen() {
   if (!$("#kit").open) $("#kit").showModal();
 }
 $("#kit-open").addEventListener("click", kitOpen);
+
+/* ---------------- الكاميرا الذكية: قراءة الترخيص ---------------- */
+// المواد بحسب نوع الترخيص: المنشأة (تجديد الترخيص وشرطه)، الصيدلية (الترخيص ومدته)، الممارس (الترخيص ومدته)
+const CAM_ARTS = { fac: ["reg-phi|19", "law-phi|4"], pharm: ["law-pharm|2", "law-pharm|7"], hp: ["law-hp|2", "law-hp|3"] };
+const CAM_FACT = { fac: "منشأة صحية تعمل بعد انتهاء ترخيصها", pharm: "صيدلية تعمل بعد انتهاء ترخيصها", hp: "ممارس صحي يزاول المهنة بعد انتهاء ترخيصه" };
+const CAM = { kind: "fac", cal: "h" };
+const toLatin = (s) => String(s).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+// اليوم بالتقويمين كأرقام [سنة، شهر، يوم] للمقارنة المباشرة بتاريخ الترخيص
+function todayParts(cal) {
+  const f = new Intl.DateTimeFormat(cal === "h" ? "en-u-ca-islamic-umalqura-nu-latn" : "en-u-ca-gregory-nu-latn", { year: "numeric", month: "numeric", day: "numeric" });
+  const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return [parseInt(p.year), +p.month, +p.day];
+}
+// التاريخ بأي ترتيب (يوم/شهر/سنة أو سنة/شهر/يوم) → [سنة، شهر، يوم] وتقويمه حسب السنة
+function parseDate(s) {
+  const m = toLatin(s).match(/(\d{1,4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,4})/); if (!m) return null;
+  let [y, mo, d] = m[1].length === 4 ? [+m[1], +m[2], +m[3]] : [+m[3], +m[2], +m[1]];
+  if (mo > 12 || d > 31 || mo < 1 || d < 1) return null;
+  const cal = y >= 1300 && y < 1600 ? "h" : y >= 1900 && y < 2200 ? "g" : null;
+  return cal ? { y, mo, d, cal, raw: m[0] } : null;
+}
+// يقرأ من نص الترخيص: الرقم، وتاريخ الانتهاء (بجوار كلمة الانتهاء أو أحدث تاريخ)، والنوع
+function camParse(text) {
+  const t = toLatin(text).replace(/\s+/g, " ");
+  const kind = /ممارس|مهني|تصنيف|الهيئة السعودية للتخصصات|المسمى المهني/.test(t) ? "hp" : /صيدل/.test(t) ? "pharm" : /مؤسس|منشأ|منشا|عياد|مجمع|مستشف|مستوصف|مختبر|مركز/.test(t) ? "fac" : null;
+  const no = (t.match(/(?:رقم\s*(?:الترخيص|الرخصة|الرخصه|الترخيص المهني|التسجيل))\s*[:：]?\s*([0-9][0-9\-\/]{3,})/) || [])[1] || "";
+  const dates = [...t.matchAll(/\d{1,4}\s*[\/\-.]\s*\d{1,2}\s*[\/\-.]\s*\d{1,4}/g)].map((m) => ({ ...parseDate(m[0]), at: m.index })).filter((x) => x.y);
+  const kw = [...t.matchAll(/انتهاء|ينتهي|تنتهي|الانتهاء|صالح(?:ة)? (?:حتى|لغاية)|صلاحية|نهاية/g)].map((m) => m.index);
+  let exp = null;
+  if (kw.length && dates.length) exp = dates.map((d) => ({ d, dist: Math.min(...kw.map((k) => (d.at > k ? d.at - k : (k - d.at) * 3))) })).sort((a, b) => a.dist - b.dist)[0].d;
+  if (!exp && dates.length) exp = dates.slice().sort((a, b) => (a.cal === b.cal ? b.y - a.y || b.mo - a.mo || b.d - a.d : a.cal === "h" ? -1 : 1))[0];
+  return { kind, no, exp, n: dates.length };
+}
+// الفرق بالأيام بين تاريخ الانتهاء واليوم بالتقويم نفسه (تقريبي للهجري: شهر = 29.5 يوم)
+function daysLeft(e) {
+  const [y, m, d] = todayParts(e.cal);
+  if (e.cal === "g") return Math.round((Date.UTC(e.y, e.mo - 1, e.d) - Date.UTC(y, m - 1, d)) / 864e5);
+  return Math.round(((e.y - y) * 12 + (e.mo - m)) * 29.53 + (e.d - d));
+}
+function camRender() {
+  for (const b of document.querySelectorAll("#cam-kind button")) b.classList.toggle("on", b.dataset.v === CAM.kind);
+  for (const b of document.querySelectorAll("#cam-cal button")) b.classList.toggle("on", b.dataset.v === CAM.cal);
+  const v = $("#cam-date").value.trim(), box = $("#cam-res");
+  if (!v) { box.innerHTML = ""; return; }
+  const p = parseDate(v);
+  if (!p) { box.innerHTML = `<div class="cam-st warn">لم أفهم التاريخ — اكتبه بالشكل 1447/05/20</div>`; return; }
+  if (p.cal !== CAM.cal) { CAM.cal = p.cal; for (const b of document.querySelectorAll("#cam-cal button")) b.classList.toggle("on", b.dataset.v === CAM.cal); }
+  const left = daysLeft(p), sfx = p.cal === "h" ? "هـ" : "م", date = `${p.y}/${String(p.mo).padStart(2, "0")}/${String(p.d).padStart(2, "0")}${sfx}`;
+  const st = left < 0 ? { c: "bad", t: "منتهي", s: `انتهى في ${date} — منذ ${-left} يوماً تقريباً` }
+    : left <= 90 ? { c: "warn", t: "ساري — قارب الانتهاء", s: `ينتهي في ${date} — باقي ${left} يوماً${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
+    : { c: "ok", t: "ساري", s: `ينتهي في ${date} — باقي ${left} يوماً` };
+  const arts = CAM_ARTS[CAM.kind].map((k) => qzArt(k)).filter(Boolean);
+  box.innerHTML = `<div class="cam-st ${st.c}"><b>${st.t}</b><span>${esc(st.s)}</span>${$("#cam-no").value.trim() ? `<small>رقم الترخيص: ${esc($("#cam-no").value.trim())}</small>` : ""}</div>
+    ${left < 0 || left <= 90 ? `<div class="cam-arts">${arts.map((a) => `<button type="button" class="cam-art" data-k="${a.docId}|${a.num}">${esc(articleLabel(a))} — ${esc(shortTitle(state.docs.get(a.docId)?.title || ""))}</button>`).join("")}</div>` : ""}
+    ${left < 0 ? `<button type="button" id="cam-go" class="primary cam-go">أضف للتكييف كمخالفة</button>` : ""}
+    <p class="hint">التحقق النهائي من سريان الترخيص يكون من الأنظمة الرسمية للوزارة — هذه قراءة مساعدة من الصورة.</p>`;
+}
+async function camRead(file) {
+  if (!file) return;
+  $("#cam-prev").hidden = false; $("#cam-prev").innerHTML = `<img alt="صورة الترخيص" src="${URL.createObjectURL(file)}">`;
+  const pg = $("#cam-prog"); pg.hidden = false; pg.textContent = "جاري قراءة الصورة… (أول مرة تأخذ وقتاً أطول)";
+  try {
+    const ocr = await import("./ocr.js");
+    const text = await ocr.ocrImageFile(file, (m) => { if (m?.progress != null && m.status) pg.textContent = `جاري القراءة… ${Math.round(m.progress * 100)}%`; });
+    const r = camParse(text);
+    if (r.kind) CAM.kind = r.kind;
+    if (r.no) $("#cam-no").value = r.no;
+    if (r.exp) { $("#cam-date").value = `${r.exp.y}/${String(r.exp.mo).padStart(2, "0")}/${String(r.exp.d).padStart(2, "0")}`; CAM.cal = r.exp.cal; }
+    pg.textContent = r.exp ? "تمت القراءة — راجع البيانات تحت وصحّحها إذا لزم" : "ما قدرت أقرأ تاريخ الانتهاء — اكتبه يدوياً تحت";
+  } catch (e) { pg.textContent = "تعذّرت قراءة الصورة: " + (e?.message || e) + " — اكتب التاريخ يدوياً"; }
+  camRender();
+}
+$("#cam-open").addEventListener("click", () => { $("#cam").showModal(); camRender(); });
+$("#cam-close").addEventListener("click", () => $("#cam").close());
+for (const id of ["#cam-file", "#cam-pick"]) $(id).addEventListener("change", (e) => { camRead(e.target.files[0]); e.target.value = ""; });
+$("#cam-kind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { CAM.kind = b.dataset.v; camRender(); } });
+$("#cam-cal").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; CAM.cal = b.dataset.v; const p = parseDate($("#cam-date").value); if (p && p.cal !== CAM.cal) toast(CAM.cal === "h" ? "اكتب التاريخ الهجري (مثل 1447/05/20)" : "اكتب التاريخ الميلادي (مثل 2026/05/20)"); camRender(); });
+$("#cam-date").addEventListener("input", camRender);
+$("#cam-no").addEventListener("input", camRender);
+$("#cam-res").addEventListener("click", (e) => {
+  const a = e.target.closest(".cam-art"); if (a) return openArticle(qzArt(a.dataset.k));
+  if (e.target.closest("#cam-go")) {
+    const no = $("#cam-no").value.trim(), fact = CAM_FACT[CAM.kind] + ` (تاريخ الانتهاء ${$("#cam-date").value.trim()}${no ? "، رقم الترخيص " + no : ""})`;
+    $("#cam").close(); show("tayyeef"); $("#facts").value = fact; runSearch(fact); showClassification(fact);
+    $("#results-wrap").hidden = false; selectOnly(CAM_ARTS[CAM.kind]); $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
+    toast("أُضيفت الواقعة ومواد الترخيص إلى التكييف");
+  }
+});
 $("#kit-close").addEventListener("click", () => $("#kit").close());
 $("#kit-body").addEventListener("click", (e) => {
   const a = e.target.closest(".kit-art"); if (a) return openArticle(qzArt(a.dataset.k));

@@ -1055,3 +1055,47 @@ button:focus-visible, .btn-like:focus-visible, a:focus-visible, summary:focus-vi
 .sh-foot { margin-top: 12px; padding: 12px 16px 14px; border-top: 1px dashed #d5dfde; font-size: .82rem; color: #8a9898; line-height: 1.6; }
 .sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; flex: none; }
 .sheet-acts button { flex: 1 1 0; margin: 0; } .sheet-acts .primary { flex: 1 1 100%; order: -1; } .sheet-acts .sheet-x { flex: 0 0 48px; font-size: 1.4rem; padding: 0; }
+
+/* ===== وضع الليل: ألوان دافئة خافتة (يدوي أو تلقائي بوقت) ===== */
+:root.night {
+  --bg: #14110d; --card: #1f1a14; --ink: #e9d9bf; --muted: #a8957a; --line: #352c21;
+  --brand: #e0a04a; --brand-2: #b8743a; --leaf: #b9a35e; --brand-ink: #1a130c; --brand-soft: #2b2318; --accent: #c9a15a;
+  --warn: #e0a24a; --bad: #e08a70; --mark: #5a4214; --gold: #d9b06a; --gold-soft: #2b2318; --gold-ink: #e6c88f;
+  color-scheme: dark;
+}
+:root.night .topbar { background: linear-gradient(120deg, #2a1f14, #1c1610); border-bottom: 1px solid var(--line); }
+:root.night .tabs { background: #18140f; border-top-color: var(--line); }
+:root.night .tile { background: linear-gradient(135deg, #2e2317, #221a12); border: 1px solid #3d3020; color: var(--ink); box-shadow: none; }
+:root.night .tile-quiz { background: linear-gradient(135deg, #3a2a17, #2a1f14); border-color: #4a3720; }
+:root.night .tile b { color: var(--brand); text-shadow: none; } :root.night .tile small { color: var(--muted); text-shadow: none; }
+:root.night .tile .tile-ic, :root.night .tile-art { filter: sepia(.6) saturate(1.2) brightness(.85); }
+:root.night button.primary, :root.night .seg button.on { color: #1a130c; }
+:root.night mark { background: #5a4214; color: #f5e6c8; }
+:root.night img:not(.lock-logo):not([src^="icons/"]) { filter: brightness(.85); }
+.nt-row { align-items: center; }
+.nt-auto { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+.nt-auto input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
+.nt-times { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
+.nt-times input { width: auto; margin: 0; padding: 4px 8px; min-height: 0; font: inherit; direction: ltr; }
+.nt-times.off { opacity: .45; pointer-events: none; }
+.nt-hint { margin: 2px 0 8px; }
+
+/* ===== الكاميرا الذكية ===== */
+.tile-cam { background: linear-gradient(135deg, #1f6f8b, #2f93b0); }
+#cam-body { padding: 12px 16px 18px; }
+.cam-btns { display: flex; gap: 8px; margin: 8px 0; } .cam-btns label { flex: 1; text-align: center; margin: 0; cursor: pointer; }
+.cam-prev img { width: 100%; max-height: 200px; object-fit: contain; border-radius: 12px; background: var(--bg); }
+.cam-form { display: grid; gap: 10px; margin: 10px 0; }
+.cam-f { display: grid; gap: 4px; } .cam-f > span { font-weight: 700; font-size: .92rem; }
+.cam-f input { margin: 0; }
+.cam-date { display: flex; gap: 8px; align-items: center; } .cam-date input { flex: 1; min-width: 0; }
+.cam-st { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid; margin: 6px 0 10px; }
+.cam-st b { font-size: 1.25rem; } .cam-st span { font-size: .95rem; } .cam-st small { opacity: .85; }
+.cam-st.ok { background: color-mix(in srgb, #3b9a5a 12%, var(--card)); border-color: #3b9a5a; color: var(--ink); } .cam-st.ok b { color: #2f8a4c; }
+.cam-st.warn { background: color-mix(in srgb, #e0a24a 14%, var(--card)); border-color: #c98a2e; } .cam-st.warn b { color: var(--warn); }
+.cam-st.bad { background: color-mix(in srgb, #c0392b 12%, var(--card)); border-color: #c0392b; } .cam-st.bad b { color: var(--bad); }
+.cam-arts { display: grid; gap: 6px; } .cam-art { text-align: start; margin: 0; }
+.cam-go { width: 100%; margin: 10px 0 0; }
+.tile-cam { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; }
+.tile-cam .tile-ic { margin: 0; } .tile-cam small { flex-basis: 100%; margin-top: -4px; padding-inline-start: 2.6rem; }
+.cam-art { white-space: normal; line-height: 1.5; overflow-wrap: anywhere; }

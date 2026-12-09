@@ -3,7 +3,7 @@ const CACHE = "sanad-v1.9.23";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
-  "vendor/ai.bundle.js", "vendor/export.bundle.js", "js/ocr.js", "js/classify.js", "js/fines.js", "js/annexmap.js",
+  "vendor/ai.bundle.js", "vendor/export.bundle.js", "js/ocr.js", "js/classify.js", "js/fines.js", "js/annexmap.js", "js/dialect.js",
   "vendor/tesseract/tesseract.esm.min.js", "vendor/tesseract/worker.min.js", "vendor/tesseract/lang/ara.traineddata.gz.b64.txt", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "vendor/mammoth.browser.min.js", "vendor/qrcode.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
   "data/library.json", "fonts/majalla.ttf", "fonts/khalid-art.ttf", "img/letterhead.png",
