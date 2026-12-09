@@ -2051,11 +2051,13 @@ function quizBegin() {
 }
 // الفقرة الأقرب إلى السؤال داخل المادة (مثل 2/12) بدل أول المادة دائماً
 function qzPickClause(text, question) {
-  const norm = (t) => t.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
-  const qw = new Set(norm(question).split(/[\s،؟?.,!()]+/).filter((w) => w.length >= 3));
+  // مقارنة بالجذر: تُحذف «ال» و«و» من أول الكلمة، ويُقارن أول أربعة أحرف
+  const root = (w) => { let x = w.replace(/^(وال|بال|لل|ال|و)/, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي"); return x.slice(0, 4); };
+  const words = (t) => t.split(/[\s،؟?.,!()«»"]+/).filter((w) => w.length >= 3).map(root);
+  const qw = new Set(words(question));
   const parts = String(text).split(/\s(?=\d+\/\d+\s)/);
   let best = parts[0], score = 0;
-  for (const p of parts) { const s2 = norm(p).split(/[\s،؟?.,!()]+/).filter((w) => qw.has(w)).length; if (s2 > score) { score = s2; best = p; } }
+  for (const p of parts) { const sc = new Set(words(p).filter((w) => qw.has(w))).size; if (sc > score) { score = sc; best = p; } }
   return best;
 }
 function quizDraw() {
