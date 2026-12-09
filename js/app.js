@@ -6,6 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { dialect } from "./dialect.js";
 import { SCENES } from "./train.js";
+import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.23";
@@ -1343,21 +1344,25 @@ function qsExpand(q) {
   }
   return { q: x, targets, soft, drop };
 }
+// منطق المساعد السريع نفسه (يستخدمه «حاورني» أيضاً)
+function qsCompute(q0, scope = null, n = 4) {
+  const q = state.index.correct(dialect(q0));
+  const qx = qsExpand(q);
+  const list = quickResults(qx.q, 12, scope).filter((o) => !qx.drop.has(o.a.docId + ":" + o.a.num));
+  for (const id of [...qx.targets, ...qx.soft]) {
+    const [d, k] = id.split(":"), a0 = artBy(d, k), a = a0 && (!scope || scope.has(a0.docId)) ? a0 : null;
+    if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
+  }
+  return { q, top: quickRank(qx.q, list, n, qx.targets, !!scope) };
+}
 let qsTimer = null;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
   // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
-  const q = state.index.correct(dialect(q0));
-  state.qsQuery = q;
-  const qx = qsExpand(q), scope = QS.get();
-  const list = quickResults(qx.q, 12, scope).filter((o) => !qx.drop.has(o.a.docId + ":" + o.a.num));
-  for (const id of [...qx.targets, ...qx.soft]) {
-    const [d, n] = id.split(":"), a0 = artBy(d, n), a = a0 && (!scope || scope.has(a0.docId)) ? a0 : null;
-    if (a && !list.some((o) => o.a.id === a.id)) list.push({ a, tag: "مادة أساسية" });
-  }
-  state.qs = quickRank(qx.q, list, 4, qx.targets, !!scope);
+  const scope = QS.get(), { q, top } = qsCompute(q0, scope, 4);
+  state.qsQuery = q; state.qs = top;
   state.qsTerms = tokenize(q).filter((t) => t.length >= 3);
   const fix = q !== q0 ? `<p class="hint qs-fix">بحثتُ عن: <b>${esc(q)}</b></p>` : "";
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
@@ -1488,8 +1493,8 @@ function sheetParas(text, ctx, hint) {
   return ps.map((p, i) => `<p>${i === bi ? `<mark>${esc(p)}</mark>` : esc(p)}</p>`).join("");
 }
 const arNum = (n) => Number(n).toLocaleString("ar-SA-u-nu-arab");
-function openSheet(a, terms, hint) {
-  const d = state.docs.get(a.docId), ctx = $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
+function openSheet(a, terms, hint, ctx0) {
+  const d = state.docs.get(a.docId), ctx = ctx0 || $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
   const pen = sheetPenalty(a, ctx);
   const hijri = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   $("#sheet").innerHTML = `
@@ -2767,7 +2772,7 @@ function trDraw() {
   if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div></div><div id="tr-card" class="tr-card"></div>`;
   $("#tr-n").textContent = `فحصت ${done} من ${spots.length}`; $("#tr-bar").style.width = (done / spots.length * 100) + "%";
   $("#tr-spots").innerHTML = spots.map((p, i) => { const s = TR.st[i]; if (s === "skip") return "";
-    return `<button type="button" class="tr-hs ${s ? (s.ok ? "ok" : "no") + (s.bad ? " bad" : " fine") : "q"}${TR.cur === i ? " cur" : ""}" data-i="${i}" style="left:${(p.x / 366 * 100).toFixed(2)}%;top:${(p.y / 300 * 100).toFixed(2)}%" aria-label="${esc(p.t)}">${s ? (s.bad ? "!" : "✓") : "?"}</button>`; }).join("");
+    return `<button type="button" class="tr-hs ${s ? (s.ok ? "ok" : "no") + (s.bad ? " bad" : " fine") : "q"}${TR.cur === i ? " cur" : ""}" data-i="${i}" style="left:${(p.x / (sc.w || 366) * 100).toFixed(2)}%;top:${(p.y / (sc.h || 300) * 100).toFixed(2)}%" aria-label="${esc(p.t)}">${s ? (s.bad ? "!" : "✓") : "?"}</button>`; }).join("");
   if (TR.cur == null) $("#tr-card").innerHTML = done === spots.length ? trSummary() : `<p class="hint tr-tip">اضغط على أي علامة <b>؟</b> في المشهد لتفحصها.</p>`;
 }
 function trOpenSpot(i) {
@@ -2923,3 +2928,98 @@ $("#kit-body").addEventListener("click", (e) => {
   $("#kit").close(); show("tayyeef"); $("#btn-search").click();
   selectOnly(it.ks); toast("حُدّدت مواد الحالة — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
 });
+
+/* ---------------- «حاورني»: محادثة بدون إنترنت ---------------- */
+const CH = { log: [], last: null, list: [], idx: 0, q: "" };
+const chBox = () => $("#ch-log");
+function chAdd(who, html, chips) {
+  const el = document.createElement("div"); el.className = "ch-msg " + who;
+  el.innerHTML = `<div class="ch-b">${html}</div>` + (chips?.length ? `<div class="ch-chips">${chips.map((c) => `<button type="button" data-q="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : "");
+  chBox().appendChild(el); requestAnimationFrame(() => { chBox().scrollTop = chBox().scrollHeight; });
+  return el;
+}
+const chText = (t) => esc(t).replace(/\n/g, "<br>");
+// جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة — وأزرار المتابعة
+function chArticle(o, intro) {
+  const a = o.a, d = state.docs.get(a.docId), pen = sheetPenalty(a, CH.q);
+  const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), 220);
+  CH.last = o;
+  const el = chAdd("bot", `${intro ? `<p>${esc(intro)}</p>` : ""}<div class="ch-art"><b>${esc(quickLabel(o))}</b><small>${esc(d?.title || "")}</small>
+    <p>${highlight(esc(ex), tokenize(CH.q).filter((t) => t.length >= 3))}</p>
+    ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : ""}
+    <div class="ch-acts"><button type="button" data-a="full">النص كاملاً</button><button type="button" data-a="sheet">ورقة المادة</button><button type="button" data-a="tay">للتكييف</button></div></div>`,
+    [pen ? "وش العقوبة بالتفصيل؟" : null, CH.list.length > CH.idx + 1 ? "فيه مادة ثانية؟" : null].filter(Boolean));
+  el.querySelector(".ch-acts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) chDo(b.dataset.a, o); });
+}
+function chDo(k, o = CH.last) {
+  if (!o && k !== "next") return chAdd("bot", "ما عندي مادة سابقة نتكلم عنها 🙂 اكتب الواقعة أول.");
+  if (k === "full") return openArticle(o.a, null, tokenize(CH.q).filter((t) => t.length >= 3), o.clause?.text);
+  if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
+  if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
+  if (k === "penalty") {
+    const pen = sheetPenalty(o.a, CH.q);
+    if (!pen && o.a.docId.startsWith("annex")) {
+      const ph = /صيدل/.test(CH.q);
+      return chAdd("bot", `<p>${esc(articleLabel(o.a))} من ${esc(state.docs.get(o.a.docId)?.title || "المرفقات")} — والمرفقات أدلة واشتراطات ليس فيها عقوبة بنصّها.</p><p>ومخالفتها تُكيَّف غالباً على ${ph ? "<b>نظام المنشآت الصيدلانية (م37)</b>: غرامة حتى 100 ألف ريال، أو الإنذار، أو الإغلاق حتى 60 يوماً" : "<b>نظام المؤسسات الصحية الخاصة (م21)</b>: غرامة 10 – 100 ألف ريال، أو الإغلاق حتى 60 يوماً، أو سحب الترخيص"}.</p><p class="ch-note">للاسترشاد — التكييف والتقدير للجنة المختصة.</p>`, ["احسب الغرامة"]);
+    }
+    if (!pen) return chAdd("bot", `${esc(articleLabel(o.a))} ما لها عقوبة مباشرة (تعريفات أو إجراءات أو أحكام عامة). جرّب تسأل عن المخالفة نفسها.`);
+    return chAdd("bot", `<p><b>عقوبة مخالفة ${esc(articleLabel(o.a))}</b> — ${esc(pen.v.src)}</p><div class="ch-pen">${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<p class="ch-note">• ${esc(x)}</p>`).join("")}<p class="ch-note">للاسترشاد — التقدير للجنة المختصة.</p>`, ["احسب الغرامة", "ورقة المادة"]);
+  }
+  if (k === "next") {
+    if (CH.idx + 1 >= CH.list.length) return chAdd("bot", "هذي أقرب المواد اللي لقيتها 🤔 وصّف الواقعة بتفصيل أكثر وأدوّر لك من جديد.");
+    CH.idx++; return chArticle(CH.list[CH.idx], "وهذي مادة ثانية لها علاقة:");
+  }
+  if (k === "tayyeef") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
+}
+const CH_OPEN = {
+  fines: () => show("fines"), quiz: () => quizStart(), chk: () => chkOpen(), kit: () => kitOpen(),
+  cam: () => { $("#cam").showModal(); camRender(); }, train: () => { trHome(); $("#train").showModal(); },
+  library: () => show("library"), tayyeef: () => show("tayyeef"),
+};
+function chSearch(text, intro) {
+  const { q, top } = qsCompute(text, null, 4);
+  CH.q = q; CH.list = top; CH.idx = 0;
+  if (!top.length) return chAdd("bot", "ما لقيت مادة تطابق 🤔 جرّب توصف المخالفة بكلمات ثانية، مثل:", ["ممرضة تعمل بدون ترخيص", "صيدلية بدون صيدلي", "نفايات طبية مع العادية"]);
+  chArticle(top[0], intro || (q !== text.trim() ? `فهمت قصدك: «${q}» — وهذي المادة المنطبقة:` : "المادة المنطبقة:"));
+}
+function chRef(r) {
+  const fam = r.hint ? [r.hint] : ["phi", "hp", "pharm"];
+  const docs = fam.flatMap((f) => r.reg ? ["reg-" + f] : r.hint ? ["law-" + f] : ["law-" + f, "reg-" + f]);
+  const hits = docs.map((d) => artBy(d, String(r.num))).filter(Boolean);
+  if (!hits.length) return false;
+  if (hits.length > 1) {
+    chAdd("bot", `المادة ${arNum(r.num)} موجودة في أكثر من نظام، أي واحد تقصد؟`, hits.map((a) => `المادة ${r.num} من ${a.docId.startsWith("reg") ? "لائحة" : "نظام"} ${{ phi: "المؤسسات الصحية الخاصة", hp: "المهن الصحية", pharm: "المنشآت الصيدلانية" }[a.docId.split("-")[1]]}`));
+    return true;
+  }
+  CH.q = ""; CH.list = [{ a: hits[0] }]; CH.idx = 0;
+  chArticle({ a: hits[0] }, "تفضّل:");
+  return true;
+}
+function chSend(raw) {
+  const text = String(raw || "").trim(); if (!text) return;
+  chAdd("me", chText(text)); $("#ch-input").value = "";
+  if (!state.articles.length) return chAdd("bot", "المكتبة ما تحمّلت للحين، لحظات وأرجع لك ⏳");
+  const g = guard(text); if (g) return chAdd("bot", chText(g));
+  const am = ambiguous(text); if (am) return chAdd("bot", chText(am.reply), am.chips);
+  let k = follow(text), tk = talk(text);
+  if (tk?.act) k = null; else if (k) tk = null;
+  if (tk) { chAdd("bot", chText(tk.reply), tk.chips); if (tk.act) setTimeout(() => { $("#chat").close(); CH_OPEN[tk.act]?.(); }, 650); return; }
+  if (/^احسب الغرامه?$/.test(text.replace(/ة/g, "ه"))) { $("#chat").close(); return show("fines"); }
+  if (k === "swap" && CH.q) {
+    const fac = text.replace(/^(طيب |و)?(لو|اذا|إذا)( كانت| كان)? /, "").trim();
+    return chSearch(CH.q.replace(/(مستوصف|مجمع طبي|مستشفى|صيدلية|عيادة|مختبر|مركز|منشأة|ممرضة|ممرض|طبيب|صيدلي)/, fac) + (/(مستوصف|مجمع|مستشفى|صيدلي|عيادة|مختبر|مركز|منشأة|ممرض|طبيب)/.test(CH.q) ? "" : " " + fac), `لو كانت ${fac}:`);
+  }
+  if (k && k !== "swap" && (CH.last || k === "next")) return chDo(k);
+  const r = articleRef(text); if (r && chRef(r)) return;
+  if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وأقول لك 🙂");
+  chSearch(text);
+}
+$("#chat-open").addEventListener("click", () => {
+  if (!chBox().children.length) chAdd("bot", chText(greeting()), STARTERS);
+  $("#chat").showModal(); setTimeout(() => $("#ch-input").focus(), 50);
+});
+$("#ch-close").addEventListener("click", () => $("#chat").close());
+$("#ch-form").addEventListener("submit", (e) => { e.preventDefault(); chSend($("#ch-input").value); });
+$("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button"); if (b) chSend(b.dataset.q); });
+$("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chAdd("bot", chText(greeting()), STARTERS); });
+micFor($("#ch-mic"), $("#ch-input"), { onDone: (q) => { if (q.length >= 2) chSend(q); } });

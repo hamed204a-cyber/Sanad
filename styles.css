@@ -1114,7 +1114,7 @@ button:focus-visible, .btn-like:focus-visible, a:focus-visible, summary:focus-vi
 .tr-prog { display: flex; align-items: center; gap: 10px; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
 .tr-prog i { flex: 1; height: 8px; border-radius: 9px; background: var(--line); overflow: hidden; } .tr-prog b { display: block; height: 100%; background: linear-gradient(90deg, var(--brand), var(--brand-2)); transition: width .3s; }
 .tr-scene { position: relative; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 20px -14px rgba(0,0,0,.45); direction: ltr; }
-.tr-scene svg { display: block; width: 100%; height: auto; }
+.tr-scene svg, .tr-scene img { display: block; width: 100%; height: auto; }
 .tr-hs { position: absolute; width: 34px; height: 34px; min-height: 0; padding: 0; margin: 0; border-radius: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; font-weight: 800; font-size: 1rem; line-height: 1; }
 .tr-hs.q { background: rgba(255,255,255,.88); border: 2.5px dashed #0f6e68; color: #0f6e68; animation: trp 1.8s infinite; }
 .tr-hs.bad { background: #c0392b; color: #fff; border: 3px solid #fff; } .tr-hs.fine { background: #3b9a5a; color: #fff; border: 3px solid #fff; }
@@ -1159,3 +1159,33 @@ html[data-theme="light"]:not(.night) .tile-chk .tile-ic { background: #d6f5ee; }
 html[data-theme="light"]:not(.night) .tile-cam .tile-ic { background: #dde7ff; } html[data-theme="light"]:not(.night) .tile-train .tile-ic { background: #ffe0d6; }
 html[data-theme="light"]:not(.night) .tile-quiz { background: linear-gradient(135deg, rgba(255,242,204,.85), rgba(255,255,255,.6)); }
 html[data-theme="light"]:not(.night) .tile-quiz b { color: #8f6516; } html[data-theme="light"]:not(.night) .tile-quiz .tile-art { color: #c0901f; }
+
+/* ---------------- حاورني ---------------- */
+.tile-chat { background: linear-gradient(135deg, #2f6f5e, #4aa186); }
+html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; }
+.chat[open] { display: flex; flex-direction: column; height: min(86vh, 680px); }
+.chat .qz-top { gap: 8px; }
+.ch-clear { margin: 0 auto 0 0; padding: 4px 10px; font-size: .78rem; border-radius: 999px; }
+.ch-log { flex: 1; overflow-y: auto; padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.ch-msg { display: flex; flex-direction: column; max-width: 88%; animation: chIn .18s ease-out; }
+@keyframes chIn { from { opacity: 0; transform: translateY(6px); } }
+.ch-msg.me { align-self: flex-start; }
+.ch-msg.bot { align-self: flex-end; }
+.ch-b { padding: 9px 13px; border-radius: 16px; line-height: 1.75; font-size: .95rem; }
+.ch-b p { margin: 0 0 4px; }
+.ch-msg.me .ch-b { background: var(--brand); color: #fff; border-bottom-right-radius: 5px; }
+.ch-msg.bot .ch-b { background: color-mix(in srgb, var(--ink) 6%, var(--card)); border-bottom-left-radius: 5px; }
+.ch-art { margin-top: 4px; padding: 9px 11px; border-radius: 12px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.ch-art > b { display: block; }
+.ch-art > small { display: block; opacity: .7; font-size: .78rem; margin-bottom: 4px; }
+.ch-art > p { margin: 4px 0; }
+.ch-pen { margin: 6px 0 2px; padding: 6px 9px; border-radius: 9px; background: color-mix(in srgb, #c0392b 10%, transparent); font-size: .88rem; }
+.ch-note { font-size: .84rem; opacity: .85; }
+.ch-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ch-acts button { margin: 0; padding: 4px 10px; font-size: .8rem; border-radius: 999px; }
+.ch-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+.ch-chips button { margin: 0; padding: 5px 11px; font-size: .82rem; border-radius: 999px; background: transparent; border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); color: inherit; }
+.ch-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); align-items: center; }
+.ch-form input { flex: 1; margin: 0; min-width: 0; border-radius: 999px; padding: 10px 14px; }
+.ch-form button { margin: 0; flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; }
+.ch-send { font-size: 1.05rem; transform: scaleX(-1); }
