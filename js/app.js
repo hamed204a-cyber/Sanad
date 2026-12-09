@@ -1625,7 +1625,7 @@ $("#qs-pins").addEventListener("click", (e) => {
 })();
 
 /* ---------------- مشاركة التطبيق برمز QR ---------------- */
-const PUBLIC_URL = "https://hamed204a-cyber.github.io/sanad/";
+const PUBLIC_URL = "https://hamed204a-cyber.github.io/Sanad/";
 function appUrl() {
   const h = location.hostname;
   if (location.protocol === "https:" && !/claude|anthropic|localhost|\.test$/.test(h)) return location.origin + location.pathname.replace(/index\.html$/, "");
