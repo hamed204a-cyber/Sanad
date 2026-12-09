@@ -559,7 +559,7 @@ function startMemo(mode, refs) {
   const facts = $("#facts").value.trim();
   state.memo = { id: uid(), facts, md: "", refs: snapshotRefs(refs), mode, model: mode === "ai" ? settings.model : "", createdAt: Date.now(), saved: false,
     attachments: $("#cmp-attach")?.checked ? state.attachments.slice() : [], category: state.category?.name || "",
-    fac: $("#ty-fac").value.trim(), evidence: [] };
+    ...facMemo(), evidence: [] };
   setEditing(false);
   $("#output-wrap").hidden = false;
   $("#verify").hidden = true;
@@ -816,8 +816,9 @@ $("#btn-save").addEventListener("click", async () => {
   const md = currentMd(); if (!md) return;
   state.memo.saved = true;
   if (state.memo.dupOf) state.memo.facts = $("#facts").value.trim() || state.memo.facts;
-  state.memo.fac = $("#ty-fac").value.trim();
+  Object.assign(state.memo, facMemo());
   await db.put("history", { ...state.memo });
+  if (state.memo.facInfo) facStore(state.memo.facInfo, true);
   if ((state.evidence || []).length && (state.memo.evidence || []).length) { state.evidence = []; evPendingSave(); }
   renderMemo(); toast("تم الحفظ في المحفوظات");
 });
@@ -862,7 +863,7 @@ function buildFinalModel() {
   return {
     title: "مذكرة تكييف نظامي",
     subtitle: org,
-    meta: [["رقم المذكرة", memoNo(m)], ["التاريخ", dateLine(m.createdAt)], ["المنشأة", m.fac || ""], ["تصنيف الموضوع", m.category || ""], ["الموضوع", m.facts.replace(/\s+/g, " ").slice(0, 160) + (m.facts.length > 160 ? "…" : "")]],
+    meta: [["رقم المذكرة", memoNo(m)], ["التاريخ", dateLine(m.createdAt)], ...facMeta(m), ["تصنيف الموضوع", m.category || ""], ["الموضوع", m.facts.replace(/\s+/g, " ").slice(0, 160) + (m.facts.length > 160 ? "…" : "")]],
     md, annex,
     signature: { title: localStorage.getItem("sigTitle") || "", name: author },
     attachments: m.attachments || [],
@@ -1434,7 +1435,7 @@ $("#history").addEventListener("click", async (e) => {
   if (btn.dataset.act === "dup") {
     // نسخة جديدة من مذكرة قديمة: رقم وتاريخ جديدان، وتُفتح للتعديل مباشرة
     state.memo = { ...h, id: uid(), createdAt: Date.now(), saved: false, dupOf: h.id };
-    $("#facts").value = h.facts; $("#ty-fac").value = h.fac || ""; facNote();
+    $("#facts").value = h.facts; facSet(h.facInfo || { name: h.fac }); $("#fac-visit").value = nowLocal(); state.memo.facInfo && (state.memo.facInfo = facGet()); facNote();
     show("tayyeef");
     $("#results-wrap").hidden = true; $("#output-wrap").hidden = false;
     renderMemo(); showVerify(); setEditing(true);
@@ -1443,7 +1444,7 @@ $("#history").addEventListener("click", async (e) => {
     return;
   }
   state.memo = h;
-  $("#facts").value = h.facts; $("#ty-fac").value = h.fac || ""; facNote();
+  $("#facts").value = h.facts; facSet(h.facInfo || { name: h.fac }); facNote();
   show("tayyeef");
   $("#results-wrap").hidden = true;
   $("#output-wrap").hidden = false;
@@ -1474,7 +1475,7 @@ $("#set-save").addEventListener("click", () => {
 $("#set-clear-key").addEventListener("click", () => { localStorage.removeItem("apiKey"); $("#set-key").value = ""; updateAiHint(); toast("تم حذف المفتاح"); });
 
 $("#bk-export").addEventListener("click", async () => {
-  const data = await db.exportAll();
+  const data = await db.exportAll(); data.facilities = FACS;
   const ok = await download(`Sanad-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), "application/json");
   if (ok !== false) { LS.set("sanad-bk-last", Date.now()); bkRemindUi(); }
 });
@@ -1484,6 +1485,7 @@ $("#bk-import").addEventListener("change", async (e) => {
     const data = JSON.parse(await f.text());
     if (data.app !== "tayyeef") throw new Error("ملف غير صالح");
     await db.importAll(data); await loadLibrary();
+    if (Array.isArray(data.facilities)) { for (const f of data.facilities) if (f && (f.name || f.lic) && !FACS.some((x) => facSame(x, f))) FACS.push(f); await db.setMeta("facilities", FACS); facLoad(); }
     $("#bk-status").textContent = `تم الاستيراد: ${data.docs.length} نظام، ${data.articles.length} مادة، ${data.history.length} مذكرة.`;
   } catch (err) { $("#bk-status").textContent = "فشل الاستيراد: " + err.message; }
 });
@@ -1891,6 +1893,7 @@ function recForgot(tab) {
   $("#rec-wipe").onclick = async () => {
     if (!armed) { armed = true; $("#rec-wipe").textContent = "متأكد؟ اضغط مرة ثانية للحذف"; return; }
     for (const h of await db.getAll("history")) await db.del("history", h.id);
+    FACS = []; await db.setMeta("facilities", []).catch(() => {}); facLoad();
     state.evidence = []; await db.setMeta("pendingEvidence", []).catch(() => {}); renderPending?.();
     localStorage.removeItem("sanad-pin"); recClear(); lockClose(); lockUi(); toast("أُزيل الرمز وحُذفت المذكرات المحفوظة", 4000);
   };
@@ -2128,7 +2131,9 @@ const CHK = [
 const CK = { type: null, bad: new Set() };
 try { const o = JSON.parse(sessionStorage.getItem("sanad-chk") || "null"); if (o) { CK.type = o.type; CK.bad = new Set(o.bad); } } catch {}
 const ckSave = () => { try { sessionStorage.setItem("sanad-chk", JSON.stringify({ type: CK.type, bad: [...CK.bad] })); } catch {} };
-function chkOpen() { chkDraw(); if (!$("#chk").open) $("#chk").showModal(); }
+function chkOpen() {
+  if (!CK.type && !CK.bad.size && FAC_CHK[$("#fac-type").value]) { CK.type = FAC_CHK[$("#fac-type").value]; ckSave(); }
+  chkDraw(); if (!$("#chk").open) $("#chk").showModal(); }
 function chkDraw() {
   const T = CHK.find((x) => x.id === CK.type);
   if (!T) {
@@ -2209,25 +2214,128 @@ $("#ev-thumbs")?.addEventListener("click", async (e) => {
 const facNorm = (x) => qsNorm(String(x || "")).replace(/[«»"'()\-_.،,]/g, " ").replace(/\s+/g, " ").trim();
 let facT = 0;
 async function facNote() {
-  const box = $("#ty-fac-note"), q = facNorm($("#ty-fac").value);
-  if (q.length < 3) { box.innerHTML = ""; return; }
-  const cur = state.memo?.id, curDup = state.memo?.dupOf;
-  const all = (await db.getAll("history")).filter((h) => !h.deletedAt && h.fac && h.id !== cur && h.saved !== false);
-  const hits = all.filter((h) => { const f = facNorm(h.fac); return f === q || (q.length >= 4 && (f.includes(q) || q.includes(f))); }).sort((a, b) => b.createdAt - a.createdAt);
+  const box = $("#ty-fac-note"), f = facGet(), q = facNorm(f.name);
+  if (q.length < 3 && !f.lic) { box.innerHTML = ""; return; }
+  const cur = state.memo?.id;
+  const all = (await db.getAll("history")).filter((h) => !h.deletedAt && (h.fac || h.facInfo) && h.id !== cur && h.saved !== false);
+  const hits = all.filter((h) => {
+    const hi = h.facInfo || {};
+    if (f.lic && hi.lic) return hi.lic === f.lic;
+    const n = facNorm(hi.name || h.fac);
+    return q.length >= 3 && !!n && (n === q || (q.length >= 4 && (n.includes(q) || q.includes(n))));
+  }).sort((a, b) => b.createdAt - a.createdAt);
   if (!hits.length) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="fac-hit"><b>⚠ لهذه المنشأة ${hits.length === 1 ? "مذكرة سابقة" : hits.length + " مذكرات سابقة"} في سجلك</b>
     <span>راعِ أحكام تكرار المخالفة عند تقدير العقوبة.</span>
     <ul>${hits.slice(0, 3).map((h) => `<li><button type="button" class="link-btn" data-hist="${esc(h.id)}">${new Date(h.createdAt).toLocaleDateString("ar-SA")} — ${esc(shortTitle(h.category || h.facts.replace(/\s+/g, " "), 60))}</button></li>`).join("")}</ul></div>`;
 }
-$("#ty-fac").addEventListener("input", () => { clearTimeout(facT); facT = setTimeout(facNote, 250); });
 $("#ty-fac-note").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-hist]"); if (!b) return;
   const h = await db.get("history", b.dataset.hist); if (!h) return;
-  state.memo = h; $("#facts").value = h.facts; $("#ty-fac").value = h.fac || "";
+  state.memo = h; $("#facts").value = h.facts; facSet(h.facInfo || { name: h.fac });
   $("#results-wrap").hidden = true; $("#output-wrap").hidden = false;
   setEditing(false); renderMemo(); showVerify(); facNote();
   $("#output-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
 });
+
+/* ---------------- بيانات المنشأة والمنشآت المحفوظة ---------------- */
+const FAC_F = { name: "#ty-fac", type: "#fac-type", lic: "#fac-lic", exp: "#fac-exp", city: "#fac-city", sup: "#fac-sup", visit: "#fac-visit" };
+const FAC_IC = { "مستشفى": "🏨", "مختبر": "🔬", "مركز أشعة": "🩻", "صيدلية": "💊", "مركز مساند": "🩺" };
+const FAC_CHK = { "مجمع طبي": "clinic", "عيادة": "clinic", "مركز مساند": "clinic", "مستشفى": "hosp", "مختبر": "lab", "مركز أشعة": "lab", "صيدلية": "pharm" };
+let FACS = [];
+const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+const facLabel = (f) => f.name || (f.lic ? "ترخيص " + f.lic : "");
+const facLine = (f) => [f.type, f.lic && "ترخيص " + f.lic, f.city].filter(Boolean).join(" · ");
+const facSame = (a, b) => (a.lic && b.lic) ? a.lic === b.lic : !!a.name && facNorm(a.name) === facNorm(b.name);
+const fmtGreg = (d) => new Date(d).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+function facGet() { const o = {}; for (const [k, sel] of Object.entries(FAC_F)) o[k] = $(sel).value.trim(); return o; }
+function facSet(info) { info = info || {}; for (const [k, sel] of Object.entries(FAC_F)) $(sel).value = info[k] || ""; $("#fac-sugg").hidden = true; facUi(); }
+function facMemo() {
+  const f = facGet();
+  if ((f.name || f.lic) && !f.visit) { f.visit = nowLocal(); $("#fac-visit").value = f.visit; }
+  return { fac: facLabel(f), facInfo: f.name || f.lic ? f : null };
+}
+function facMeta(m) {
+  const f = m.facInfo;
+  if (!f) return [["المنشأة", m.fac || ""]];
+  const v = f.visit ? new Date(f.visit) : null;
+  return [["المنشأة", [f.name, f.type && `(${f.type})`].filter(Boolean).join(" ")],
+    ["رقم الترخيص", f.lic ? f.lic + (f.exp ? ` — ينتهي في ${fmtGreg(f.exp)}` : "") : ""],
+    ["الموقع", f.city], ["المشرف الفني / المدير المسؤول", f.sup],
+    ["تاريخ الزيارة", v && !isNaN(v) ? `${dateLine(v.getTime())}، الساعة ${v.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}` : ""]
+  ].filter(([k, x]) => x || k === "المنشأة");
+}
+function facUi() {
+  const f = facGet(), card = $("#fac-card");
+  $("#fac-ic").textContent = FAC_IC[f.type] || "🏥";
+  const ref = (f.visit || nowLocal()).slice(0, 10), expired = !!f.exp && f.exp < ref;
+  const soon = !expired && f.exp && (new Date(f.exp) - new Date(ref)) / 864e5 <= 30;
+  if (f.name || f.lic) {
+    $("#fac-sum").textContent = f.name || "منشأة بدون اسم";
+    $("#fac-sub").textContent = expired ? "⚠ الترخيص منتهي وقت الزيارة" : (facLine(f) || "اضغط لإكمال البيانات");
+  } else { $("#fac-sum").textContent = "بيانات المنشأة"; $("#fac-sub").textContent = "اختياري — تظهر في المذكرة وتُحفظ لزياراتك القادمة"; }
+  card.classList.toggle("filled", !!(f.name || f.lic)); card.classList.toggle("warn", expired);
+  const w = $("#fac-warn");
+  if (expired) {
+    const k = f.type === "صيدلية" ? "law-pharm|2" : "law-phi|4", a = qzArt(k);
+    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهي منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة بدون ترخيص ساري مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: م ${a.num} · ${esc(KIT_DOC[a.docId] || "")}</button>` : ""}</div>`;
+  } else w.innerHTML = soon ? `<div class="fac-soon">⏳ الترخيص ينتهي خلال ${Math.max(0, Math.ceil((new Date(f.exp) - new Date(ref)) / 864e5))} يوماً</div>` : "";
+}
+async function facLoad() { FACS = (await db.getMeta("facilities").catch(() => null)) || []; $("#fac-n").textContent = FACS.length ? `(${FACS.length})` : ""; if (!$("#fac-list").hidden) facListDraw(); }
+async function facStore(f, quiet) {
+  if (!f.name && !f.lic) { if (!quiet) toast("اكتب اسم المنشأة أو رقم ترخيصها أولاً"); return; }
+  const { visit, ...rest } = f;
+  const i = FACS.findIndex((x) => facSame(x, f));
+  const rec = { ...(i >= 0 ? FACS[i] : { id: uid() }), ...rest, lastVisit: visit || (i >= 0 ? FACS[i].lastVisit : ""), updatedAt: Date.now() };
+  if (i >= 0) FACS.splice(i, 1);
+  FACS.unshift(rec);
+  await db.setMeta("facilities", FACS); await facLoad();
+  if (!quiet) toast(i >= 0 ? "حُدّثت بيانات المنشأة المحفوظة" : "حُفظت المنشأة — تطلع لك أول ما تكتب اسمها مرة ثانية", 4000);
+}
+function facPick(id) {
+  const r = FACS.find((x) => x.id === id); if (!r) return;
+  facSet({ ...r, visit: $("#fac-visit").value || nowLocal() });
+  $("#fac-list").hidden = true; facNote(); toast("تعبّت بيانات المنشأة");
+}
+function facSugg(val) {
+  const box = $("#fac-sugg"), q = facNorm(val), raw = String(val || "").trim();
+  if ((q.length < 2 && raw.length < 3) || !FACS.length) { box.hidden = true; return; }
+  const cur = facGet();
+  const hits = FACS.filter((f) => (q.length >= 2 && facNorm(f.name).includes(q)) || (raw.length >= 3 && f.lic && f.lic.includes(raw))).filter((f) => !(facSame(f, cur) && f.type === cur.type && f.city === cur.city)).slice(0, 4);
+  box.hidden = !hits.length;
+  box.innerHTML = `<small>من منشآتك المحفوظة:</small>` + hits.map((f) => `<button type="button" data-fid="${esc(f.id)}"><span class="fs-ic">${FAC_IC[f.type] || "🏥"}</span><span><b>${esc(f.name || "—")}</b><small>${esc(facLine(f))}</small></span></button>`).join("");
+}
+function facListDraw() {
+  const box = $("#fac-list");
+  if (!FACS.length) { box.innerHTML = `<p class="hint">ما فيه منشآت محفوظة بعد. تنحفظ تلقائياً لما تحفظ مذكرة فيها بيانات منشأة، أو بزر «حفظ المنشأة».</p>`; return; }
+  const q = facNorm($("#fac-q")?.value || "");
+  const rows = FACS.filter((f) => !q || facNorm(f.name + " " + f.lic + " " + f.city).includes(q));
+  const keep = $("#fac-q")?.value || "";
+  box.innerHTML = (FACS.length > 4 ? `<input type="search" id="fac-q" placeholder="ابحث في منشآتك" value="${esc(keep)}">` : "") +
+    (rows.length ? rows.map((f) => `<div class="fac-row"><button type="button" class="fac-pick" data-fid="${esc(f.id)}"><span class="fs-ic">${FAC_IC[f.type] || "🏥"}</span><span><b>${esc(f.name || "—")}</b><small>${esc(facLine(f))}${f.lastVisit ? " · آخر زيارة " + new Date(f.lastVisit).toLocaleDateString("ar-SA") : ""}</small></span></button><button type="button" class="fac-del" data-fdel="${esc(f.id)}" aria-label="حذف">🗑</button></div>`).join("") : `<p class="hint">لا نتائج.</p>`);
+  if (keep) { const i = $("#fac-q"); i.focus(); i.setSelectionRange(keep.length, keep.length); }
+}
+$("#fac-head").addEventListener("click", () => {
+  const open = $("#fac-body").hidden;
+  $("#fac-body").hidden = !open; $("#fac-head").setAttribute("aria-expanded", String(open)); $("#fac-card").classList.toggle("open", open);
+  if (open && !$("#fac-visit").value) $("#fac-visit").value = nowLocal();
+  if (open) facUi();
+});
+for (const sel of Object.values(FAC_F)) $(sel).addEventListener("input", () => { facUi(); clearTimeout(facT); facT = setTimeout(facNote, 250); });
+$("#ty-fac").addEventListener("input", (e) => facSugg(e.target.value));
+$("#fac-lic").addEventListener("input", (e) => facSugg(e.target.value));
+$("#fac-sugg").addEventListener("click", (e) => { const b = e.target.closest("[data-fid]"); if (b) facPick(b.dataset.fid); });
+$("#fac-warn").addEventListener("click", (e) => { const b = e.target.closest("[data-fart]"); if (b) openArticle(qzArt(b.dataset.fart)); });
+$("#fac-save").addEventListener("click", () => facStore(facGet()));
+$("#fac-clear").addEventListener("click", () => { facSet({}); $("#fac-visit").value = nowLocal(); facNote(); });
+$("#fac-mine").addEventListener("click", () => { const l = $("#fac-list"); l.hidden = !l.hidden; if (!l.hidden) facListDraw(); });
+$("#fac-list").addEventListener("input", (e) => { if (e.target.id === "fac-q") facListDraw(); });
+$("#fac-list").addEventListener("click", async (e) => {
+  const d = e.target.closest("[data-fdel]");
+  if (d) { if (!(await askConfirm("حذف هذه المنشأة من محفوظاتك؟ المذكرات السابقة ما تتأثر."))) return; FACS = FACS.filter((x) => x.id !== d.dataset.fdel); await db.setMeta("facilities", FACS); return facLoad(); }
+  const p = e.target.closest("[data-fid]"); if (p) facPick(p.dataset.fid);
+});
+facLoad();
 
 /* ---------------- تكبير نص المادة ---------------- */
 const artFs = () => Math.min(1.8, Math.max(0.8, +LS.get("sanad-artfs", 1) || 1));

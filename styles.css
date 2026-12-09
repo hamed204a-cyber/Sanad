@@ -961,3 +961,41 @@ html, body { overflow-x: clip; }
 #ds-scope-panel .sc-wide, #qs-scope-panel .sc-wide { padding: 6px 10px !important; }
 #ds-scope-panel .sc-wide b, #qs-scope-panel .sc-wide b { font-size: .8rem !important; }
 #ds-scope-panel .sc-wide small, #qs-scope-panel .sc-wide small { font-size: .66rem !important; font-family: inherit; font-weight: 400 !important; }
+
+/* ---------- بيانات المنشأة ---------- */
+.fac-card { margin: 10px 0 8px; border: 1px solid var(--line, #d6e3e1); border-radius: 14px; background: var(--card); overflow: hidden; }
+.fac-card.filled { border-color: color-mix(in srgb, var(--brand) 45%, transparent); }
+.fac-card.warn { border-color: color-mix(in srgb, #d93b3b 55%, transparent); }
+.fac-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; text-align: start; }
+.fac-head:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.fac-ic { font-size: 1.35rem; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: var(--brand-soft); flex: none; }
+.fac-sum { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fac-sum b { font-size: .95rem; color: var(--brand); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fac-sum small { font-size: .74rem; color: var(--muted, #6b7c7a); white-space: normal; line-height: 1.4; }
+.fac-card.warn .fac-sum small { color: #b52e2e; font-weight: 700; }
+.fac-arr { color: var(--brand); transition: transform .2s; }
+.fac-card.open .fac-arr { transform: rotate(180deg); }
+.fac-body { padding: 4px 12px 12px; border-top: 1px dashed var(--line, #d6e3e1); }
+.fac-f { display: flex; flex-direction: column; gap: 3px; font-size: .78rem; font-weight: 700; color: var(--muted, #5d6f6d); margin: 8px 0 0; min-width: 0; }
+.fac-f input, .fac-f select { width: 100%; margin: 0; min-width: 0; font-weight: 400; }
+.fac-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
+.fac-sugg { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; padding: 6px; border-radius: 12px; background: var(--brand-soft); }
+.fac-sugg > small { font-size: .72rem; color: var(--muted, #5d6f6d); padding: 0 4px; }
+.fac-sugg button, .fac-pick { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; background: var(--card); cursor: pointer; text-align: start; width: 100%; }
+.fac-sugg button span:last-child, .fac-pick span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.fac-sugg b, .fac-pick b { font-size: .86rem; }
+.fac-sugg small, .fac-pick small { font-size: .72rem; color: var(--muted, #6b7c7a); white-space: normal; }
+.fs-ic { font-size: 1.15rem; flex: none; }
+.fac-exp { margin-top: 10px; padding: 9px 11px; border-radius: 12px; background: color-mix(in srgb, #d93b3b 9%, var(--card)); border: 1px solid color-mix(in srgb, #d93b3b 35%, transparent); font-size: .82rem; display: flex; flex-direction: column; gap: 3px; }
+.fac-exp b { color: #b52e2e; }
+.fac-exp .link-btn { text-align: start; padding: 2px 0; white-space: normal; }
+.fac-soon { margin-top: 10px; padding: 7px 11px; border-radius: 12px; background: color-mix(in srgb, #e6a23c 14%, var(--card)); font-size: .8rem; font-weight: 700; color: #8a5a00; }
+.fac-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.fac-acts button { margin: 0; min-height: 0; padding: 8px 4px; font-size: .78rem; white-space: normal; line-height: 1.3; border-radius: 10px; }
+.fac-list { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; max-height: 280px; overflow: auto; }
+.fac-list input[type=search] { width: 100%; margin: 0 0 2px; }
+.fac-row { display: flex; gap: 6px; align-items: stretch; border: 1px solid var(--line, #d6e3e1); border-radius: 10px; }
+.fac-del { margin: 0; min-height: 0; padding: 0 10px; border: 0; background: none; font-size: 1rem; flex: none; }
+#ty-fac-note:empty { display: none; }
+#ty-fac-note .fac-hit { margin: 0 10px 10px; }
+.fac-sugg[hidden], .fac-list[hidden] { display: none !important; }

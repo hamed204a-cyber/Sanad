@@ -152,7 +152,25 @@
         <div class="row wrap"><button id="cmp-read" class="primary">قراءة الشكوى وتصنيفها</button><button id="cmp-clear">إزالة الشكوى</button></div>
         <p id="cmp-status" class="hint"></p>
       </div>
-      <div class="fac-wrap"><input id="ty-fac" type="text" autocomplete="off" placeholder="اسم المنشأة أو رقم ترخيصها (اختياري)"><div id="ty-fac-note"></div></div>
+      <div class="fac-card" id="fac-card">
+        <button type="button" id="fac-head" class="fac-head" aria-expanded="false" aria-controls="fac-body"><span class="fac-ic" id="fac-ic" aria-hidden="true">🏥</span><span class="fac-sum"><b id="fac-sum">بيانات المنشأة</b><small id="fac-sub">اختياري — تظهر في المذكرة وتُحفظ لزياراتك القادمة</small></span><span class="fac-arr" aria-hidden="true">▾</span></button>
+        <div id="fac-body" class="fac-body" hidden>
+          <label class="fac-f fac-name">اسم المنشأة<input id="ty-fac" type="text" autocomplete="off" placeholder="اكتب أول حروف الاسم أو رقم الترخيص"></label>
+          <div id="fac-sugg" class="fac-sugg" hidden></div>
+          <div class="fac-grid">
+            <label class="fac-f">نوع المنشأة<select id="fac-type"><option value="">— اختر —</option><option>مجمع طبي</option><option>عيادة</option><option>مستشفى</option><option>مختبر</option><option>مركز أشعة</option><option>صيدلية</option><option>مركز مساند</option></select></label>
+            <label class="fac-f">رقم الترخيص<input id="fac-lic" type="text" inputmode="numeric" autocomplete="off"></label>
+            <label class="fac-f">انتهاء الترخيص<input id="fac-exp" type="date"></label>
+            <label class="fac-f">المدينة / الحي<input id="fac-city" type="text" autocomplete="off"></label>
+            <label class="fac-f">المشرف الفني / المدير المسؤول<input id="fac-sup" type="text" autocomplete="off" placeholder="اختياري"></label>
+            <label class="fac-f">تاريخ ووقت الزيارة<input id="fac-visit" type="datetime-local"></label>
+          </div>
+          <div id="fac-warn"></div>
+          <div class="fac-acts"><button type="button" id="fac-save">💾 حفظ المنشأة</button><button type="button" id="fac-mine">📋 منشآتي <span id="fac-n"></span></button><button type="button" id="fac-clear">مسح الحقول</button></div>
+          <div id="fac-list" class="fac-list" hidden></div>
+        </div>
+        <div id="ty-fac-note"></div>
+      </div>
       <div class="facts-wrap"><textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea><button type="button" id="facts-mic" class="facts-mic" aria-label="الكتابة بالصوت" title="الكتابة بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>اكتب بالصوت</span></button></div>
       <div class="qs-scope ds-scope">
         <button type="button" id="ds-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
