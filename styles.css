@@ -1425,3 +1425,7 @@ html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-co
 .tr-path li.on::marker { color: var(--brand); }
 .tr-path p { margin: 4px 0; }
 .tr-src { margin-inline-start: 4px; padding: 1px 8px; border-radius: 999px; font-size: .82rem; border: 1px solid var(--line, #ccc); background: transparent; color: var(--brand); cursor: pointer; }
+
+.off-st { line-height: 1.9; margin: 4px 0 10px; }
+.off-st .ok { color: #1f8a4c; } .off-st .no { color: #b5551d; }
+:root.night .off-st .ok, :root.dark .off-st .ok { color: #5fd08d; }

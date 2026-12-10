@@ -29,3 +29,21 @@ self.addEventListener("fetch", (e) => {
     return r;
   })).catch(() => (e.request.mode === "navigate" ? caches.match("index.html") : Response.error())));
 });
+
+// حالة الجاهزية بدون إنترنت: كم ملفاً من ملفات التطبيق محفوظ على الجهاز، وإعادة تحميل الناقص أو الكل عند الطلب
+async function offlineStatus() {
+  const c = await caches.open(CACHE);
+  const miss = [];
+  for (const u of SHELL) if (!(await c.match(u, { ignoreSearch: true }))) miss.push(u);
+  return { t: "offline-status", cache: CACHE, total: SHELL.length, have: SHELL.length - miss.length, miss };
+}
+self.addEventListener("message", (e) => {
+  const d = e.data || {}, reply = (x) => (e.ports && e.ports[0] ? e.ports[0].postMessage(x) : e.source && e.source.postMessage(x));
+  if (d.t === "offline-status") e.waitUntil(offlineStatus().then(reply));
+  else if (d.t === "offline-refill") e.waitUntil(caches.open(CACHE).then(async (c) => {
+    // ملف ملف حتى لا يُفشل ملفٌ واحد تعذّر تحميله تحميلَ البقية
+    let failed = 0;
+    for (const u of SHELL) { try { const r = await fetch(new Request(u, { cache: "reload" })); if (r.ok) await c.put(u, r); else failed++; } catch { failed++; } }
+    return { ...(await offlineStatus()), failed };
+  }).then(reply));
+});

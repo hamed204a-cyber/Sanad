@@ -101,10 +101,45 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 
 function updateNet() {
   const on = navigator.onLine;
-  const n = $("#net");
-  n.textContent = on ? "متصل" : "بدون إنترنت";
+  const n = $("#net"), r = OFF.st;
+  const ready = r && r.have === r.total;
+  n.textContent = (on ? "متصل" : "بدون إنترنت") + (ready ? " · جاهز ✓" : r && !on ? " · ناقص" : "");
+  n.title = ready ? "التطبيق محفوظ كاملاً على الجهاز ويعمل بدون إنترنت" : r ? `محفوظ ${r.have} من ${r.total} ملف — افتح الإعدادات لإكمال التحميل` : "حالة الاتصال";
   n.classList.toggle("off", !on);
   updateAiHint();
+  offlineCard();
+}
+/* ---- الجاهزية بدون إنترنت: يسأل ملف الخدمة كم ملفاً من ملفات التطبيق محفوظ على الجهاز ---- */
+const OFF = { st: null, busy: false, tries: 0 };
+function swAsk(t) {
+  if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+  return navigator.serviceWorker.ready.then((reg) => new Promise((res) => {
+    const w = navigator.serviceWorker.controller || reg.active; if (!w) return res(null);
+    const ch = new MessageChannel(); const tm = setTimeout(() => res(null), t === "offline-refill" ? 180000 : 8000);
+    ch.port1.onmessage = (e) => { clearTimeout(tm); res(e.data); };
+    w.postMessage({ t }, [ch.port2]);
+  })).catch(() => null);
+}
+async function offlineCheck() {
+  const r = await swAsk("offline-status"); if (!r) return;
+  OFF.st = r; updateNet();
+  // أول تثبيت: الملفات تُحفظ في الخلفية، فيُعاد الفحص حتى تكتمل
+  if (r.have < r.total && navigator.onLine && OFF.tries++ < 6) setTimeout(offlineCheck, 5000);
+}
+const fmtMB = (b) => (b / 1048576).toLocaleString("en-US", { maximumFractionDigits: 1 }) + " ميجابايت";
+async function offlineCard() {
+  const el = $("#off-status"); if (!el) return;
+  const r = OFF.st, btn = $("#off-refill");
+  el.innerHTML = !r ? "جاري فحص الملفات المحفوظة…" : r.have === r.total
+    ? `<b class="ok">✓ جاهز للعمل بدون إنترنت</b><br>كل ملفات التطبيق محفوظة على الجهاز (${r.total} ملف)، ومعها المكتبة وصور التدريب.`
+    : `<b class="no">⚠ محفوظ ${r.have} من ${r.total} ملف</b><br>اتصل بالإنترنت واضغط «إعادة تحميل ملفات التطبيق» قبل الخروج للميدان.`;
+  btn.disabled = OFF.busy || !navigator.onLine;
+  btn.textContent = OFF.busy ? "جاري التحميل…" : "إعادة تحميل ملفات التطبيق";
+  const sz = $("#off-size"); if (!sz || !navigator.storage?.estimate) return;
+  try {
+    const [e, p] = await Promise.all([navigator.storage.estimate(), navigator.storage.persisted?.() ?? false]);
+    sz.textContent = `المساحة المستخدمة: ${fmtMB(e.usage || 0)}${e.quota ? ` من ${fmtMB(e.quota)} متاحة للتطبيق` : ""}. ${p ? "البيانات محمية من المسح التلقائي." : "قد يمسح المتصفح البيانات إذا امتلأت مساحة الجهاز — ثبّت التطبيق على الشاشة الرئيسية لحمايتها، واحتفظ بنسخة احتياطية."}`;
+  } catch {}
 }
 window.addEventListener("online", updateNet);
 window.addEventListener("offline", updateNet);
@@ -1822,7 +1857,16 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
       reloaded = true; toast("تم تحديث التطبيق"); setTimeout(() => location.reload(), 600);
     });
     navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
-  }
+    offlineCheck();
+    window.addEventListener("online", offlineCheck);
+    $("#off-refill").addEventListener("click", async () => {
+      if (OFF.busy) return; OFF.busy = true; offlineCard();
+      const r = await swAsk("offline-refill"); OFF.busy = false;
+      if (r) { OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات — التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف — حاول مرة ثانية`, 4000); }
+      else toast("تعذّر الوصول لملف الخدمة — أعد فتح التطبيق وحاول مرة ثانية", 4000);
+      updateNet();
+    });
+  } else { const c = $("#off-card"); if (c) c.hidden = true; }
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   // الخط المضمّن في التطبيق يُفعَّل دائماً (ومنه يُصدَّر PDF بالخط نفسه)، والخط الذي يختاره المستخدم يحل محله
   db.getMeta("fontData").then((b) => b || fetch("fonts/majalla.ttf").then((r) => (r.ok ? r.arrayBuffer() : null))).then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
@@ -2370,13 +2414,17 @@ function qzPickClause(text, question, penalty = false) {
   // مادة مقسّمة إلى فقرات مرقّمة (1/8، 2/8): تُعرض الفقرة الأقرب كاملة
   if (/(^|\s)\d+\/\d+\s/.test(flat)) { const parts = flat.split(/\s(?=\d+\/\d+\s)/); return head(parts) || parts[best(parts)[0]]; }
   // وإلا فالبنود (أ- ب- / 1- 2-): يُعرض البند الأقرب مسبوقاً بآخر جملة من تمهيده («يحظر على الصيدلي:»)
-  const parts = flat.split(/\s(?=(?:[أ-ي]|\d{1,2})\s?-\s?\S)/);
+  let parts = flat.split(/\s(?=(?:[أ-ي]|\d{1,2})\s?-\s?\S)/);
+  // ترقيم بالنقطة في السياسات (211.1، 1.40) بعد نهاية جملة: كل بند فقرة مستقلة
+  let dotted = false;
+  if (parts.length === 1) { const dp = flat.split(/(?<=[.:؛])\s(?=\d+\.\d+(?:\.\d+)?\s)/); if (dp.length > 2) { parts = dp; dotted = true; } }
   const h = head(parts); if (h) return h;
   const [bi, bs] = best(parts);
   // حكم تتبعه قائمة استثناءات («إلا في الأحوال الآتية») وصلة السؤال بالبنود ضعيفة: يُعرض الحكم وحده لا الاستثناء
   if (bs < 2 && /(إلا|الا) في (الأحوال|الاحوال|الحالات)/.test(parts[0])) return parts[0].replace(/\s*(إلا|الا) في (الأحوال|الاحوال|الحالات) (الآتية|الاتية|التالية)\s*:?$/, ".");
   let lead = "";
-  if (bi > 0) for (let j = bi - 1; j >= 0; j--) if (/:$/.test(parts[j])) { lead = parts[j].split(/(?<=[.،])\s/).pop(); break; }
+  // عنوان الإجراء في السياسات ليس تمهيداً للبند فلا يُسبق به
+  if (bi > 0 && !dotted) for (let j = bi - 1; j >= 0; j--) if (/:$/.test(parts[j])) { lead = parts[j].split(/(?<=[.،])\s/).pop(); break; }
   return (lead ? lead + " " : "") + parts[bi];
 }
 // موضوعات المادة في الاختبار (قد تكون أكثر من موضوع)، ومادتان تشتركان في موضوع لا تكون إحداهما بديلاً خاطئاً للأخرى
