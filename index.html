@@ -16,6 +16,13 @@
 <meta name="apple-mobile-web-app-title" content="سَنَد">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="styles.css">
+<script>/* المظهر المحفوظ يُطبَّق قبل أول رسم للصفحة (لا ومضة بالمظهر الافتراضي عند التحديث) — نفس منطق AP.applyTheme */
+try{var L=localStorage,th=L.getItem("sanad-theme")||"auto",fs=L.getItem("sanad-fs"),nt={};try{nt=JSON.parse(L.getItem("sanad-night")||"{}")}catch(e){}
+var ng=th==="night";if(!ng&&nt.auto){var m=function(s){var a=String(s).split(":");return(+a[0]||0)*60+(+a[1]||0)},d=new Date(),n=d.getHours()*60+d.getMinutes(),f=m(nt.from||"19:00"),t=m(nt.to||"05:00");ng=f===t?false:f<t?n>=f&&n<t:n>=f||n<t}
+var T=ng?"dark":th,h=document.documentElement;h.classList.toggle("night",ng);
+if(T!=="auto")for(var i=0;i<document.styleSheets.length;i++){var R;try{R=document.styleSheets[i].cssRules}catch(e){continue}for(var j=0;j<R.length;j++){var r=R[j];if(r.type!==4||!/prefers-color-scheme:\s*dark/.test(r.media.mediaText))continue;r.__orig=r.media.mediaText;r.media.mediaText=T==="dark"?r.__orig.replace(/\(prefers-color-scheme:\s*dark\)/,"all"):"not all"}}
+var dk=T==="dark"||(T==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);h.style.colorScheme=T==="auto"?"":T;h.dataset.theme=dk?"dark":"light";if(fs)h.style.setProperty("--txt",fs);
+var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#1c1610":dk?"#0f2524":"#00817a"}catch(e){}</script>
 </head>
 <body>
 <header class="topbar">
