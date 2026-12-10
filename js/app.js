@@ -10,6 +10,8 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.31";
+// أيقونة المشاركة المتعارف عليها (ثلاث نقاط موصولة)
+const SHARE_IC = '<svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -701,7 +703,7 @@ $("#fn-basket-items").addEventListener("click", (e) => {
 $("#fn-clear").addEventListener("click", () => { fn.basket = []; localStorage.removeItem("fnBasket"); renderBasket(); });
 $("#fn-copy").addEventListener("click", async () => {
   const txt = basketResults().map((r) => `${r.v.name}: ${fnRange(r)}\n${r.lines.map((l) => "- " + l.trim()).join("\n")}\nالسند: ${r.src}`).join("\n\n") + "\n\n" + $("#fn-total").innerText;
-  try { await navigator.clipboard.writeText(txt); toast("نُسخت"); } catch { toast("تعذر النسخ"); }
+  await copyText(txt, "نُسخت");
 });
 $("#fn-to-memo").addEventListener("click", () => toMemo(basketResults().map(fineMarkdown)));
 function initFine(facts) {
@@ -823,7 +825,7 @@ async function copyPrompt() {
   const text = SYSTEM_PROMPT + "\n\n---\n\n" + buildUserPrompt($("#facts").value.trim(), refs, state.docs);
   state.freeRefs = refs;
   let copied = true;
-  try { await navigator.clipboard.writeText(text); } catch { copied = false; }
+  copied = await clip(text);
   if (!copied) { const ta = $("#paste-result"); $("#paste-wrap").hidden = false; ta.value = text; ta.select(); toast("انسخ النص المحدد يدوياً، ثم امسحه والصق الرد مكانه", 6000); return false; }
   $("#paste-wrap").hidden = false;
   toast("تم نسخ الطلب. الصقه في محادثة Claude المجانية ثم الصق الرد في الخانة أدناه", 5000);
@@ -857,7 +859,7 @@ $("#btn-copy").addEventListener("click", async () => {
   const m = state.memo;
   const model = buildFinalModel();
   const text = plain(model.md).replace(/⟦([^⟧]+)⟧/g, "[$1]") + (model.annex.length ? "\n\nملحق: المقتطفات المنطبقة من المواد المستند إليها\n" + model.annex.map((a) => `\n[${a.n}] ${a.head}\n${a.text}`).join("\n") : "");
-  try { await navigator.clipboard.writeText(text); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
+  await copyText(text);
 });
 
 $("#btn-save").addEventListener("click", async () => {
@@ -1529,7 +1531,7 @@ function runQuick() {
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
-      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share">مشاركة</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
@@ -1565,7 +1567,7 @@ $("#qs-results").addEventListener("click", async (e) => {
   }
   if (b.dataset.act === "copy") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 600);
-    try { await navigator.clipboard.writeText(`${quickLabel(o)}: «${ex}»`); toast("تم النسخ"); } catch { toast("تعذّر النسخ"); }
+    await copyText(`${quickLabel(o)}: «${ex}»`);
     return;
   }
   // نقل البحث إلى صفحة التكييف (خانة الواقعة) مع تحديد هذه المادة
@@ -1600,7 +1602,7 @@ function openArticle(a, docLine, terms, hint, ctx) {
   $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد — الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
-  $("#art-copy").onclick = async () => { try { await navigator.clipboard.writeText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`); toast("تم النسخ"); } catch {} };
+  $("#art-copy").onclick = () => copyText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`);
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
@@ -1891,7 +1893,7 @@ async function shareText(title, text) {
   if (navigator.share) {
     try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === "AbortError") return; }
   }
-  try { await navigator.clipboard.writeText(text); toast("المشاركة غير مدعومة هنا — نُسخ النص لتلصقه"); } catch { toast("تعذّرت المشاركة"); }
+  await copyText(text, "المشاركة غير مدعومة هنا — نُسخ النص لتلصقه");
 }
 
 /* ---------------- المظهر وحجم الخط ---------------- */
@@ -2069,7 +2071,25 @@ if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
 
 /* ---------------- الاستشهاد والنسخ ---------------- */
 function citation(label, text) { return `استناداً إلى ${label}، والتي تنص على: «${text.replace(/\s+/g, " ").trim()}».`; }
-async function copyText(t, ok = "تم النسخ") { try { await navigator.clipboard.writeText(t); toast(ok, 3000); } catch { toast("تعذّر النسخ"); } }
+// النسخ: واجهة الحافظة، ثم الطريقة القديمة (بعض جوالات شاومي والإطارات المضمّنة ترفض الأولى)،
+// وإن تعذّر الاثنان يُعرض النص محدداً في نافذة لينسخه المستخدم بنفسه — لا يضيع الزر أبداً
+async function clip(t) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true; } } catch {}
+  try {
+    const ta = document.createElement("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+    (document.querySelector("dialog[open]") || document.body).appendChild(ta); ta.select(); ta.setSelectionRange(0, t.length);
+    const ok = document.execCommand("copy"); ta.remove(); return ok;
+  } catch { return false; }
+}
+function copyManual(t) {
+  const d = document.createElement("dialog"); d.className = "confirm-dialog copy-dialog";
+  d.innerHTML = `<p>تعذّر النسخ التلقائي على هذا الجهاز — النص محدد، اضغط عليه مطوّلاً واختر «نسخ»:</p><textarea readonly rows="7"></textarea><div class="row"><button class="primary" data-v="1">تم</button></div>`;
+  const ta = d.querySelector("textarea"); ta.value = t;
+  d.addEventListener("click", (e) => { if (e.target.closest("button")) d.close(); });
+  d.addEventListener("close", () => d.remove());
+  document.body.appendChild(d); d.showModal(); ta.focus(); ta.select(); ta.setSelectionRange(0, t.length);
+}
+async function copyText(t, ok = "تم النسخ") { if (await clip(t)) toast(ok, 3000); else copyManual(t); }
 
 /* ---------------- قراءة المادة بالصوت ---------------- */
 const TTS = window.speechSynthesis;
@@ -2427,6 +2447,19 @@ function qzPickClause(text, question, penalty = false) {
   if (bi > 0 && !dotted) for (let j = bi - 1; j >= 0; j--) if (/:$/.test(parts[j])) { lead = parts[j].split(/(?<=[.،])\s/).pop(); break; }
   return (lead ? lead + " " : "") + parts[bi];
 }
+// فقرة أطول من مساحة العرض: تُعرض الجملة الأقرب للسؤال (مقطع بين فواصل) مع ما حولها، لا مطلع الفقرة
+function qzFit(cl, question, max) {
+  const t = String(cl).replace(/\s+/g, " ").trim(); if (t.length <= max) return t;
+  const fr = t.split(/(?<=[،؛.])\s/); if (fr.length < 2) return t;
+  const nrm = (w) => w.replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/^(وال|بال|فال|كال|ولل|لل|ال)/, "").slice(0, 4);
+  const ws = (x) => x.split(/[\s،؟?.,!()«»":؛\-]+/).filter((w) => w.length >= 3).map(nrm);
+  const q = new Set(ws(question)), sc = fr.map((f) => ws(f).filter((w) => q.has(w)).length);
+  let bi = sc.indexOf(Math.max(...sc)); if (sc[bi] === 0) return t;
+  let a = bi, b = bi, len = fr[bi].length;
+  while (b + 1 < fr.length && len + fr[b + 1].length + 1 <= max) len += fr[++b].length + 1;
+  while (a > 0 && len + fr[a - 1].length + 1 <= max) len += fr[--a].length + 1;
+  return (a > 0 ? "… " : "") + fr.slice(a, b + 1).join(" ") + (b < fr.length - 1 ? " …" : "");
+}
 // موضوعات المادة في الاختبار (قد تكون أكثر من موضوع)، ومادتان تشتركان في موضوع لا تكون إحداهما بديلاً خاطئاً للأخرى
 const qzGroups = (k) => [].concat(QZ_GROUP[k] || []);
 const qzSameTopic = (a, b) => qzGroups(a).some((g) => qzGroups(b).includes(g));
@@ -2481,7 +2514,7 @@ $("#qz-body").addEventListener("click", (e) => {
   b.closest(".qz-opts").classList.add("done");
   b.closest(".qz-opts").querySelectorAll("button").forEach((x) => { if (x.dataset.k === it.k) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
   $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(qzLabel(a))}</b>
-    <p>«${esc(qsTidy(qzPickClause(a.text, it.q, qzGroups(it.k).includes("penalty")), 260))}»</p></div>
+    <p>«${esc(qsTidy(qzFit(qzPickClause(a.text, it.q, qzGroups(it.k).includes("penalty")), it.q, 260), 280))}»</p></div>
     <button type="button" id="qz-next" class="primary qz-next">${QZ.i + 1 < QZ.list.length ? "السؤال التالي" : "عرض النتيجة"}</button>`;
   $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
@@ -3608,7 +3641,7 @@ function askSummary() {
     ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة — ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
       return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
       <button type="button" id="ask-tay" class="primary">✍️ أضفها للتكييف كمخالفات</button>
-      <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share">📤 مشاركة</button></div>`
+      <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>`
     : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة — لا توجد ملاحظات.</p>`}
     <div class="ask-row"><button type="button" id="ask-back">→ الرجوع للأسئلة</button><button type="button" id="ask-reset">بدء من جديد</button></div>`;
 }
@@ -3751,7 +3784,7 @@ function exReview() {
     return `<div class="card ex-rv"><p class="ex-rq">${esc(it.q)}</p>
       <div class="tr-v no"><span>✗</span><div>إجابتك: ${a ? esc(qzLabel(qzArt(a))) : "لم تُجب"}</div></div>
       <div class="tr-v ok"><span>✓</span><div>الصحيحة: <button type="button" class="link-btn" data-k="${esc(it.k)}">${esc(qzLabel(c))}</button></div></div>
-      <p class="ex-cl">«${esc(qsTidy(qzPickClause(c.text, it.q, qzGroups(it.k).includes("penalty")), 240))}»</p></div>`; }).join("")}
+      <p class="ex-cl">«${esc(qsTidy(qzFit(qzPickClause(c.text, it.q, qzGroups(it.k).includes("penalty")), it.q, 240), 260))}»</p></div>`; }).join("")}
     <div class="ex-nav"><button type="button" id="ex-back">→ النتيجة</button><button type="button" id="ex-new" class="primary">اختبار جديد</button></div></div>`;
   $("#exam").scrollTop = 0;
 }

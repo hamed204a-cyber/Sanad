@@ -1461,3 +1461,11 @@ button.primary:disabled { filter: grayscale(.4) opacity(.55); box-shadow: none; 
   border: 1px dashed color-mix(in srgb, var(--brand) 50%, transparent); color: inherit; min-height: 0; }
 .ch-chips.ch-navrow { justify-content: flex-start; margin-top: 8px; }
 .tr-eye[hidden] { display: none !important; }
+
+/* مراجعة الأخطاء: اسم المادة الصحيحة يلتف داخل البطاقة ولا يخرج منها */
+.tr-v > div { min-width: 0; }
+.ex-rv .tr-v .link-btn { white-space: normal; text-align: start; padding: 2px 0; font-size: inherit; line-height: 1.7; }
+.copy-dialog textarea { width: 100%; box-sizing: border-box; margin: 8px 0; font: inherit; font-size: .9rem; line-height: 1.7; direction: rtl; user-select: text; -webkit-user-select: text; }
+.ic-share { width: 1.05em; height: 1.05em; vertical-align: -0.15em; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+.ic-btn { min-width: 44px; padding-inline: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.ic-btn .ic-share { width: 1.25em; height: 1.25em; vertical-align: 0; }
