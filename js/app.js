@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { dialect } from "./dialect.js";
 import { SCENES } from "./train.js";
-import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS } from "./chat.js";
+import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.27";
@@ -1226,6 +1226,10 @@ function quickLabel(o) {
 // معانٍ لا تُفهم من الألفاظ وحدها: «يعمل في عيادتين» = العمل في مؤسسة صحية أخرى غير المرخَّص عليها (الندب)
 const QS_PLACES = "(عياد|مستشف|مجمع|مستوصف|منشأ|منشا|مؤسس|مكان|جه|صيدلي|مركز)";
 const QS_EXPAND = [
+  // جهاز التعقيم (الأوتوكلاف) غير موجود/معطّل: نظام مكافحة العدوى (لائحة المؤسسات م3) والدليل الوطني (التعقيم بالبخار ص448) وتجهيزات العيادة (المرفق 2)
+  { re: /(اوتوكلاف|أوتوكلاف|جهاز (ال)?تعقيم|اجهز[هة] (ال)?تعقيم|(ال)?تعقيم (خربان|معطل|متعطل|عطلان|واقف|مو شغال|ما يشتغل))/,
+    add: "التعقيم بالبخار تحت الضغط الأوتوكلاف تعقيم الأدوات نظام مكافحة العدوى",
+    target: [["reg-phi", 3], ["annex-3", 448], ["annex-2", 1, null, "soft"]] },
   // سلامة الحريق: لا نص عقابي خاص في الأنظمة الصحية؛ المرجع اشتراطات السلامة (المرفق 1) وفي غرفة النفايات (المرفق 4 م8)،
   //   وفي المنشآت التي لها مرفق خاص يُقدَّم مرفقها
   { re: /(طفاي|اطفاء|إطفاء|حريق|حرائق|الدفاع المدني|مخرج (ال)?طوارئ|مخارج (ال)?طوارئ|سلم (ال)?طوارئ|خط[ةه] (ال)?[اإ]خلاء|كاشف (ال)?دخان|انذار (ال)?حريق)/,
@@ -3237,7 +3241,8 @@ function chSend(raw) {
   if (k && k !== "swap" && (CH.last || k === "next")) return chDo(k);
   const r = articleRef(text); if (r && chRef(r)) return;
   if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وأقول لك 🙂");
-  chSearch(text);
+  if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة بلهجتك، وأطلع لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
+  chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
 }
 $("#chat-open").addEventListener("click", () => {
   if (!chBox().children.length) chAdd("bot", chText(greeting()), STARTERS);
