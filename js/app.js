@@ -9,7 +9,7 @@ import { SCENES, TR_GUIDE } from "./train.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.29";
+const APP_VERSION = "1.9.30";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -2765,6 +2765,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.30": [
+    ["🧮", "حاسبة الغرامات أرتب", "أزرار التصفية تحت البحث صارت شبكة منتظمة: «الكل» سطر كامل، والباقي عمودين متساويين."],
+  ],
   "1.9.29": [
     ["🏠", "الرئيسية", "التبويب الأول صار «الرئيسية» بدل «بحث»."],
     ["🎯", "مراجعة التدريب كاملة", "راجعنا كل نقاط التدريب: الوصف يطابق الصورة، والحكم واضح، وكل معلومة في حدود نصها، ومراجع أقوى لبعض النقاط."],
