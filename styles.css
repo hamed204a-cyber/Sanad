@@ -1450,3 +1450,14 @@ button.primary:disabled { filter: grayscale(.4) opacity(.55); box-shadow: none; 
   background: var(--brand-soft); color: var(--brand); border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent); box-shadow: none; }
 .fn-groups button:first-child { grid-column: 1 / -1; }
 .fn-groups button.on { background: linear-gradient(115deg, var(--brand), var(--brand-2)); color: #fff; border-color: transparent; box-shadow: inset 0 -2px 0 var(--gold); }
+/* ===== «حاورني»: قائمة الاختيارات ===== */
+.ch-msg.bot:has(.ch-menu) { max-width: 94%; }
+.ch-chips.ch-menu { display: grid; grid-template-columns: 1fr; gap: 6px; justify-content: stretch; }
+.ch-chips.ch-menu .ch-opt { width: 100%; min-height: 42px; padding: 8px 14px; border-radius: 12px; font-size: .92rem; line-height: 1.45;
+  text-align: start; justify-content: flex-start; white-space: normal; background: var(--card); color: var(--ink);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent); }
+.ch-chips.ch-menu .ch-opt:hover, .ch-chips.ch-menu .ch-opt:focus-visible { border-color: var(--brand); background: var(--brand-soft); }
+.ch-chips .ch-nav { font-size: .8rem; padding: 4px 12px; border-radius: 999px; background: transparent; opacity: .85;
+  border: 1px dashed color-mix(in srgb, var(--brand) 50%, transparent); color: inherit; min-height: 0; }
+.ch-chips.ch-navrow { justify-content: flex-start; margin-top: 8px; }
+.tr-eye[hidden] { display: none !important; }

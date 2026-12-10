@@ -3081,6 +3081,8 @@ function trDraw() {
   $("#tr-score").textContent = `⭐ ${TR.score}`;
   const body = $("#tr-body");
   if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div>${sc.note ? `<span class="tr-note">${esc(sc.note)}</span>` : ""}<button type="button" class="tr-eye" aria-pressed="false">إخفاء العلامات</button></div><div id="tr-card" class="tr-card"></div>`;
+  // زر إخفاء العلامات لا معنى له في النظرة الأولى (لا علامات بعد)
+  const eye = body.querySelector(".tr-eye"); if (eye) eye.hidden = TR.verdict === undefined;
   if (TR.verdict === undefined) {
     $("#tr-n").textContent = "نظرة أولى"; $("#tr-bar").style.width = "0%"; $("#tr-spots").innerHTML = "";
     $("#tr-card").innerHTML = `<div class="tr-h">النظرة الأولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
@@ -3318,17 +3320,23 @@ const CH = { log: [], last: null, list: [], idx: 0, q: "" };
 const chBox = () => $("#ch-log");
 function chAdd(who, html, chips) {
   const el = document.createElement("div"); el.className = "ch-msg " + who;
-  el.innerHTML = `<div class="ch-b">${html}</div>` + (chips?.length ? `<div class="ch-chips">${chips.map((c) => `<button type="button" data-q="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : "");
-  chBox().appendChild(el); requestAnimationFrame(() => { chBox().scrollTop = chBox().scrollHeight; });
+  const chip = (c) => typeof c === "string" ? `<button type="button" data-q="${esc(c)}">${esc(c)}</button>` : `<button type="button" class="${c.nav ? "ch-nav" : "ch-opt"}" data-m="${esc(c.m)}">${esc(c.t)}</button>`;
+  const main = (chips || []).filter((c) => !c?.nav), nav = (chips || []).filter((c) => c?.nav);
+  el.innerHTML = `<div class="ch-b">${html}</div>` + (main.length ? `<div class="ch-chips${main.some((c) => typeof c !== "string") ? " ch-menu" : ""}">${main.map(chip).join("")}</div>` : "")
+    + (nav.length ? `<div class="ch-chips ch-navrow">${nav.map(chip).join("")}</div>` : "");
+  chBox().appendChild(el);
+  // رسالة أطول من الشاشة (مثل قائمة الخيارات): يظهر أولها لا آخرها
+  requestAnimationFrame(() => { const b = chBox(), top = el.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop - 8; b.scrollTop = el.offsetHeight > b.clientHeight - 16 ? top : b.scrollHeight; });
   return el;
 }
 const chText = (t) => esc(t).replace(/\n/g, "<br>");
 // جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة — وأزرار المتابعة
-function chArticle(o, intro) {
+function chArticle(o, intro, nav) {
   const a = o.a, d = state.docs.get(a.docId), t = d?.title || "", pen = sheetPenalty(a, CH.q);
-  let ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), 260);
+  // مقتطف مُتحقَّق (من القائمة الموجّهة) يُعرض كما هو مع الكلمات الإنجليزية لأسماء الأجهزة
+  let ex = o.sent?.v ? o.sent.x : qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), o.sent ? 340 : 260);
   // جملة قصيرة مبتورة («يلتزم من ارتكبه بالتعويض») لا تكفي وحدها: يُعرض مطلع المادة الذي يحمل الحكم
-  if (ex.length < 70 && a.text.length > ex.length) ex = qsTidy(a.text, 260);
+  if (!o.sent && ex.length < 70 && a.text.length > ex.length) ex = qsTidy(a.text, 260);
   CH.last = o;
   // العنوان: رقم المادة/البند بخط واضح، واسم النظام مرة واحدة تحته
   const lbl = quickLabel(o), head = t && lbl.endsWith(" من " + t) ? lbl.slice(0, -(t.length + 4)) : lbl;
@@ -3340,7 +3348,7 @@ function chArticle(o, intro) {
     ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
     <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>
     ${rel.length ? `<div class="ch-rel"><small>مواد لها علاقة:</small>${rel.map(({ x, i }) => `<button type="button" data-i="${i}">${esc(articleLabel(x.a))} <span>${esc(state.docs.get(x.a.docId)?.title.replace(/^المرفق \((\d+)\):.*/, "المرفق $1").replace(/^اللائحة التنفيذية لنظام/, "لائحة").slice(0, 34) || "")}</span></button>`).join("")}</div>` : ""}</div>`,
-    [pen ? "وش العقوبة بالتفصيل؟" : annex ? "وش العقوبة؟" : null, base].filter(Boolean));
+    [pen ? "وش العقوبة بالتفصيل؟" : annex ? "وش العقوبة؟" : null, base, ...(nav || [])].filter(Boolean));
   el.querySelector(".ch-acts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) chDo(b.dataset.a, o); });
   el.querySelector(".ch-rel")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; CH.idx = +b.dataset.i; chArticle(CH.list[CH.idx], "تفضّل:"); });
 }
@@ -3409,14 +3417,76 @@ function chSend(raw) {
   if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة، وأطلع لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
   chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
 }
+/* قائمة «حاورني» بالاختيارات: من التحية إلى المادة بضغطات، بدون كتابة.
+   كل نهاية مربوطة بنص مدقق مسبقاً: بنود دليل المفتش (حسب المكان) أو حالات الحقيبة (حسب نوع المخالفة). */
+const CH_HOME = { t: "🏠 البداية", m: "main", nav: true };
+const chBack = (m) => ({ t: "⬅️ رجوع", m, nav: true });
+// مقطع النص حول العبارة المدققة: من بداية جملتها إلى نهايتها
+function chAround(text, f) {
+  const sp = (v) => String(v || "").replace(/[\u200b-\u200f\u0640]/g, "").replace(/[ \t\u00a0]+/g, " ");
+  const t = sp(text), ff = sp(f).trim(); let i = ff ? t.indexOf(ff) : -1;
+  if (i < 0 && ff) { const m = t.match(new RegExp(ff.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"))); if (m) { i = m.index; f = m[0]; } else return null; } else f = ff;
+  if (i < 0) return null;
+  let a = i; while (a > 0 && i - a < 110 && !/[.؛\n]/.test(t[a - 1])) a--;
+  let b = i + f.length; while (b < t.length && b - i < 150 && !/[.؛\n]/.test(t[b])) b++;
+  return t.slice(a, b + 1).replace(/\s+/g, " ").trim();
+}
+function chMenu(m) {
+  const [k, x, y] = m.split(":");
+  if (k === "main") return chAdd("bot", `<p>${esc(greeting())}</p><p>وش تبي أخدمك فيه؟ اختر وأوصّلك خطوة بخطوة:</p>`, [
+    { t: "🔎 عندي سؤال عن مخالفة", m: "q" }, { t: "🧮 أبي أعرف الغرامة", m: "go:fines" }, { t: "⚖️ أبي أكتب مذكرة تكييف", m: "go:tayyeef" },
+    { t: "📋 أبي أجهّز لزيارة", m: "prep" }, { t: "🎯 أبي أتدرب وأختبر نفسي", m: "learn" }, { t: "📚 أبي أدوّر في الأنظمة", m: "go:library" },
+    { t: "✍️ أكتب سؤالي بنفسي", m: "type" }]);
+  if (k === "q") return chAdd("bot", "تمام. تبي نوصل للمادة من وين؟", [{ t: "🏥 حسب المكان اللي أنا فيه", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
+  if (k === "places") return chAdd("bot", "وين أنت الحين؟", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
+  if (k === "p") {
+    const G = TR_GUIDE[x], pl = TR_PLACES.find((g) => g[0] === x); if (!G) return chMenu("places");
+    return chAdd("bot", `<p><b>${esc(pl[1] + " " + pl[2])}</b>: ${esc(G.focus)}</p><p>وش الملاحظة أو الشرط اللي تبي مادته؟</p>`, [...G.items.map(([t], j) => ({ t, m: `i:${x}:${j}` })), chBack("places"), CH_HOME]);
+  }
+  if (k === "i") {
+    const it = TR_GUIDE[x]?.items[+y]; if (!it) return chMenu("places");
+    const r = trRef(it[1]), a = trArt(r); if (!a) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [chBack("p:" + x), CH_HOME]);
+    CH.q = it[0]; CH.list = [{ a }]; CH.idx = 0;
+    const ex = chAround(a.text, r.f);
+    return chArticle({ a, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: "🔁 ملاحظة ثانية هنا", m: "p:" + x, nav: true }, CH_HOME]);
+  }
+  if (k === "kinds") return chAdd("bot", "وش نوع المخالفة؟", [...KIT.map((sec, j) => ({ t: `${sec.ic} ${sec.h}`, m: "k:" + j })), chBack("q"), CH_HOME]);
+  if (k === "k") {
+    const sec = KIT[+x]; if (!sec) return chMenu("kinds");
+    return chAdd("bot", "اختر الحالة الأقرب لملاحظتك:", [...sec.items.map((it, j) => ({ t: `${it.ic || "•"} ${it.t}`, m: `c:${x}:${j}` })), chBack("kinds"), CH_HOME]);
+  }
+  if (k === "c") {
+    const it = KIT[+x]?.items[+y]; if (!it) return chMenu("kinds");
+    const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
+    if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
+    CH.q = it.t; CH.list = list; CH.idx = 0;
+    return chArticle(list[0], it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذي الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة ثانية", m: "k:" + x, nav: true }, CH_HOME]);
+  }
+  if (k === "w") {
+    const it = KIT[+x]?.items[+y]; if (!it) return;
+    const fac = $("#ty-fac").value.trim();
+    $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
+    $("#chat").close(); show("tayyeef"); $("#btn-search").click();
+    selectOnly(it.ks); return toast("حُدّدت مواد الحالة — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
+  }
+  if (k === "prep") return chAdd("bot", "وش تبي تجهّز؟", [{ t: "📋 قائمة الزيارة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
+  if (k === "learn") return chAdd("bot", "كيف تبي تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني سؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
+  if (k === "go") { setTimeout(() => { $("#chat").close(); CH_OPEN[x]?.(); }, 350); return; }
+  if (k === "type") { chAdd("bot", "تفضّل، اكتب الواقعة أو سؤالك تحت 👇 وأطلع لك المادة.", [CH_HOME]); return setTimeout(() => $("#ch-input").focus(), 50); }
+}
+$("#ch-log").addEventListener("click", (e) => {
+  const b = e.target.closest(".ch-chips button[data-m]"); if (!b) return;
+  if (b.dataset.m !== "main" || chBox().children.length > 1) chAdd("me", esc(b.textContent));
+  chMenu(b.dataset.m);
+});
 $("#chat-open").addEventListener("click", () => {
-  if (!chBox().children.length) chAdd("bot", chText(greeting()), STARTERS);
-  $("#chat").showModal(); setTimeout(() => $("#ch-input").focus(), 50);
+  if (!chBox().children.length) chMenu("main");
+  $("#chat").showModal();
 });
 $("#ch-close").addEventListener("click", () => $("#chat").close());
 $("#ch-form").addEventListener("submit", (e) => { e.preventDefault(); chSend($("#ch-input").value); });
-$("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button"); if (b) chSend(b.dataset.q); });
-$("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chAdd("bot", chText(greeting()), STARTERS); });
+$("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button[data-q]"); if (b) chSend(b.dataset.q); });
+$("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chMenu("main"); });
 micFor($("#ch-mic"), $("#ch-input"), { onDone: (q) => { if (q.length >= 2) chSend(q); } });
 
 /* ---------------- أسئلة مساعدة: أسئلة يوجّهها المفتش لمسؤول المنشأة ويقيّم إجابته ← التكييف ---------------- */
