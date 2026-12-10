@@ -1506,13 +1506,27 @@ $("#qs-results").addEventListener("click", async (e) => {
 });
 
 /* ---------------- نافذة المادة ---------------- */
-function openArticle(a, docLine, terms, hint) {
+function openArticle(a, docLine, terms, hint, ctx) {
   if (!a) return;
   stopListen();
   $("#art-title").textContent = articleLabel(a);
   const d = state.docs.get(a.docId);
   $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "");
-  $("#art-text").innerHTML = highlight(esc(a.text), terms || []);
+  // الشاهد: الفقرة الأقرب للواقعة تُعرض أعلى المادة وتُظلَّل في النص، فلا يحتاج المفتش لقراءة المادة كلها
+  const want = hint || (terms || []).join(" "), flat = a.text.replace(/\s+/g, " ").trim();
+  let key = want && flat.length > 260 ? qzPickClause(a.text, want).trim() : "";
+  // فقرة طويلة ببنود مرقّمة (9. …): يُختار البند الأقرب منها
+  if (key.length > 380) { const k2 = qzPickClause(key.replace(/^\d+\/\d+\s+/, "").replace(/(^|\s)(\d{1,2})\.\s/g, "$1$2- "), want).trim(); if (k2.length >= 25 && k2.length < key.length * 0.7) key = k2; }
+  // حكم تتبعه استثناءات («إلا في الأحوال الآتية»): الشاهد هو الحكم نفسه، إلا إذا كانت الواقعة عن الاستثناء (تبليغ، موافقة، أمر قضائي)
+  const exc = flat.slice(0, 400).match(/^(.*?)\s*(?:،\s*)?(?:و?لا يجوز[^.:]*?)?(إلا|الا) في (الأحوال|الاحوال|الحالات) (الآتية|الاتية|التالية)\s*:/);
+  if (exc && !/بل[ّ]?غ|إبلاغ|تبليغ|وافق|موافق|قضائ|اتهام/.test(want.replace(/(دون|بدون) أن [^،.]*/g, " ").replace(/(^|\s)(دون|بدون|بلا|عدم|غير)\s+\S+/g, " "))) key = flat.slice(0, flat.indexOf(":", exc[1].length) + 1).replace(/\s*(إلا|الا) في (الأحوال|الاحوال|الحالات) (الآتية|الاتية|التالية)\s*:$/, ".");
+  // مواد العقوبات وتمهيدات القوائم وحدها لا تصلح شاهداً: تُعرض المادة كاملة
+  if (/^annex/.test(a.docId || "") || /(يعاقب|يُعاقب|العقوب)/.test(key) || /:$/.test(key) || key.length > flat.length * 0.75 || key.length < 25) key = "";
+  $("#art-key").hidden = !key;
+  if (key) $("#art-key-t").innerHTML = highlight(esc(key), terms || []);
+  $("#art-text").innerHTML = key ? sheetParas(a.text, "", key) : highlight(esc(a.text), terms || []);
+  $("#art-text").classList.toggle("paras", !!key);
+  $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد — الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
   $("#art-copy").onclick = async () => { try { await navigator.clipboard.writeText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`); toast("تم النسخ"); } catch {} };
@@ -1520,12 +1534,18 @@ function openArticle(a, docLine, terms, hint) {
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
   $("#art-sheet").hidden = !(a.docId && a.num);
-  $("#art-sheet").onclick = () => openSheet(a, terms, hint);
+  $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx);
   $("#art-dialog").showModal();
   const mk = $("#art-text mark"); $("#art-text").scrollTop = 0;
-  if (mk) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
+  if (mk && !key) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
 }
 $("#art-dialog").addEventListener("close", () => stopListen());
+$("#art-doc").addEventListener("click", (e) => e.currentTarget.classList.toggle("open"));
+$("#art-key-go").addEventListener("click", () => {
+  const mk = $("#art-text mark"), box = $("#art-text"); if (!mk) return;
+  box.scrollTo({ top: Math.max(0, mk.offsetTop - box.offsetTop - 12), behavior: "smooth" });
+  mk.classList.remove("flash"); void mk.offsetWidth; mk.classList.add("flash");
+});
 
 /* ---------------- ورقة المادة ---------------- */
 // العقوبة المقررة لمخالفة المادة، كما نصت عليها مواد العقوبات نفسها. مادة اللائحة تحمل رقم مادة النظام التي تفصّلها،
@@ -1583,6 +1603,14 @@ function sheetParas(text, ctx, hint) {
   if (bi < 0) pick(words(ctx || ""), 1);
   return ps.map((p, i) => `<p>${i === bi ? `<mark>${esc(p)}</mark>` : esc(p)}</p>`).join("");
 }
+// المادة الطويلة: البطاقة تحمل الفقرة المقصودة وحدها (مع تمهيدها) حتى لا تخرج الصورة طويلة جداً عند المشاركة
+function sheetBody(text, ctx, hint) {
+  const html = sheetParas(text, ctx, hint);
+  if (text.length < 900 || !html.includes("<mark>")) return html;
+  const ps = html.match(/<p>[\s\S]*?<\/p>/g) || [], i = ps.findIndex((p) => p.includes("<mark>"));
+  let lead = ""; for (let j = i - 1; j >= 0; j--) if (/:\s*<\/p>$/.test(ps[j])) { lead = ps[j]; break; }
+  return `<p class="sh-cut">مقتطف من المادة</p>${lead}${ps[i]}<p class="sh-cut">… نص المادة كاملاً في «سَنَد»</p>`;
+}
 const arNum = (n) => Number(n).toLocaleString("ar-SA-u-nu-arab");
 function openSheet(a, terms, hint, ctx0) {
   const d = state.docs.get(a.docId), ctx = ctx0 || $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
@@ -1592,7 +1620,7 @@ function openSheet(a, terms, hint, ctx0) {
     <div class="sh-top"><div class="sh-law">${esc(d?.title || "")}</div><div class="sh-brand">سَنَد</div>
       <div class="sh-num"><b>${arNum(a.num)}</b><small>المادة</small></div></div>
     <div class="sh-title"><h3>${esc(articleLabel(a))}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
-    <div class="sh-body">${sheetParas(a.text, ctx, hint)}</div>
+    <div class="sh-body">${sheetBody(a.text, ctx, hint)}</div>
     ${pen ? `<div class="sh-sep">العقوبة — ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
       <div class="sh-pen"><div class="sh-row"><span>${esc(pen.lbl)}</span><b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<div class="sh-sub">${esc(x)}</div>`).join("")}</div>` : ""}
     ${ctx ? `<div class="sh-case"><b>الواقعة:</b> ${esc(ctx.length > 160 ? ctx.slice(0, 160) + "…" : ctx)}</div>` : ""}
@@ -2862,7 +2890,7 @@ function kitDraw() {
       const arts = it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a);
       return `<details class="kit-it"${nq && its.length <= 3 ? " open" : ""}><summary><span class="kit-ic">${it.ic}</span><b>${esc(it.t)}</b><span class="kit-n">${arts.length} ${arts.length === 1 ? "مادة" : "مواد"}</span></summary>
         <div class="kit-body">${it.d ? `<p class="kit-d">${esc(it.d)}</p>` : ""}
-        <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
+        <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.f || it.d || it.t)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
         ${it.f ? `<div class="kit-acts"><button type="button" class="kit-go primary" data-s="${si}" data-i="${ii}">✍️ كيّف هذه الحالة</button><button type="button" class="kit-cp" data-s="${si}" data-i="${ii}">📋 نسخ الواقعة</button></div>` : ""}</div></details>`; }).join("")}</div>`;
   }).join("");
   $("#kit-list-wrap").innerHTML = html || `<p class="hint kit-empty">لا توجد نتائج — جرّب كلمة أخرى، أو اسأل «حاورني».</p>`;
@@ -2887,7 +2915,7 @@ function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<p class="hint">ادخل المنشأة واضغط على كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة، ثم اختر المادة المنطبقة. كل حكم صحيح بـ5 نقاط، وكل مادة صحيحة بـ10.</p>
-    <div class="tr-scenes">${SCENES.map((s) => `<button type="button" class="tr-pick" data-s="${s.id}"><span>${s.icon}</span><b>${esc(s.name)}</b><small>${s.spots.length} نقاط فحص${best[s.id] != null ? ` · أفضل نتيجة ${best[s.id]}` : ""}</small></button>`).join("")}</div>`;
+    <div class="tr-scenes">${SCENES.map((s) => `<button type="button" class="tr-pick" data-s="${s.id}"><span>${s.icon}</span><b>${esc(s.name.split(" — ")[0])}</b>${s.name.includes(" — ") ? `<small class="tr-sub">${esc(s.name.split(" — ").slice(1).join(" — "))}</small>` : ""}<small>${arNum(s.spots.length)} نقاط فحص</small>${best[s.id] != null ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(best[s.id])}</em>` : ""}</button>`).join("")}</div>`;
 }
 function trStart(id) {
   TR.sc = SCENES.find((s) => s.id === id); TR.st = {}; TR.cur = null; TR.score = 0; TR.t0 = Date.now();
@@ -3061,7 +3089,7 @@ $("#cam-res").addEventListener("click", (e) => {
 });
 $("#kit-close").addEventListener("click", () => $("#kit").close());
 $("#kit-body").addEventListener("click", (e) => {
-  const a = e.target.closest(".kit-art"); if (a) return openArticle(qzArt(a.dataset.k));
+  const a = e.target.closest(".kit-art"); if (a) return openArticle(qzArt(a.dataset.k), null, [], a.dataset.h, a.dataset.h);
   const c = e.target.closest(".kit-chip");
   if (c) { kitSec = +c.dataset.sec; if ($("#kit-q").value) $("#kit-q").value = ""; kitDraw(); $("#kit-body").closest("dialog").scrollTop = 0; return c.scrollIntoView({ inline: "center", block: "nearest" }); }
   const cp = e.target.closest(".kit-cp"); if (cp) return copyText(KIT[+cp.dataset.s].items[+cp.dataset.i].f, "تم نسخ الواقعة");
@@ -3234,7 +3262,7 @@ function askDraw() {
       return `<div class="ask-it${open ? " cur" : ""}${st ? " done" : ""}" data-i="${i}">
         <div class="ask-q"><span class="ask-n">${arNum(i + 1)}</span><b>${esc(it.q)}</b>${tag(st)}</div>
         ${open ? `<div class="ask-a"><b>الإجابة المطلوبة:</b> ${esc(it.a)}</div>
-          <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
+          <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.q + " " + it.a)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
           <div class="ask-btns"><button type="button" class="ask-ok" data-v="ok">✓ الإجابة مستوفاة</button><button type="button" class="ask-no" data-v="no">✗ غير مستوفاة</button></div>
           ${st === "no" ? `<textarea class="ask-note" rows="2" placeholder="ملاحظة على الإجابة (اختياري) — مثل: العقد منتهٍ منذ شهرين">${esc(AK.ans[i].note || "")}</textarea>` : ""}
           <button type="button" class="link-btn ask-skip" data-v="skip">تخطَّ هذا السؤال</button>` : ""}
@@ -3247,7 +3275,7 @@ function askSummary() {
   const ok = Object.values(A).filter((x) => x.v === "ok").length, no = Object.entries(A).filter(([, x]) => x.v === "no");
   $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(no.length)}</b><small>غير مستوفاة</small></div><div><b>${arNum(its.length)}</b><small>سؤال</small></div></div>
     ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة — ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
-      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
+      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
       <button type="button" id="ask-tay" class="primary">✍️ أضفها للتكييف كمخالفات</button>
       <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share">📤 مشاركة</button></div>`
     : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة — لا توجد ملاحظات.</p>`}
@@ -3262,7 +3290,7 @@ $("#ask-open").addEventListener("click", askOpen);
 $("#ask-close").addEventListener("click", () => $("#ask").close());
 $("#ask-body").addEventListener("input", (e) => { const t = e.target.closest(".ask-note"); if (t && AK.ans[AK.cur]) AK.ans[AK.cur].note = t.value.trim(); });
 $("#ask-body").addEventListener("click", (e) => {
-  const art = e.target.closest(".kit-art"); if (art) return openArticle(qzArt(art.dataset.k));
+  const art = e.target.closest(".kit-art"); if (art) return openArticle(qzArt(art.dataset.k), null, [], art.dataset.h, art.dataset.h);
   const c = e.target.closest(".kit-chip");
   if (c) { const t = +c.dataset.t; if (t === AK.t) return;
     const go = () => { Object.assign(AK, { t, ans: {}, cur: 0, done: false }); askDraw(); };
