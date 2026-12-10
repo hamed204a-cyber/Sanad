@@ -2984,7 +2984,8 @@ const trPlace = (id) => TR_PLACES.find((g) => g[0] === trGroup(id));
 function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
-  $("#tr-body").innerHTML = `<p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه — قد تكون ممتثلة وقد تكون فيها مخالفات. ابدأ بحكم من نظرة أولى (+10)، ثم افحص كل علامة <b>؟</b>: مخالفة أو سليمة (+5)، واختر المادة المنطبقة (+10).</p>
+  $("#tr-body").innerHTML = `<p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه: قد تكون ممتثلة، وقد تكون فيها مخالفات.</p>
+    <div class="tr-pts"><b>🏅 كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أو فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
     <div class="tr-scenes">${TR_PLACES.map(([g, ic, name]) => { const sc = SCENES.filter((s) => trGroup(s.id) === g); if (!sc.length) return "";
       const b = sc.map((s) => best[s.id]).filter((v) => v != null); return `<button type="button" class="tr-pick" data-g="${g}"><span>${ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;
 }
@@ -3000,7 +3001,7 @@ function trStart(id) {
   TR.sc.spots.forEach((p, i) => { if (p.bad && !trArt(p)) TR.st[i] = "skip"; });
   const seen = LS.get("sanad-train-seen", {}); seen[id] = 1; LS.set("sanad-train-seen", seen);
   const last = LS.get("sanad-train-last", {}); last[trGroup(id)] = id; LS.set("sanad-train-last", last);
-  const pl = trPlace(id); $("#tr-title").textContent = pl ? `${pl[1]} ${pl[2]} — جولة تفتيش` : `${TR.sc.icon} جولة تفتيش`;
+  const pl = trPlace(id); $("#tr-title").textContent = pl ? `${pl[1]} ${pl[2]}: جولة تفتيش` : `${TR.sc.icon} جولة تفتيش`;
   $("#tr-body").innerHTML = ""; trDraw();
 }
 const trHasBad = (sc) => sc.spots.some((p) => p.bad);
@@ -3011,7 +3012,7 @@ function trDraw() {
   if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div>${sc.note ? `<span class="tr-note">${esc(sc.note)}</span>` : ""}</div><div id="tr-card" class="tr-card"></div>`;
   if (TR.verdict === undefined) {
     $("#tr-n").textContent = "نظرة أولى"; $("#tr-bar").style.width = "0%"; $("#tr-spots").innerHTML = "";
-    $("#tr-card").innerHTML = `<div class="tr-h">👀 نظرة أولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك +10 في النهاية.</p>
+    $("#tr-card").innerHTML = `<div class="tr-h">👀 نظرة أولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">🏅 الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
       <div class="tr-jd"><button type="button" class="tr-bad" data-tv="1">❌ فيه مخالفات</button><button type="button" class="tr-ok" data-tv="0">✓ ممتثل</button></div>`;
     return;
   }
@@ -3068,9 +3069,9 @@ function trSummary() {
   if (nb) { best[TR.sc.id] = TR.score; LS.set("sanad-train-best", best); }
   const miss = n.filter((p) => !TR.st[spots.indexOf(p)].ok && trArt(p));
   const wrongOk = n.filter((p) => !p.bad && !TR.st[spots.indexOf(p)].ok).length;
-  const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "فيه مخالفات" : "ممتثل"}</b> — ${vOk ? "صح (+10)" : `خطأ، والمكان ${truth ? "<b>فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
-  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات — استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل — في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
-    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>ما فاتك شي — شغل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} إنها مخالفة — المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
+  const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "فيه مخالفات" : "ممتثل"}</b>، ${vOk ? "صح، وكسبت 10 نقاط" : `خطأ، والمكان ${truth ? "<b>فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
+  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات، استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل، في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
+    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>ما فاتك شي — شغل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} إنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
     <div class="tr-nav"><button type="button" id="tr-again">أعد الجولة</button><button type="button" id="tr-other">نسخة أخرى</button><button type="button" class="primary" id="tr-home">مكان آخر</button></div></div>`;
 }
 $("#tr-open").addEventListener("click", () => { trHome(); $("#train").showModal(); });
