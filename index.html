@@ -79,6 +79,8 @@
         <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
         <button type="button" id="chat-open" class="tile tile-chat"><span class="tile-ic">💬</span><b>حاورني</b><small>اسألني بلهجتك عن أي مخالفة — بدون إنترنت</small></button>
         <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
+        <button type="button" id="ask-open" class="tile tile-ask"><span class="tile-ic">🗣️</span><b>أسئلة مساعدة</b><small>أسئلة توجّهها لمسؤول المنشأة وتقيّم إجابته</small></button>
+        <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>اختبار بوقت محدد ونتيجة في كل نظام</small></button>
       </div>
     <div class="card qs-card">
       <label for="qs-input" class="lbl qs-title">المساعد السريع<small>اكتب سؤالك كجملة كاملة، ويطلع لك نص المادة مباشرة</small></label>
@@ -468,6 +470,14 @@
 </dialog>
 
 <!-- حقيبة المفتش -->
+<dialog id="ask" class="quiz full" aria-label="أسئلة مساعدة">
+  <div class="qz-top"><b>🗣️ أسئلة مساعدة</b><span id="ask-prog"></span><button type="button" id="ask-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div id="ask-body"></div>
+</dialog>
+<dialog id="exam" class="quiz full" aria-label="اختبار الكفاءة المهنية">
+  <div class="qz-top"><b id="ex-title">🎓 اختبار الكفاءة المهنية</b><span id="ex-prog"></span><button type="button" id="ex-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div id="ex-body"></div>
+</dialog>
 <dialog id="kit" class="quiz full" aria-label="حقيبة المفتش">
   <div class="qz-top"><b>🧰 حقيبة المفتش</b><span></span><button type="button" id="kit-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="kit-body"></div>
