@@ -1357,3 +1357,6 @@ html[data-theme="light"]:not(.night) .tile-ask .tile-ic { background: #d4f1ea; }
 html.night .tr-pick .tr-best { background: rgba(255,255,255,.08); color: #e7c27d; }
 .tr-pick .tr-sub { font-size: .76rem; margin-top: -2px; }
 .sh-body p.sh-cut { font-family: var(--sans, inherit); font-size: .8rem; color: #8a9898; margin: .2em 0; }
+/* المظهر الزجاجي: الشريط العلوي في الصفحات الكاملة معتم حتى لا يظهر المحتوى من خلفه عند التمرير */
+html[data-theme="light"]:not(.night) dialog.train .qz-top, html[data-theme="light"]:not(.night) dialog.full .qz-top,
+html[data-theme="light"]:not(.night) .qz-top { background: #f7fafc; }
