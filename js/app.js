@@ -2978,7 +2978,7 @@ const trArt = (o) => { o = trRef(o); if (!o?.k) return null; if (!o.f) return qz
 const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)}، ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
 const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
 // المشاهد مجمّعة بالمكان: المتدرب يختار المكان، والتطبيق يختار النسخة عشوائياً (ممتثلة أو فيها مخالفات) والعنوان محايد
-const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"]];
+const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"], ["lab", "🧪", "المختبر"]];
 const trGroup = (id) => id.split("-")[0];
 const trPlace = (id) => TR_PLACES.find((g) => g[0] === trGroup(id));
 function trHome() {
@@ -3009,7 +3009,7 @@ function trDraw() {
   const sc = TR.sc, spots = sc.spots, done = spots.filter((_, i) => TR.st[i]).length;
   $("#tr-score").textContent = `⭐ ${TR.score}`;
   const body = $("#tr-body");
-  if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div>${sc.note ? `<span class="tr-note">${esc(sc.note)}</span>` : ""}</div><div id="tr-card" class="tr-card"></div>`;
+  if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div>${sc.note ? `<span class="tr-note">${esc(sc.note)}</span>` : ""}<button type="button" class="tr-eye" aria-pressed="false">إخفاء العلامات</button></div><div id="tr-card" class="tr-card"></div>`;
   if (TR.verdict === undefined) {
     $("#tr-n").textContent = "نظرة أولى"; $("#tr-bar").style.width = "0%"; $("#tr-spots").innerHTML = "";
     $("#tr-card").innerHTML = `<div class="tr-h">النظرة الأولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
@@ -3080,6 +3080,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const t = e.target;
   const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s || trPickScene(pk.dataset.g));
   const vd = t.closest("[data-tv]"); if (vd && TR.verdict === undefined) { TR.verdict = vd.dataset.tv === "1"; return trDraw(); }
+  const eye = t.closest(".tr-eye"); if (eye) { const on = eye.closest(".tr-scene").classList.toggle("tr-hide"); eye.setAttribute("aria-pressed", on); eye.textContent = on ? "إظهار العلامات" : "إخفاء العلامات"; return; }
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
