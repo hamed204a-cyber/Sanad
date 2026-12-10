@@ -1207,6 +1207,13 @@ html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; 
 .ch-note { font-size: .84rem; opacity: .85; }
 .ch-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ch-acts button { margin: 0; padding: 4px 10px; font-size: .8rem; border-radius: 999px; }
+.ch-intro { margin: 0 0 4px; font-size: .9rem; opacity: .85; }
+.ch-art > b { font-size: 1rem; color: var(--brand); }
+.ch-ex { line-height: 1.85; padding-inline-start: 9px; border-inline-start: 3px solid color-mix(in srgb, var(--brand) 45%, transparent); }
+.ch-rel { margin-top: 9px; padding-top: 7px; border-top: 1px dashed color-mix(in srgb, var(--ink) 15%, transparent); display: flex; flex-direction: column; gap: 5px; }
+.ch-rel small { opacity: .7; font-size: .76rem; }
+.ch-rel button { margin: 0; text-align: start; padding: 6px 10px; font-size: .82rem; border-radius: 10px; background: color-mix(in srgb, var(--brand) 7%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent); color: inherit; }
+.ch-rel button span { opacity: .65; font-size: .76rem; }
 .ch-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; justify-content: flex-end; }
 .ch-chips button { margin: 0; padding: 5px 11px; font-size: .82rem; border-radius: 999px; background: transparent; border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); color: inherit; }
 .ch-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); align-items: center; }
@@ -1370,3 +1377,19 @@ html[data-theme="light"]:not(.night) .qz-top { background: #f7fafc; }
 html.night #kit .kit-acts button.kit-go { background: var(--gold, #c9a45c); color: #1f1a14; }
 html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-color: color-mix(in srgb, var(--gold, #c9a45c) 50%, transparent); }
 #kit .kit-head { top: var(--qzh, 0px); }
+
+/* 1.9.28: مساحة لمس أوسع لعلامات التدريب الصغيرة دون تكبير شكلها */
+.tr-hs::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+/* شريط أسئلة الاختبار: الشكل رفيع، ومنطقة اللمس أعلى */
+#exam .ex-dots { gap: 2px 4px; }
+#exam .ex-dots button, #exam .ex-dots button.d, #exam .ex-dots button.f, #exam .ex-dots button.c { position: relative; height: 22px; background: transparent !important; }
+#exam .ex-dots button::before { content: ""; position: absolute; inset: 7px 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
+#exam .ex-dots button.d::before { background: var(--brand); } #exam .ex-dots button.f::before { background: #d9a520; } #exam .ex-dots button.c::before { background: var(--brand-2); }
+/* حاورني: أزرار المادة صف واحد متساوٍ، والمواد ذات العلاقة تلتف ولا تخرج عن البطاقة */
+.ch-acts { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ch-acts button { min-width: 0; padding: 7px 2px; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch-rel button { white-space: normal; overflow-wrap: anywhere; line-height: 1.55; }
+.ch-rel button span { display: block; }
+#exam .ex-dots button { border: 0 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; flex: 1 1 10px; max-width: 18px; min-width: 6px; width: auto; }
+#exam .ex-dots button.c { max-width: 26px; }
+#exam .ex-dots { flex-wrap: wrap; }
