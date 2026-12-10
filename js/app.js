@@ -3469,7 +3469,7 @@ function askDraw() {
   const T = ASK[AK.t], its = T.items, n = its.length, nAns = Object.keys(AK.ans).length;
   $("#ask-prog").textContent = AK.done ? "النتيجة" : "";
   if (AK.done) return askSummary();
-  const tag = (v) => v === "ok" ? `<span class="ask-tag ok">✓ مستوفاة</span>` : v === "no" ? `<span class="ask-tag no">✗ غير مستوفاة</span>` : v === "skip" ? `<span class="ask-tag sk">تُخطّي</span>` : "";
+  const tag = (v) => v === "ok" ? `<span class="ask-tag ok">✓ مستوفاة</span>` : v === "no" ? `<span class="ask-tag no">✗ غير مستوفاة</span>` : v === "skip" ? `<span class="ask-tag sk">لا ينطبق</span>` : "";
   $("#ask-body").innerHTML = `<div class="ask-head"><div class="kit-chips" role="tablist">${ASK.map((x, i) => `<button type="button" class="kit-chip${i === AK.t ? " on" : ""}" data-t="${i}">${x.ic} ${esc(x.t)}</button>`).join("")}</div>
     <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${arNum(n)} سؤالاً`} — وجّه السؤال لمسؤول المنشأة وقيّم إجابته</p>
     <div class="ask-bar"><i style="width:${Math.round((nAns / n) * 100)}%"></i></div></div>
@@ -3481,8 +3481,8 @@ function askDraw() {
         ${open ? `<div class="ask-a"><b>الإجابة المطلوبة:</b> ${esc(it.a)}</div>
           <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.q + " " + it.a)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
           <div class="ask-btns"><button type="button" class="ask-ok" data-v="ok">✓ الإجابة مستوفاة</button><button type="button" class="ask-no" data-v="no">✗ غير مستوفاة</button></div>
-          ${st === "no" ? `<textarea class="ask-note" rows="2" placeholder="ملاحظة على الإجابة (اختياري) — مثل: العقد منتهٍ منذ شهرين">${esc(AK.ans[i].note || "")}</textarea>` : ""}
-          <button type="button" class="link-btn ask-skip" data-v="skip">تخطَّ هذا السؤال</button>` : ""}
+          ${st === "no" ? `<label class="ask-note-w"><span>✏️ اكتب ملاحظتك على الإجابة <small>(اختياري)</small></span><textarea class="ask-note" rows="3" placeholder="مثال: العقد منتهٍ منذ شهرين">${esc(AK.ans[i].note || "")}</textarea></label>` : ""}
+          <button type="button" class="link-btn ask-skip" data-v="skip" title="السؤال لا يخص هذه المنشأة، فلا يُحسب في النتيجة">⏭ لا ينطبق على المنشأة، تخطَّه</button>` : ""}
       </div>`; }).join("")}</div>
     <div class="ask-foot"><button type="button" id="ask-sum" class="primary"${nAns ? "" : " disabled"}>عرض النتيجة</button>${nAns ? `<button type="button" id="ask-reset">بدء من جديد</button>` : ""}</div>`;
   $("#ask-body").querySelector(".ask-it.cur")?.scrollIntoView({ block: "nearest" });
