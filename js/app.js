@@ -1267,8 +1267,8 @@ const QS_EXPAND = [
   { re: /^(?!.*(ممارس|طبيب|دكتور|ممرض|فني|اخصائي|أخصائي|موظف|صيدلي|عامل))(?=.*(ترخيص|رخص))(?=.*(منتهي|انته|خلصان|خالص|ما جدد|ماجدد|لم يجدد|لم تجدد|بدون تجديد|ما تجدد))(?=.*(منشا|منشأ|مؤسس|عياد|مستوصف|مجمع|مستشف|مختبر|مركز))/,
     add: "الاستمرار بتشغيل المؤسسة الصحية بعد انتهاء مدة الترخيص دون البدء في إجراءات التجديد", target: [["reg-phi", 19], ["law-phi", 4], ["law-phi", 21, null, "soft"]], noAnnex: true },
   // جهاز التعقيم (الأوتوكلاف) غير موجود/معطّل: نظام مكافحة العدوى (لائحة المؤسسات م3) والدليل الوطني (التعقيم بالبخار ص448) وتجهيزات العيادة (المرفق 2)
-  { re: /(اوتوكلاف|أوتوكلاف|جهاز (ال)?تعقيم|اجهز[هة] (ال)?تعقيم|(ال)?تعقيم (خربان|معطل|متعطل|عطلان|واقف|مو شغال|ما يشتغل))/,
-    add: "التعقيم بالبخار تحت الضغط الأوتوكلاف تعقيم الأدوات نظام مكافحة العدوى",
+  { re: /(اوتوكلاف|أوتوكلاف|جهاز (ال)?تعقيم|اجهز[هة] (ال)?تعقيم|(ال)?تعقيم (خربان|معطل|متعطل|عطلان|واقف|متوقف|مو شغال|ما يشتغل|ما يعمل|لا يعمل|غير شغال))/,
+    add: "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى جهاز تعقيم أوتوكلاف تتطلب تعقيم بعد استخدام أي مريض",
     target: [["reg-phi", 3], ["annex-3", 448], ["annex-2", 1, null, "soft"]] },
   // سلامة الحريق: لا نص عقابي خاص في الأنظمة الصحية؛ المرجع اشتراطات السلامة (المرفق 1) وفي غرفة النفايات (المرفق 4 م8)،
   //   وفي المنشآت التي لها مرفق خاص يُقدَّم مرفقها
@@ -3347,7 +3347,7 @@ function chArticle(o, intro, nav) {
   const annex = /^annex/.test(a.docId), base = a.docId === "annex-3" || a.docId === "annex-4" ? "المادة 3 من لائحة المؤسسات" : null;
   // مواد أخرى من نتائج البحث نفسها تُفتح بلمسة (بدل سؤال «فيه مادة ثانية؟»)
   const rel = CH.list.map((x, i) => ({ x, i })).filter(({ x, i }) => i !== CH.idx && x.a !== a).slice(0, 3);
-  const el = chAdd("bot", `${intro ? `<p class="ch-intro">${esc(intro)}</p>` : ""}<div class="ch-art"><b>${esc(head)}</b>${head !== lbl ? `<small>${esc(t)}</small>` : ""}
+  const el = chAdd("bot", `${intro ? `<p class="ch-intro">${esc(intro).replace(/\n/g, "<br>")}</p>` : ""}<div class="ch-art"><b>${esc(head)}</b>${head !== lbl ? `<small>${esc(t)}</small>` : ""}
     <p class="ch-ex">${highlight(esc(ex), tokenize(CH.q).filter((w) => w.length >= 3))}</p>
     ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
     <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>
@@ -3386,7 +3386,7 @@ function chSearch(text, intro) {
   const { q, top } = qsCompute(text, null, 4);
   CH.q = q; CH.list = top; CH.idx = 0;
   if (!top.length) return chAdd("bot", "ما لقيت مادة تطابق 🤔 جرّب توصف المخالفة بكلمات ثانية، مثل:", ["ممرضة تعمل بدون ترخيص", "صيدلية بدون صيدلي", "نفايات طبية مع العادية"]);
-  chArticle(top[0], intro || (q !== text.trim() ? `فهمت قصدك: «${q}» — وهذي المادة المنطبقة:` : "المادة المنطبقة:"));
+  chArticle(top[0], intro || (q !== text.trim() ? `فهمت قصدك: «${q}»\nوهذي المادة المنطبقة:` : "المادة المنطبقة:"));
 }
 function chRef(r) {
   const fam = r.hint ? [r.hint] : ["phi", "hp", "pharm"];
@@ -3417,6 +3417,7 @@ function chSend(raw) {
   }
   if (k && k !== "swap" && (CH.last || k === "next")) return chDo(k);
   const r = articleRef(text); if (r && chRef(r)) return;
+  const fx = CH_FIX[text.replace(/[ًٌٍَُِّْـ]/g, "")]; if (fx) return chMenu(fx);
   if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وأقول لك 🙂");
   if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة، وأطلع لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
   chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
@@ -3424,6 +3425,24 @@ function chSend(raw) {
 /* قائمة «حاورني» بالاختيارات: من التحية إلى المادة بضغطات، بدون كتابة.
    كل نهاية مربوطة بنص مدقق مسبقاً: بنود دليل المفتش (حسب المكان) أو حالات الحقيبة (حسب نوع المخالفة). */
 const CH_HOME = { t: "🏠 البداية", m: "main", nav: true };
+// الاقتراحات الجاهزة (الأزرار) تذهب مباشرة إلى حالتها المدققة في الحقيبة أو بند دليل المفتش، لا إلى البحث بالكلمات
+const CH_FIX = {
+  "ممارس يعمل بدون ترخيص": "c:0:1", "طبيب يعمل بدون ترخيص": "c:0:1", "منشأة تعمل بدون ترخيص": "c:0:0",
+  "ترخيص المنشأة منتهي": "c:0:9", "ترخيص الممارس منتهي": "c:0:10", "صيدلية تبيع دوا بدون وصفه": "c:0:3",
+  "إعلان مخالف في وسائل التواصل": "c:0:4", "طبيب يعلن عن نفسه في سناب": "c:0:4",
+  "أسعار غير معلنة": "c:0:5", "سعر أعلى من المعتمد": "c:0:5", "مستحضر بسعر مخالف": "c:2:1", "مستحضر غير مسجل": "c:2:10",
+  "إبر النضارة بدون ترخيص": "c:1:16", "نشر مقطع عملية": "c:1:13", "ثلاجة الأدوية بدون ميزان حرارة": "c:2:14",
+  "جهاز التعقيم معطل": "c:3:4", "أدوات الأسنان ما تتعقم بين المرضى": "c:3:5", "رزم معقمة بدون تاريخ": "c:3:6",
+  "تخزين الأدوات المعقمة تحت المغسلة": "c:3:7", "إعادة استخدام أدوات الاستعمال الواحد": "c:3:8",
+  "لا يوجد برنامج لمكافحة العدوى": "c:3:0", "المكان غير نظيف": "c:3:0", "نقص معقم اليدين": "c:3:10",
+  "غرفة عزل غير مكتملة": "c:3:19", "التخلص من أكياس الدم": "c:3:1", "انسكاب دم في غرفة الكشف": "i:lab:6",
+  "صيدلية بدون صيدلي": "x:nopharm",
+};
+// حالات خاصة بنصها المدقق (ليست في الحقيبة)
+const CH_X = {
+  nopharm: { q: "صيدلية بدون صيدلي", d: "مدير الصيدلية صيدلي متفرغ مرخص، ويُمنع تشغيلها بعد ستين يوماً من ترك المدير دون تعيين مدير صيدلي.",
+    r: [{ k: "law-pharm|3", f: "أن يكون مدير الصيدلية أو المنشأة أو المركز صيدلياً سعودياً متفرغاً" }, { k: "reg-pharm|10", f: "في حال عدم وجود مدير صيدلي" }, { k: "law-pharm|37", f: "" }] },
+};
 const chBack = (m) => ({ t: "⬅️ رجوع", m, nav: true });
 // مقطع النص حول العبارة المدققة: من بداية جملتها إلى نهايتها
 function chAround(text, f) {
@@ -3431,9 +3450,13 @@ function chAround(text, f) {
   const t = sp(text), ff = sp(f).trim(); let i = ff ? t.indexOf(ff) : -1;
   if (i < 0 && ff) { const m = t.match(new RegExp(ff.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"))); if (m) { i = m.index; f = m[0]; } else return null; } else f = ff;
   if (i < 0) return null;
-  let a = i; while (a > 0 && i - a < 110 && !/[.؛\n]/.test(t[a - 1])) a--;
-  let b = i + f.length; while (b < t.length && b - i < 150 && !/[.؛\n]/.test(t[b])) b++;
-  return t.slice(a, b + 1).replace(/\s+/g, " ").trim();
+  let a = i; while (a > 0 && i - a < 160 && !/[.؛\n]/.test(t[a - 1])) a--;
+  let b = i + f.length; while (b < t.length && b - i < 220 && !/[.؛\n]/.test(t[b])) b++;
+  // إن قُطع المقطع لطوله: يُقص عند حدّ كلمة ويُعلَّم بـ «…»
+  const cutA = a > 0 && !/[.؛\n]/.test(t[a - 1]), cutB = b < t.length && !/[.؛\n]/.test(t[b]);
+  if (cutA) { const s = t.indexOf(" ", a); if (s > -1 && s < i) a = s + 1; }
+  if (cutB) { const s = t.lastIndexOf(" ", b); if (s > i + f.length) b = s - 1; }
+  return ((cutA ? "… " : "") + t.slice(a, b + 1).trim() + (cutB ? " …" : "")).replace(/\s+/g, " ").trim();
 }
 function chMenu(m) {
   const [k, x, y] = m.split(":");
@@ -3465,6 +3488,13 @@ function chMenu(m) {
     if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
     CH.q = it.t; CH.list = list; CH.idx = 0;
     return chArticle(list[0], it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذي الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة ثانية", m: "k:" + x, nav: true }, CH_HOME]);
+  }
+  if (k === "x") {
+    const c = CH_X[x]; if (!c) return chMenu("main");
+    const list = c.r.map((r) => { const a = trArt(r.f ? r : r.k); if (!a) return null; const ex = r.f ? chAround(a.text, r.f) : null; return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
+    if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [CH_HOME]);
+    CH.q = c.q; CH.list = list; CH.idx = 0;
+    return chArticle(list[0], c.d, [CH_HOME]);
   }
   if (k === "w") {
     const it = KIT[+x]?.items[+y]; if (!it) return;
