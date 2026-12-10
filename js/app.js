@@ -5,7 +5,7 @@ import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { dialect } from "./dialect.js";
-import { SCENES } from "./train.js";
+import { SCENES, TR_GUIDE } from "./train.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
@@ -3005,6 +3005,11 @@ function trStart(id) {
   $("#tr-body").innerHTML = ""; trDraw();
 }
 const trHasBad = (sc) => sc.spots.some((p) => p.bad);
+// دليل المفتش للمكان: يظهر مفتوحاً في نهاية الجولة
+function trGuide(g, open) {
+  const G = TR_GUIDE[g], pl = TR_PLACES.find((x) => x[0] === g); if (!G) return "";
+  return `<details class="tr-guide"${open ? " open" : ""}><summary>📋 دليل المفتش: ${esc(pl ? pl[2] : "")}</summary><p class="hint">${esc(G.focus)}</p><ol>${G.items.map(([t, r], j) => `<li><span>${esc(t)}</span><button type="button" class="tr-gref" data-g="${g}" data-j="${j}">📄 ${esc(trArtName(r))}</button></li>`).join("")}</ol></details>`;
+}
 function trDraw() {
   const sc = TR.sc, spots = sc.spots, done = spots.filter((_, i) => TR.st[i]).length;
   $("#tr-score").textContent = `⭐ ${TR.score}`;
@@ -3072,6 +3077,7 @@ function trSummary() {
   const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "فيه مخالفات" : "ممتثل"}</b>، ${vOk ? "صح، وكسبت 10 نقاط" : `خطأ، والمكان ${truth ? "<b>فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
   return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات، استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل، في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
     ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>ما فاتك شي — شغل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} إنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
+    ${trGuide(trGroup(TR.sc.id), true)}
     <div class="tr-nav"><button type="button" id="tr-again">أعد الجولة</button><button type="button" id="tr-other">نسخة أخرى</button><button type="button" class="primary" id="tr-home">مكان آخر</button></div></div>`;
 }
 $("#tr-open").addEventListener("click", () => { trHome(); $("#train").showModal(); });
@@ -3080,6 +3086,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const t = e.target;
   const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s || trPickScene(pk.dataset.g));
   const vd = t.closest("[data-tv]"); if (vd && TR.verdict === undefined) { TR.verdict = vd.dataset.tv === "1"; return trDraw(); }
+  const gr = t.closest(".tr-gref"); if (gr) { const r = TR_GUIDE[gr.dataset.g].items[+gr.dataset.j][1], a = trArt(r); return a && openArticle(a, null, [], r.f); }
   const eye = t.closest(".tr-eye"); if (eye) { const on = eye.closest(".tr-scene").classList.toggle("tr-hide"); eye.setAttribute("aria-pressed", on); eye.textContent = on ? "إظهار العلامات" : "إخفاء العلامات"; return; }
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");

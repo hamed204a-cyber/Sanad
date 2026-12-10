@@ -1409,3 +1409,10 @@ html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-co
 .tr-hs::after { inset: -12px; }
 .tr-eye { position: absolute; right: 6px; top: 6px; z-index: 3; margin: 0; min-height: 0; padding: 2px 8px; border-radius: 999px; border: 0; background: rgba(0,0,0,.5) !important; color: #fff !important; font-size: .6rem; direction: rtl; }
 .tr-scene.tr-hide #tr-spots { display: none; }
+/* دليل المفتش في نهاية الجولة */
+.tr-guide { margin: 12px 0 4px; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); text-align: start; }
+.tr-guide summary { font-weight: 800; cursor: pointer; }
+.tr-guide ol { margin: 6px 0 0; padding-inline-start: 20px; display: grid; gap: 8px; }
+.tr-guide li { line-height: 1.7; }
+.tr-guide li > span { display: block; }
+.tr-guide .tr-gref { margin: 3px 0 0; min-height: 0; padding: 3px 9px; font-size: .76rem; border-radius: 10px; text-align: start; white-space: normal; }
