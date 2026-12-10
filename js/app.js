@@ -9,7 +9,7 @@ import { SCENES } from "./train.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.26";
+const APP_VERSION = "1.9.27";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -520,7 +520,7 @@ function selectedRefs() {
 function updateAiHint() {
   const h = $("#ai-hint"), b = $("#btn-ai");
   if (!h) return;
-  if (cap.sample) { h.textContent = "مجاناً عبر حسابك في Claude — ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
+  if (cap.sample) { h.textContent = "عبر حسابك في Claude (مجاني أو مدفوع، ضمن حدود خطتك) — ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
   if (!settings.key) {
     b.querySelector("b").textContent = "صياغة مجانية"; b.querySelector("small").textContent = "عبر Claude · مذكرة نظامية";
     h.textContent = navigator.onLine ? "ينسخ التطبيق الطلب ويفتح Claude: الصقه هناك، ثم انسخ الرد والصقه هنا واضغط «اعتماد الرد»." : "لا يوجد اتصال بالإنترنت — استخدم القالب الآن.";
@@ -2702,6 +2702,12 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.27": [
+    ["♨️", "التعقيم والأوتوكلاف", "حالات جديدة في حقيبة المفتش: جهاز التعقيم، أدوات الأسنان، الرزم المعقمة وتخزينها، أدوات الاستعمال الواحد، فصل المتسخ عن النظيف، ونظافة اليدين."],
+    ["🌡️", "ثلاجة الأدوية", "حالة وسؤال عن مراقبة حرارة ثلاجة الصيدلية."],
+    ["🗣️", "أسئلة مساعدة جديدة", "أسئلة عن التعقيم ونظافة اليدين للعيادات والأسنان والمختبرات والمستشفيات."],
+    ["✨", "تحسينات", "شريط علوي أوضح، والشاهد يظهر للمواد الطويلة فقط، وزر «كيّف هذه الحالة» أنظف، والبحث يثبت تحت العنوان."],
+  ],
   "1.9.26": [
     ["🗣️", "أسئلة مساعدة", "أسئلة رسمية توجّهها لمسؤول المنشأة حسب نوعها، مع الإجابة المطلوبة وموادها، وتقييم الإجابة، ثم تحويل النواقص إلى مخالفات في التكييف."],
     ["🎓", "اختبار الكفاءة المهنية", "اختبار بوقت محدد من ١٠ إلى ٥٠ سؤالاً، ونتيجتك في كل نظام، ومراجعة أخطائك مع نص المادة."],
