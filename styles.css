@@ -1443,3 +1443,10 @@ button.primary:hover { filter: brightness(1.07); }
 button.primary:active { transform: translateY(1px); box-shadow: 0 3px 8px -6px color-mix(in srgb, var(--brand) 75%, transparent); }
 button.primary:disabled { filter: grayscale(.4) opacity(.55); box-shadow: none; }
 .qz-top b { color: var(--ink); }
+/* ===== تصفية حاسبة الغرامات: شبكة منتظمة ===== */
+.fn-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.fn-groups button { width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 12px; font-size: .92rem; line-height: 1.3;
+  display: flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--brand-soft); color: var(--brand); border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent); box-shadow: none; }
+.fn-groups button:first-child { grid-column: 1 / -1; }
+.fn-groups button.on { background: linear-gradient(115deg, var(--brand), var(--brand-2)); color: #fff; border-color: transparent; box-shadow: inset 0 -2px 0 var(--gold); }
