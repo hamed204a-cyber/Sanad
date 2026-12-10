@@ -2935,6 +2935,8 @@ function kitOpen() {
   $("#kit-body").innerHTML = `<div class="kit-head"><input id="kit-q" type="search" autocomplete="off" placeholder="ابحث… مثل: إسعاف، ترخيص منتهي، عينات"><span id="kit-count" class="kit-count"></span><div id="kit-chips" class="kit-chips" role="tablist"></div></div><div id="kit-list-wrap"></div>`;
   kitDraw(); $("#kit-q").addEventListener("input", kitDraw);
   if (!$("#kit").open) $("#kit").showModal();
+  // شريط البحث والتصنيفات يثبت تحت شريط العنوان، لا خلفه
+  const top = $("#kit .qz-top"); if (top) $("#kit").style.setProperty("--qzh", top.offsetHeight + "px");
 }
 $("#kit-open").addEventListener("click", kitOpen);
 

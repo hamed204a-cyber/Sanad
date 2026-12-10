@@ -1360,3 +1360,13 @@ html.night .tr-pick .tr-best { background: rgba(255,255,255,.08); color: #e7c27d
 /* المظهر الزجاجي: الشريط العلوي في الصفحات الكاملة معتم حتى لا يظهر المحتوى من خلفه عند التمرير */
 html[data-theme="light"]:not(.night) dialog.train .qz-top, html[data-theme="light"]:not(.night) dialog.full .qz-top,
 html[data-theme="light"]:not(.night) .qz-top { background: #f7fafc; }
+
+/* حقيبة المفتش: زرّا الإجراء أنظف — بلا خط سفلي ذهبي، وارتفاع موحّد */
+#kit .kit-acts { grid-template-columns: 1.6fr 1fr; gap: 8px; margin-top: 4px; }
+#kit .kit-acts button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; padding: 0 12px; border-radius: 12px; font-size: .88rem; font-weight: 700; white-space: nowrap; }
+#kit .kit-acts button.kit-go { background: var(--brand); color: #fff; border: 0; box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--brand) 80%, transparent); filter: none; }
+#kit .kit-acts button.kit-go:active { transform: translateY(1px); box-shadow: none; }
+#kit .kit-acts button.kit-cp { background: transparent; color: var(--brand); border: 1.5px solid color-mix(in srgb, var(--brand) 45%, transparent); box-shadow: none; }
+html.night #kit .kit-acts button.kit-go { background: var(--gold, #c9a45c); color: #1f1a14; }
+html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-color: color-mix(in srgb, var(--gold, #c9a45c) 50%, transparent); }
+#kit .kit-head { top: var(--qzh, 0px); }
