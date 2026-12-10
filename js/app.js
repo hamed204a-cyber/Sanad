@@ -2977,23 +2977,44 @@ const trRef = (o) => (typeof o === "string" ? { k: o } : o);
 const trArt = (o) => { o = trRef(o); if (!o?.k) return null; if (!o.f) return qzArt(o.k); const [d, n] = o.k.split("|"); return state.articles.find((a) => a.docId === d && String(a.num) === n && a.text.includes(o.f)) || qzArt(o.k); };
 const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)} — ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
 const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
+// المشاهد مجمّعة بالمكان: المتدرب يختار المكان، والتطبيق يختار النسخة عشوائياً (ممتثلة أو فيها مخالفات) والعنوان محايد
+const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"]];
+const trGroup = (id) => id.split("-")[0];
+const trPlace = (id) => TR_PLACES.find((g) => g[0] === trGroup(id));
 function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
-  $("#tr-body").innerHTML = `<p class="hint">ادخل المنشأة واضغط على كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة، ثم اختر المادة المنطبقة. كل حكم صحيح بـ5 نقاط، وكل مادة صحيحة بـ10.</p>
-    <div class="tr-scenes">${SCENES.map((s) => `<button type="button" class="tr-pick" data-s="${s.id}"><span>${s.icon}</span><b>${esc(s.name.split(" — ")[0])}</b>${s.name.includes(" — ") ? `<small class="tr-sub">${esc(s.name.split(" — ").slice(1).join(" — "))}</small>` : ""}<small>${arNum(s.spots.length)} نقاط فحص</small>${best[s.id] != null ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(best[s.id])}</em>` : ""}</button>`).join("")}</div>`;
+  $("#tr-body").innerHTML = `<p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه — قد تكون ممتثلة وقد تكون فيها مخالفات. ابدأ بحكم من نظرة أولى (+10)، ثم افحص كل علامة <b>؟</b>: مخالفة أو سليمة (+5)، واختر المادة المنطبقة (+10).</p>
+    <div class="tr-scenes">${TR_PLACES.map(([g, ic, name]) => { const sc = SCENES.filter((s) => trGroup(s.id) === g); if (!sc.length) return "";
+      const b = sc.map((s) => best[s.id]).filter((v) => v != null); return `<button type="button" class="tr-pick" data-g="${g}"><span>${ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;
+}
+// اختيار نسخة: ما لُعب بعد أولاً، وإلا عشوائي مع تجنّب تكرار آخر نسخة
+function trPickScene(g) {
+  const sc = SCENES.filter((s) => trGroup(s.id) === g), seen = LS.get("sanad-train-seen", {});
+  let pool = sc.filter((s) => !seen[s.id]);
+  if (!pool.length) { pool = sc.filter((s) => s.id !== LS.get("sanad-train-last", {})[g]); if (!pool.length) pool = sc; }
+  return pool[Math.floor(Math.random() * pool.length)].id;
 }
 function trStart(id) {
-  TR.sc = SCENES.find((s) => s.id === id); TR.st = {}; TR.cur = null; TR.score = 0; TR.t0 = Date.now();
+  TR.sc = SCENES.find((s) => s.id === id); TR.st = {}; TR.cur = null; TR.score = 0; TR.t0 = Date.now(); TR.verdict = undefined; TR.vDone = false;
   TR.sc.spots.forEach((p, i) => { if (p.bad && !trArt(p)) TR.st[i] = "skip"; });
-  $("#tr-title").textContent = `${TR.sc.icon} ${TR.sc.name}`;
-  trDraw();
+  const seen = LS.get("sanad-train-seen", {}); seen[id] = 1; LS.set("sanad-train-seen", seen);
+  const last = LS.get("sanad-train-last", {}); last[trGroup(id)] = id; LS.set("sanad-train-last", last);
+  const pl = trPlace(id); $("#tr-title").textContent = pl ? `${pl[1]} ${pl[2]} — جولة تفتيش` : `${TR.sc.icon} جولة تفتيش`;
+  $("#tr-body").innerHTML = ""; trDraw();
 }
+const trHasBad = (sc) => sc.spots.some((p) => p.bad);
 function trDraw() {
   const sc = TR.sc, spots = sc.spots, done = spots.filter((_, i) => TR.st[i]).length;
   $("#tr-score").textContent = `⭐ ${TR.score}`;
   const body = $("#tr-body");
   if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div>${sc.note ? `<span class="tr-note">${esc(sc.note)}</span>` : ""}</div><div id="tr-card" class="tr-card"></div>`;
+  if (TR.verdict === undefined) {
+    $("#tr-n").textContent = "نظرة أولى"; $("#tr-bar").style.width = "0%"; $("#tr-spots").innerHTML = "";
+    $("#tr-card").innerHTML = `<div class="tr-h">👀 نظرة أولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك +10 في النهاية.</p>
+      <div class="tr-jd"><button type="button" class="tr-bad" data-tv="1">❌ فيه مخالفات</button><button type="button" class="tr-ok" data-tv="0">✓ ممتثل</button></div>`;
+    return;
+  }
   $("#tr-n").textContent = `فحصت ${done} من ${spots.length}`; $("#tr-bar").style.width = (done / spots.length * 100) + "%";
   $("#tr-spots").innerHTML = spots.map((p, i) => { const s = TR.st[i]; if (s === "skip") return "";
     return `<button type="button" class="tr-hs ${s ? (s.ok ? "ok" : "no") + (s.bad ? " bad" : " fine") : "q"}${TR.cur === i ? " cur" : ""}" data-i="${i}" style="left:${(p.x / (sc.w || 366) * 100).toFixed(2)}%;top:${(p.y / (sc.h || 300) * 100).toFixed(2)}%" aria-label="${esc(p.t)}">${s ? (s.bad ? "!" : "✓") : "?"}</button>`; }).join("");
@@ -3039,26 +3060,32 @@ function trResult(i) {
 }
 function trSummary() {
   const spots = TR.sc.spots, n = spots.filter((_, i) => TR.st[i] !== "skip"), ok = n.filter((p) => TR.st[spots.indexOf(p)].ok).length;
-  const max = n.reduce((a, p) => a + (p.bad ? 15 : 5), 0), sec = Math.round((Date.now() - TR.t0) / 1000);
+  const max = n.reduce((a, p) => a + (p.bad ? 15 : 5), 0) + 10, sec = Math.round((Date.now() - TR.t0) / 1000);
+  const truth = trHasBad(TR.sc), vOk = TR.verdict === truth;
+  // نقاط النظرة الأولى تُضاف في النهاية فقط، حتى لا يكشف العدّاد الحكم الصحيح مبكراً
+  if (vOk && !TR.vDone) { TR.score += 10; $("#tr-score").textContent = `⭐ ${TR.score}`; } TR.vDone = true;
   const best = LS.get("sanad-train-best", {}); const nb = best[TR.sc.id] == null || TR.score > best[TR.sc.id];
   if (nb) { best[TR.sc.id] = TR.score; LS.set("sanad-train-best", best); }
   const miss = n.filter((p) => !TR.st[spots.indexOf(p)].ok && trArt(p));
   const wrongOk = n.filter((p) => !p.bad && !TR.st[spots.indexOf(p)].ok).length;
-  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div><p>${ok} من ${n.length} صحيحة بالكامل — في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
+  const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "فيه مخالفات" : "ممتثل"}</b> — ${vOk ? "صح (+10)" : `خطأ، والمكان ${truth ? "<b>فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
+  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات — استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل — في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
     ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>ما فاتك شي — شغل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} إنها مخالفة — المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
-    <div class="tr-nav"><button type="button" id="tr-again">أعد المشهد</button><button type="button" class="primary" id="tr-home">مشهد آخر</button></div></div>`;
+    <div class="tr-nav"><button type="button" id="tr-again">أعد الجولة</button><button type="button" id="tr-other">نسخة أخرى</button><button type="button" class="primary" id="tr-home">مكان آخر</button></div></div>`;
 }
 $("#tr-open").addEventListener("click", () => { trHome(); $("#train").showModal(); });
 $("#tr-close").addEventListener("click", () => $("#train").close());
 $("#tr-body").addEventListener("click", (e) => {
   const t = e.target;
-  const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s);
+  const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s || trPickScene(pk.dataset.g));
+  const vd = t.closest("[data-tv]"); if (vd && TR.verdict === undefined) { TR.verdict = vd.dataset.tv === "1"; return trDraw(); }
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) return trOpenSpot(nx); return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
+  if (t.closest("#tr-other")) return trStart(trPickScene(trGroup(TR.sc.id)));
   if (t.closest("#tr-home")) return trHome();
 });
 
