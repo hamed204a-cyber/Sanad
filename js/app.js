@@ -2975,7 +2975,7 @@ const trShuffle = (a) => a.map((x) => [Math.random(), x]).sort((p, q) => p[0] - 
 // المرجع: مفتاح «النظام|الرقم» (ولصفحات المرفقات عبارة تحدد الجزء الصحيح من الصفحة) وتسمية اختيارية
 const trRef = (o) => (typeof o === "string" ? { k: o } : o);
 const trArt = (o) => { o = trRef(o); if (!o?.k) return null; if (!o.f) return qzArt(o.k); const [d, n] = o.k.split("|"); return state.articles.find((a) => a.docId === d && String(a.num) === n && a.text.includes(o.f)) || qzArt(o.k); };
-const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)} — ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
+const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)}، ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
 const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
 // المشاهد مجمّعة بالمكان: المتدرب يختار المكان، والتطبيق يختار النسخة عشوائياً (ممتثلة أو فيها مخالفات) والعنوان محايد
 const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"]];
@@ -3012,7 +3012,7 @@ function trDraw() {
   if (!body.querySelector(".tr-scene")) body.innerHTML = `<div class="tr-prog"><span id="tr-n"></span><i><b id="tr-bar"></b></i></div><div class="tr-scene">${sc.svg}<div id="tr-spots"></div>${sc.note ? `<span class="tr-note">${esc(sc.note)}</span>` : ""}</div><div id="tr-card" class="tr-card"></div>`;
   if (TR.verdict === undefined) {
     $("#tr-n").textContent = "نظرة أولى"; $("#tr-bar").style.width = "0%"; $("#tr-spots").innerHTML = "";
-    $("#tr-card").innerHTML = `<div class="tr-h">👀 نظرة أولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">🏅 الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
+    $("#tr-card").innerHTML = `<div class="tr-h">النظرة الأولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
       <div class="tr-jd"><button type="button" class="tr-bad" data-tv="1">❌ فيه مخالفات</button><button type="button" class="tr-ok" data-tv="0">✓ ممتثل</button></div>`;
     return;
   }
@@ -3033,7 +3033,7 @@ function trJudge(bad) {
   if (right) TR.score += 5;
   if (p.bad) {
     const opts = trShuffle([p, ...p.d.filter((k) => trArt(k))]); TR.opts = opts;
-    $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "صح، هذي مخالفة! +5" : "انتبه: هذي مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">وش المادة اللي تنطبق؟</div>
+    $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "صح، هذي مخالفة! كسبت 5 نقاط" : "انتبه: هذي مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">وش المادة اللي تنطبق؟</div>
       <div class="tr-opts">${opts.map((o, j) => `<button type="button" data-o="${j}">${esc(trArtName(o))}</button>`).join("")}</div>`;
     TR.pend = { right };
   } else { TR.st[i] = { ok: right, bad: false }; trResult(i); }
@@ -3049,11 +3049,11 @@ function trResult(i) {
   const p = TR.sc.spots[i], s = TR.st[i]; trDraw(); TR.cur = i;
   // النتيجة صريحة: حكمك صح أو خطأ، ومادتك صح أو خطأ (ومع الخطأ تظهر الصحيحة)
   const ln = (ok, txt) => `<div class="tr-v ${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"}</span><div>${txt}</div></div>`;
-  const head = s.ok ? (p.bad ? "إجابة صحيحة بالكامل 🎉 +15" : "إجابة صحيحة 🎉 +5") : (p.bad && (s.judged || s.art)) ? "إجابة صحيحة جزئياً" : "إجابة خاطئة";
+  const head = s.ok ? (p.bad ? "إجابة صحيحة بالكامل 🎉 15 نقطة" : "إجابة صحيحة 🎉 5 نقاط") : (p.bad && (s.judged || s.art)) ? "إجابة صحيحة جزئياً" : "إجابة خاطئة";
   const verdict = !p.bad
-    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b> — صح" : "حكمك: <b>مخالفة</b> — خطأ، والصحيح أنها <b>سليمة</b>")
-    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b> — صح (+5)" : "حكمك: <b>سليم</b> — خطأ، والصحيح أنها <b>مخالفة</b>")
-      + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b> — صح (+10)` : `اخترت: <b>${esc(s.pick || "")}</b> — خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
+    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b>، صح" : "حكمك: <b>مخالفة</b>، خطأ، والصحيح أنها <b>سليمة</b>")
+    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b>، صح (5 نقاط)" : "حكمك: <b>سليم</b>، خطأ، والصحيح أنها <b>مخالفة</b>")
+      + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b>، صح (10 نقاط)` : `اخترت: <b>${esc(s.pick || "")}</b>، خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
   $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
     ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
