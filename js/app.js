@@ -1547,7 +1547,9 @@ function openArticle(a, docLine, terms, hint, ctx) {
   key = key.replace(/^(?:\d{1,2}|[أ-ي])\s?-\s?[^:.]{2,40}:\s+(?=(?:\d{1,2}|[أ-ي])\s?-\s?[^:.]{2,40}:)/, "");
   // مواد العقوبات وتمهيدات القوائم وحدها لا تصلح شاهداً: تُعرض المادة كاملة
   if (/^annex/.test(a.docId || "") || /(يعاقب|يُعاقب|العقوب)/.test(key) || (/:$/.test(key) && key.length < 90) || key.length > flat.length * 0.75 || key.length < 25) key = "";
-  $("#art-key").hidden = !key;
+  // المادة القصيرة تكفيها الفقرة المظللة داخل النص؛ مربع الشاهد للمادة الطويلة فقط حتى لا يتكرر النص
+  const box = !!key && flat.length > 650;
+  $("#art-key").hidden = !box;
   if (key) $("#art-key-t").innerHTML = highlight(esc(key), terms || []);
   $("#art-text").innerHTML = key ? sheetParas(a.text, "", key) : highlight(esc(a.text), terms || []);
   $("#art-text").classList.toggle("paras", !!key);
@@ -1562,7 +1564,7 @@ function openArticle(a, docLine, terms, hint, ctx) {
   $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx);
   $("#art-dialog").showModal();
   const mk = $("#art-text mark"); $("#art-text").scrollTop = 0;
-  if (mk && !key) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
+  if (mk && !box) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
 }
 $("#art-dialog").addEventListener("close", () => stopListen());
 $("#art-doc").addEventListener("click", (e) => e.currentTarget.classList.toggle("open"));
