@@ -1416,3 +1416,12 @@ html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-co
 .tr-guide li { line-height: 1.7; }
 .tr-guide li > span { display: block; }
 .tr-guide .tr-gref { margin: 3px 0 0; min-height: 0; padding: 3px 9px; font-size: .76rem; border-radius: 10px; text-align: start; white-space: normal; }
+
+.tr-path { margin: 8px 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line, #ccc); background: var(--card); line-height: 1.8; }
+.tr-path summary { cursor: pointer; font-weight: 700; }
+.tr-path ul { margin: 4px 0; padding-inline-start: 18px; }
+.tr-path li { margin: 4px 0; }
+.tr-path li.on { font-weight: 600; }
+.tr-path li.on::marker { color: var(--brand); }
+.tr-path p { margin: 4px 0; }
+.tr-src { margin-inline-start: 4px; padding: 1px 8px; border-radius: 999px; font-size: .82rem; border: 1px solid var(--line, #ccc); background: transparent; color: var(--brand); cursor: pointer; }

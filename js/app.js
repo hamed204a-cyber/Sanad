@@ -3062,7 +3062,50 @@ function trResult(i) {
   $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
     ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
+    ${p.bad ? trPath(p) : ""}
     <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
+}
+// مسار الإجراء والإثبات للمخالفة: من سياسة الالتزام والضبط والإنفاذ ولوائح التفتيش نصاً، بلا تصنيف من عندنا
+const TR_SRC = {
+  note: { k: "pol-compl|42", f: "مهلة تصحيحية لا تتجاوز 14 يوم", n: "سياسة الالتزام 211.1 و211.7" },
+  risk: { k: "pol-compl|42", f: "يتم التعهد الفوري", n: "سياسة الالتزام 211.4 و211.5" },
+  r24: { k: "pol-compl|2", f: "تتطلب اجراء تحفظي خلال 24 ساعة", n: "سياسة الالتزام 1.25" },
+  grave: { k: "pol-compl|42", f: "المخالفات الجنائية أو الجسيمة", n: "سياسة الالتزام 211.6" },
+  hp28: { k: "pol-compl|3", f: "محضر ضبط مخالفات المادة الثامنة والعشرون الموحد", n: "سياسة الالتزام 2.1" },
+  tasn: { k: "pol-compl|2", f: "بتسنيد الملاحظات المرصودة", n: "سياسة الالتزام 1.40" },
+  rec: { k: "reg-phi|17", f: "الاطلاع على السجلات", n: "لائحة المؤسسات م3/17" },
+  recPh: { k: "reg-pharm|35", f: "الاطلاع على السجلات", n: "لائحة المنشآت الصيدلانية م3/35" },
+  say: { k: "pol-compl|2", f: "محضر افادة او سماع اقوال", n: "سياسة الالتزام 1.41" },
+  tahr: { k: "pol-compl|2", f: "يتم توثيق تحريز", n: "سياسة الالتزام 1.44" },
+  ph35: { k: "reg-pharm|35", f: "يعد عضو التفتيش محضر", n: "لائحة المنشآت الصيدلانية م3/35 (د)" },
+};
+function trPath(p) {
+  const a = trArt(p); if (!a) return "";
+  // مرفقات اللائحة التنفيذية لنظام المؤسسات الصحية الخاصة جزء منها، فتأخذ عقوبة م21
+  const annex = /^annex-/.test(a.docId) && /المؤسسات الصحية الخاصة/.test(state.docs.get(a.docId)?.ref || "");
+  const pen = sheetPenalty(annex ? { ...a, docId: "reg-phi", num: 3 } : a, "");
+  // الصيدليات تخضع لنظام المنشآت الصيدلانية، فإجراء الإنذار (211) الخاص بالمؤسسات الصحية الخاصة لا يُعرض لها
+  const pharm = pen?.v.id === "pharm37" || /^pharm/.test(TR.sc?.id || ""), h28 = pen?.v.id === "hp28";
+  const src = (key) => { const r = TR_SRC[key]; return trArt(r) ? ` <button type="button" class="tr-src" data-s="${key}">📄 ${esc(r.n)}</button>` : ""; };
+  const li = (txt, key, on) => `<li${on ? ' class="on"' : ""}>${txt}${src(key)}</li>`;
+  const facts = p.see + " " + (p.info || "");
+  const steps = pharm
+    ? (h28 ? li("<b>مخالفة جزائية (م28 من نظام مزاولة المهن):</b> يُضبط مرتكبها ويُحال المحضر إلى النيابة العامة وفق محضر ضبط مخالفات المادة الثامنة والعشرون الموحد.", "hp28", true) : "") + li("يعد عضو التفتيش محضراً يثبت فيه الملاحظات والمخالفات، ويرفق به الوثائق التي يحصل عليها، ويثبت الزيارة في سجل الصيدلية قبل إحالتها إلى لجنة المخالفات.", "ph35", !h28)
+    : (h28 ? li("<b>مخالفة جزائية (م28 من نظام مزاولة المهن):</b> يُضبط مرتكبها ويُحال المحضر إلى النيابة العامة وفق محضر ضبط مخالفات المادة الثامنة والعشرون الموحد.", "hp28", true) : "")
+      + li("<b>الأصل:</b> تُسجَّل ملاحظة بمهلة تصحيحية لا تتجاوز 14 يوماً من تاريخ الزيارة، ويوقّع مسؤول المؤسسة على الإنذار والتعهد بالتصحيح.", "note", !h28)
+      + li("<b>إذا كانت تمثل خطراً على سلامة المرضى:</b> تعهّد فوري من مسؤول المؤسسة بإيقاف الممارسة محل الخطر، مع الإجراء الاحترازي عند الحاجة (م23).", "risk")
+      + li("ومحضر التفتيش الذي يتطلب إجراءً تحفظياً يُحال للجان المخالفات خلال 24 ساعة بحد أقصى.", "r24")
+      + li("<b>إذا كانت جنائية أو جسيمة</b> (كتمكين ممارسين من العمل بدون ترخيص) أو مرتبطة بخطأ طبي ألحق ضرراً بمريض: يُستكمل ضبطها وتُحال للجان المختصة مباشرة.", "grave", h28);
+  const proof = li("محضر التفتيش، وتُسنَد الملاحظة على المادة النظامية المرتبطة بمعيار التفتيش.", "tasn")
+    + (/سجل/.test(facts) ? li("الاطلاع على السجلات.", pharm ? "recPh" : "rec") : "")
+    + (!pharm ? li("محضر إفادة أو سماع أقوال إن دوّنته أثناء الزيارة، ويُرفق مع محضر الزيارة.", "say") : "")
+    + (/دوا|أدوي|ادوي|مستلزم|أدوات|ادوات|منته|مستحضر|رزم|إبر|ابر/.test(facts) ? li("إن تحفظت على أدوية أو مستلزمات أو أدوات مخالفة: يوثَّق تحريزها ويُرفق مع محاضر الزيارة.", "tahr") : "");
+  const penTxt = pen ? `${esc(pen.v.src)}: ${esc(pen.lbl)} ${esc(pen.amt)}${pen.notes.length ? "، " + pen.notes.map(esc).join("، ") : ""}${annex ? " (المرفق جزء من اللائحة التنفيذية للنظام)" : ""}` : "المرجع لا يتضمن نص عقوبة، فتُسنَد الملاحظة على المادة النظامية المرتبطة بالمعيار.";
+  return `<details class="tr-path"><summary>⚖️ مسار الإجراء والإثبات</summary>
+    <div class="tr-q">المسار</div><ul>${steps}</ul>
+    <div class="tr-q">العقوبة</div><p>${penTxt}</p>
+    <div class="tr-q">الإثبات</div><ul>${proof}</ul>
+    <p class="hint">تقدير الخطر والجسامة للمفتش ولجنة المخالفات. التطبيق لا يصنّف المخالفة من عنده.</p></details>`;
 }
 function trSummary() {
   const spots = TR.sc.spots, n = spots.filter((_, i) => TR.st[i] !== "skip"), ok = n.filter((p) => TR.st[spots.indexOf(p)].ok).length;
@@ -3091,6 +3134,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
+  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trArt(r); return a && openArticle(a, null, [], r.f); }
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) return trOpenSpot(nx); return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
