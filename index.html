@@ -437,7 +437,7 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 </main>
 
 <!-- نافذة عرض المادة -->
-<dialog id="art-dialog">
+<dialog id="art-dialog" class="full">
   <form method="dialog">
     <div class="art-top"><h3 id="art-title"></h3><div class="art-zoom" role="group" aria-label="حجم النص"><button type="button" id="art-zm" aria-label="تصغير النص">أ−</button><button type="button" id="art-zp" aria-label="تكبير النص">أ+</button><button value="close" class="art-x" aria-label="إغلاق" title="إغلاق">×</button></div></div>
     <p id="art-doc" class="muted" title="اضغط لعرض اسم النظام كاملاً"></p>
@@ -448,7 +448,7 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 </dialog>
 
 <!-- ورقة المادة: بطاقة جاهزة للمشاركة كصورة -->
-<dialog id="sheet-dialog" class="sheet-dialog">
+<dialog id="sheet-dialog" class="sheet-dialog full">
   <form method="dialog">
     <div class="sheet-scroll"><div id="sheet" class="sheet"></div></div>
     <div class="sheet-acts"><button id="sheet-img" type="button" class="primary"><svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> مشاركة كصورة</button><button id="sheet-copy" type="button">نسخ النص</button><button id="sheet-memo" type="button">للتكييف</button><button value="close" class="sheet-x" aria-label="إغلاق">×</button></div>
@@ -474,13 +474,13 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 </div>
 
 <!-- التدريب -->
-<dialog id="quiz" class="quiz" aria-label="نشّط معلوماتك">
+<dialog id="quiz" class="quiz full" aria-label="نشّط معلوماتك">
   <div class="qz-top"><b>نشّط معلوماتك</b><span id="qz-prog"></span><button type="button" id="qz-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="qz-body"></div>
 </dialog>
 
 <!-- قائمة الزيارة -->
-<dialog id="chk" class="quiz" aria-label="قائمة الزيارة">
+<dialog id="chk" class="quiz full" aria-label="قائمة الزيارة">
   <div class="qz-top"><b>قائمة الزيارة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="chk-body"></div>
 </dialog>
@@ -500,7 +500,7 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 </dialog>
 
 <!-- الكاميرا الذكية: قراءة الترخيص من صورة -->
-<dialog id="cam" class="quiz" aria-label="الكاميرا الذكية">
+<dialog id="cam" class="quiz full" aria-label="الكاميرا الذكية">
   <div class="qz-top"><b>📷 الكاميرا الذكية</b><span></span><button type="button" id="cam-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="cam-body">
     <p class="hint">صوّر ترخيص المنشأة أو الممارس بوضوح، ويقرأ التطبيق التاريخ ورقم الترخيص داخل جهازك بدون إنترنت. راجع القراءة وصحّحها إذا لزم.</p>
@@ -523,7 +523,7 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
   <div id="tr-body"></div>
 </dialog>
 
-<dialog id="chat" class="quiz chat" aria-label="حاورني">
+<dialog id="chat" class="quiz chat full" aria-label="حاورني">
   <div class="qz-top"><b>💬 حاورني</b><button type="button" id="ch-clear" class="ch-clear" title="محادثة جديدة">محادثة جديدة</button><button type="button" id="ch-close" class="qz-x" aria-label="إغلاق">×</button></div>
   <div id="ch-log" class="ch-log" aria-live="polite"></div>
   <form id="ch-form" class="ch-form" autocomplete="off">

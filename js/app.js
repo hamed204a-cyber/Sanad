@@ -10,6 +10,34 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.31";
+// زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
+const DLG = { open: [], depth: 0, ignore: 0, ok: true };
+function dlgSync() {
+  if (!DLG.ok) return;
+  try {
+    while (DLG.depth < DLG.open.length) { history.pushState({ sanadDlg: DLG.depth + 1 }, ""); DLG.depth++; }
+    if (DLG.depth > DLG.open.length) { const n = DLG.depth - DLG.open.length; DLG.depth = DLG.open.length; DLG.ignore++; history.go(-n); }
+  } catch { DLG.ok = false; }
+}
+{
+  const sm = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    sm.call(this);
+    if (DLG.open.includes(this)) return;
+    DLG.open.push(this);
+    if (!this.__dlgL) { this.__dlgL = 1; this.addEventListener("close", () => { if (this.__pop) { this.__pop = 0; return; } const i = DLG.open.indexOf(this); if (i < 0) return; DLG.open.splice(i, 1); dlgSync(); }); }
+    dlgSync();
+  };
+  addEventListener("popstate", () => {
+    if (DLG.ignore) { DLG.ignore--; return; }
+    if (!DLG.depth) return;
+    DLG.depth--;
+    const d = DLG.open[DLG.open.length - 1];
+    // نافذة تمنع الإغلاق (مثل الاختبار أثناء الوقت) تبقى، وتُعاد خطوتها في السجل
+    if (d && d.dispatchEvent(new Event("cancel", { cancelable: true }))) { DLG.open.pop(); d.__pop = 1; d.close(); }
+    dlgSync();
+  });
+}
 // أيقونة المشاركة المتعارف عليها (ثلاث نقاط موصولة)
 const SHARE_IC = '<svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 const $ = (s) => document.querySelector(s);
