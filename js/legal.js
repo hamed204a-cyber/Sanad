@@ -217,6 +217,7 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   if (cat?.id === "malpractice") bodies.push("الهيئة الصحية الشرعية المختصة بالنظر في الأخطاء المهنية الصحية وفق المادة (الرابعة والثلاثين) من نظام مزاولة المهن الصحية");
   if (pen.some((r) => r.article.docId === "law-phi")) bodies.push("لجنة النظر في مخالفات نظام المؤسسات الصحية الخاصة المنصوص عليها في المادة (الخامسة والعشرين) من النظام");
   if (pen.some((r) => r.article.docId === "law-pharm")) bodies.push("اللجان المكونة وفقاً لنظام المؤسسات الصحية الخاصة للنظر في مخالفات نظام المنشآت والمستحضرات الصيدلانية وفق المادة (السابعة والثلاثين) منه");
+  if (pen.some((r) => r.article.docId === "law-bms")) bodies.push("اللجنة المشكلة بقرار من وزير الصحة للنظر في مخالفات نظام تداول بدائل حليب الأم وفق المادة (التاسعة عشرة) منه");
   if (refs.some((r) => r.article.docId === "tbl-muni9")) bodies.push("أعضاء الالتزام المسمَّين لضبط المخالفات البلدية وفق جدول الجزاءات عن المخالفات البلدية (جدول 9)، دون تكرار ضبط المخالفة نفسها بنظام آخر");
   if (pen.some((r) => r.article.docId === "law-hp") || (cat?.id !== "malpractice" && refs.some((r) => r.article.docId === "law-hp") && !bodies.length)) bodies.push("لجنة مخالفات نظام مزاولة المهن الصحية المنصوص عليها في المادة (الثامنة والثلاثين) من النظام");
   const rec = bodies.length
