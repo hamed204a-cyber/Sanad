@@ -1681,7 +1681,7 @@ $("#qs-results").addEventListener("click", async (e) => {
 });
 
 /* ---------------- نافذة المادة ---------------- */
-function openArticle(a, docLine, terms, hint, ctx) {
+function openArticle(a, docLine, terms, hint, ctx, exact) {
   if (!a) return;
   stopListen();
   $("#art-title").textContent = articleLabel(a);
@@ -1699,11 +1699,14 @@ function openArticle(a, docLine, terms, hint, ctx) {
   key = key.replace(/^(?:\d{1,2}|[أ-ي])\s?-\s?[^:.]{2,40}:\s+(?=(?:\d{1,2}|[أ-ي])\s?-\s?[^:.]{2,40}:)/, "");
   // مواد العقوبات وتمهيدات القوائم وحدها لا تصلح شاهداً: تُعرض المادة كاملة
   if (/^annex/.test(a.docId || "") || /(يعاقب|يُعاقب|العقوب)/.test(key) || (/:$/.test(key) && key.length < 90) || key.length > flat.length * 0.75 || key.length < 25) key = "";
+  // عبارة حرفية من نص المادة (التدريب): الشاهد هو البند الذي يحويها نفسه، ولو كانت صفحة مرفق
+  const ap = exact && hint ? anchorPara(a.text, hint) : null;
+  if (ap) key = ap.key;
   // المادة القصيرة تكفيها الفقرة المظللة داخل النص؛ مربع الشاهد للمادة الطويلة فقط حتى لا يتكرر النص
-  const box = !!key && flat.length > 650;
+  const box = !!key && flat.length > (ap ? 260 : 650);
   $("#art-key").hidden = !box;
   if (key) $("#art-key-t").innerHTML = highlight(esc(key), terms || []);
-  $("#art-text").innerHTML = key ? sheetParas(a.text, "", key, want) : highlight(esc(a.text), terms || []);
+  $("#art-text").innerHTML = ap ? ap.html : key ? sheetParas(a.text, "", key, want) : highlight(esc(a.text), terms || []);
   $("#art-text").classList.toggle("paras", !!key);
   $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد — الصقه في المذكرة");
@@ -1763,7 +1766,7 @@ function sheetPenalty(a, ctx) {
 }
 // فقرات المادة، والفقرة الأقرب لموضوع البحث تُظلَّل
 // hint: الفقرة التي اختارها المساعد السريع لهذه الواقعة (إن وُجدت) تُقدَّم على المطابقة بالكلمات
-function sheetParas(text, ctx, hint, want) {
+function textParas(text) {
   const ITEM = /^(\d+\s*\/\s*\d+|\d{1,2}\s*[-–)]|[أابجدهوزحطي]\s*[-–)])/;
   const ps = [];
   for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
@@ -1771,6 +1774,30 @@ function sheetParas(text, ctx, hint, want) {
   }
   // البنود المتتالية في سطر واحد («1 - … 2 - …») تُفصل ليُظلَّل البند المقصود وحده
   for (let i = 0; i < ps.length; i++) { const sp = ps[i].split(/\s(?=(?:\d{1,2}|[أابجدهوزحطي])\s?-\s?[^\d\s])/); if (sp.length > 1) { ps.splice(i, 1, ...sp); i += sp.length - 1; } }
+  return ps;
+}
+// البند الذي يحوي العبارة الحرفية بعينها: يُظلَّل ويُعرض شاهداً
+function anchorPara(text, phrase) {
+  const ps = textParas(text), sq = (x) => x.replace(/\s+/g, " "), f = sq(phrase.trim());
+  let i = ps.findIndex((p) => sq(p).includes(f));
+  if (i < 0) { const j = sq(text).indexOf(f); if (j < 0) return null; let n = 0; i = ps.findIndex((p) => (n += sq(p).length + 1) > j); }
+  if (i < 0) return null;
+  // صفحات الجداول تخرج فقرة طويلة: الشاهد هو السطر أو الخلية التي فيها العبارة، لا الصفحة كلها
+  let key = ps[i];
+  if (key.length > 400) {
+    const pk = sq(key), at = pk.indexOf(f);
+    const ln = text.split("\n").map(sq).find((l) => l.includes(f) && l.length >= f.length);
+    if (ln && ln.length <= 400) key = ln.trim();
+    else if (at >= 0) {
+      const cells = pk.split(/\s\|\s/); let n = 0; const c = cells.find((x) => (n += x.length + 3) > at && x.includes(f));
+      key = (c && c.length <= 400 ? c : pk.slice(Math.max(0, pk.lastIndexOf(" ", at - 120)), (pk.indexOf(" ", at + f.length + 120) + 1 || pk.length + 1) - 1)).trim();
+    }
+  }
+  const mk = (p) => { if (p === ps[i] && key !== p) { const j = sq(p).indexOf(key); const t = sq(p); if (j >= 0) return esc(t.slice(0, j)) + `<mark>${esc(key)}</mark>` + esc(t.slice(j + key.length)); } return `<mark>${esc(p)}</mark>`; };
+  return { key, html: ps.map((p, k) => `<p>${k === i ? mk(p) : esc(p)}</p>`).join("") };
+}
+function sheetParas(text, ctx, hint, want) {
+  const ps = textParas(text);
   // مطابقة بجذع الكلمة (أول 4 أحرف بعد حذف «ال» وحروف الجر والمضارعة) حتى تتطابق «تصرف/يصرف» و«وصفة/بوصفه»
   const stem = (w) => w.replace(/[\u064B-\u0652]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/^(وال|بال|فال|كال|لل|ال)/, "").replace(/^[وبفل](?=\S{4})/, "").replace(/^[يتن](?=\S{3})/, "").slice(0, 4);
   const STOP = new Set(["بدون", "عدم", "يوجد", "وجود", "منشا", "منشه", "مؤسس", "الذي", "التي"].map(stem));
@@ -3339,7 +3366,7 @@ function trOpenSpot(i) {
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];
   if (s) return trResult(i);
-  $("#tr-card").innerHTML = `<div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">وش حكمك؟</div>
+  $("#tr-card").innerHTML = `<div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">ما حكمك؟</div>
     <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>`;
 }
 function trJudge(bad) {
@@ -3365,8 +3392,8 @@ function trResult(i) {
   const ln = (ok, txt) => `<div class="tr-v ${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"}</span><div>${txt}</div></div>`;
   const head = s.ok ? (p.bad ? "إجابة صحيحة بالكامل 🎉 15 نقطة" : "إجابة صحيحة 🎉 5 نقاط") : (p.bad && (s.judged || s.art)) ? "إجابة صحيحة جزئياً" : "إجابة خاطئة";
   const verdict = !p.bad
-    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b>، صحيح" : "حكمك: <b>مخالفة</b>، خطأ، والصحيح أنها <b>سليمة</b>")
-    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b>، صحيح (5 نقاط)" : "حكمك: <b>سليم</b>، خطأ، والصحيح أنها <b>مخالفة</b>")
+    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b>، صحيح" : "خطأ، والصحيح أنها <b>سليمة</b>")
+    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b>، صحيح (5 نقاط)" : "خطأ، والصحيح أنها <b>مخالفة</b>")
       + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b>، صحيحة (10 نقاط)` : `اخترت: <b>${esc(s.pick || "")}</b>، خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
   $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
@@ -3444,7 +3471,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
   const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trArt(r); return a && openArticle(a, null, [], r.f); }
-  const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f); }
+  const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, null, true); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) return trOpenSpot(nx); return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
   if (t.closest("#tr-other")) return trStart(trPickScene(trGroup(TR.sc.id)));
