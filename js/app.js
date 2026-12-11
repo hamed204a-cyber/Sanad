@@ -300,9 +300,13 @@ function renderLibrary() {
   $("#lib-stats").textContent = `${docs.length} نظام/لائحة · ${nW(state.articles.length, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"])}`;
   const box = $("#docs");
   if (!docs.length) { box.innerHTML = `<p class="hint">لا توجد أنظمة بعد. أضفها من الأسفل.</p>`; return; }
+  // المرفقات محفوظة صفحةً صفحة (وقد تُجزّأ الصفحة الطويلة: «2 ج1»، «2 ج2»)، فيُعدّ عدد الصفحات لا الأجزاء
+  const pages = new Map();
+  for (const a of state.articles) { const d = state.docs.get(a.docId); if (d?.mode !== "pages") continue;
+    if (!pages.has(a.docId)) pages.set(a.docId, new Set()); pages.get(a.docId).add(String(a.num ?? a.label ?? "").split(" ")[0]); }
   box.innerHTML = docs.map((d) => {
-    const n = d.mode === "pages" ? `${d.count} مقطع (حسب الصفحات)` : nW(d.count, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"]);
-    const src = safeUrl(d.url) ? ` · <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">الأصل ↗</a>` : "";
+    const n = d.mode === "pages" ? nW(pages.get(d.id)?.size || d.count, ["صفحة واحدة", "صفحتان", "صفحات", "صفحة", "صفحة"]) : nW(d.count, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"]);
+    const src = safeUrl(d.url) ? ` <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">الأصل ↗</a>` : "";
     return `
     <div class="doc-wrap" data-id="${esc(d.id)}">
       <div class="doc-item${d.locked ? " is-lock" : d.id.startsWith("annex-") ? " is-annex" : ""}"><div class="doc-info">
@@ -314,8 +318,35 @@ function renderLibrary() {
       </div>
       <div class="doc-arts" hidden></div>
     </div>`; }).join("");
+  // خانة البحث تلتصق تحت الشريط العلوي (وتحت التبويبات حين تكون في الأعلى على الشاشات العريضة)
+  const tb = document.querySelector(".topbar"), tabs = document.querySelector(".tabs");
+  const tabsTop = tabs && getComputedStyle(tabs).position === "sticky" ? tabs.offsetHeight : 0;
+  document.documentElement.style.setProperty("--lib-top", ((tb?.offsetHeight || 0) + tabsTop) + "px");
+  libFilter();
 }
 
+// بحث المكتبة: يصفّي البطاقات بالاسم والنبذة ورقم المرفق
+function libFilter() {
+  const q = qsNorm($("#lib-q").value.trim()).replace(/[()«»،,:؛]/g, " ").replace(/\s+/g, " ").trim();
+  // جذع تقريبي للكلمة: بلا «ال» وبلا لاحقة الجمع أو التأنيث (المخدرات ← مخدر)
+  const stem = (x) => x.replace(/^(وال|بال|لل|ال)/, "").replace(/(ات|ه|ي|ين|ون)$/, "") || x;
+  const words = q ? q.split(" ").filter((x) => !/^(ال)?مرفق$/.test(x)).map((x) => /^\d+$/.test(x) ? x : stem(x)) : [];
+  const annexOnly = /(^|\s)(ال)?مرفق(\s|$)/.test(q);
+  const cards = [...document.querySelectorAll("#docs .doc-wrap")].map((w) => {
+    const d = state.docs.get(w.dataset.id) || {}, ax = (d.id || "").match(/^annex-(\d+)/)?.[1];
+    return { w, ax, t: qsNorm(d.title || ""), r: qsNorm(d.ref || "") };
+  });
+  const hit = (c, inRef) => (!annexOnly || c.ax) && words.every((x) => /^\d+$/.test(x)
+    ? (c.ax ? c.ax === x : new RegExp(`(^|[^\\d])${x}([^\\d]|$)`).test(c.t))
+    : c.t.includes(x) || (inRef && c.r.includes(x)));
+  // الاسم أولاً؛ وإن لم يطابق اسمٌ بُحث في النبذة أيضاً (رقم المرسوم أو الجهة)
+  const byTitle = cards.some((c) => hit(c, false));
+  let n = 0;
+  for (const c of cards) { const ok = !q || hit(c, !byTitle); c.w.hidden = !ok; if (ok) n++; }
+  const el = $("#lib-qn"); el.hidden = !q;
+  el.textContent = n ? nW(n, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"]) : "لا توجد نتيجة مطابقة، جرّب كلمة أخرى.";
+}
+$("#lib-q").addEventListener("input", libFilter);
 $("#docs").addEventListener("click", async (e) => {
   const btn = e.target.closest("button"); const wrap = e.target.closest(".doc-wrap");
   if (!wrap) return;
@@ -1810,7 +1841,10 @@ async function renderHistory() {
   const items = all.filter((h) => !h.deletedAt), trash = all.filter((h) => h.deletedAt && now - h.deletedAt <= KEEP).sort((a, b) => b.deletedAt - a.deletedAt);
   renderTrash(trash);
   const box = $("#history");
-  if (!items.length) { box.innerHTML = `<p class="hint">لا توجد مذكرات محفوظة.</p>`; return; }
+  if (!items.length) { box.innerHTML = `<div class="empty-st"><div class="empty-ic">🗂️</div><b>لا توجد مذكرات محفوظة بعد</b>
+    <p>كيّف أول واقعة وأنشئ مذكرتها، وستُحفظ هنا تلقائياً لترجع لها في أي وقت، حتى بدون إنترنت.</p>
+    <button type="button" class="primary" id="empty-go">كيّف واقعة الآن</button></div>`;
+    $("#empty-go").onclick = () => document.querySelector('[data-view="tayyeef"]')?.click(); return; }
   box.innerHTML = items.map((h) => `<div class="hist" data-id="${esc(h.id)}">
     <div><div class="t">${esc((h.facts || "").slice(0, 140))}</div><div class="muted small">${h.fac ? "🏥 " + esc(h.fac) + " · " : ""}${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${nW(h.refs.length, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"])}</div></div>
     <div class="acts row" style="margin:0"><button data-act="open">فتح</button><button data-act="dup">نسخ كمذكرة جديدة</button><button data-act="del">حذف</button></div></div>`).join("");
