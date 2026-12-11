@@ -1906,7 +1906,7 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
 
 /* ---------------- التشغيل ---------------- */
 (async function init() {
-  $("#version-line").textContent = `الإصدار ${APP_VERSION}`;
+  $("#version-line").textContent = `الإصدار الحالي ${APP_VERSION}`;
   loadSettingsForm();
   updateNet();
   if (!IN_CLAUDE && "serviceWorker" in navigator && location.protocol !== "file:") {
