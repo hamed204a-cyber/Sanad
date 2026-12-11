@@ -90,16 +90,19 @@ if (IN_CLAUDE) {
   window.claude.use("downloads").then((d) => { cap.downloads = d; }).catch(() => {});
   window.claude.use("sample").then((s) => { cap.sample = s; updateAiHint(); }).catch(() => {});
 }
-function askConfirm(msg) {
+function askConfirm(msg, o = {}) {
   return new Promise((resolve) => {
     const d = document.createElement("dialog");
-    d.className = "confirm-dialog";
-    d.innerHTML = `<p></p><div class="row"><button class="primary" data-v="1">نعم</button><button data-v="0">إلغاء</button></div>`;
+    d.className = "confirm-dialog" + (o.danger ? " danger" : "");
+    d.innerHTML = `${o.title ? "<h3></h3>" : ""}<p></p><div class="row"><button class="primary" data-v="1"></button><button data-v="0">إلغاء</button></div>`;
+    if (o.title) d.querySelector("h3").textContent = o.title;
     d.querySelector("p").textContent = msg;
+    d.querySelector('[data-v="1"]').textContent = o.ok || "نعم";
     d.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { d.close(); resolve(b.dataset.v === "1"); } });
     d.addEventListener("cancel", () => resolve(false));
     d.addEventListener("close", () => d.remove());
     document.body.appendChild(d); d.showModal();
+    if (o.danger) d.querySelector('[data-v="0"]').focus();
   });
 }
 async function download(name, content, type) {
@@ -318,7 +321,7 @@ $("#docs").addEventListener("click", async (e) => {
   if (!wrap) return;
   const id = wrap.dataset.id;
   if (btn?.dataset.act === "del") {
-    if (!(await askConfirm(`حذف «${state.docs.get(id)?.title}» وجميع مواده من هذا الجهاز؟`))) return;
+    if (!(await askConfirm(`سيُحذف «${state.docs.get(id)?.title}» وجميع مواده من هذا الجهاز.`, { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف", danger: true }))) return;
     await db.deleteDocument(id); await loadLibrary(); renderLibrary(); toast("تم الحذف");
     return;
   }
