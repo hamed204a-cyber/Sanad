@@ -152,15 +152,22 @@ mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1
 @keyframes blink { 50% { opacity: 0; } }
 
 /* المكتبة */
-.doc-item { border-top: 1px solid var(--line); padding: 14px 0 12px; display: flex; flex-direction: column; gap: 4px; }
-.doc-item:first-child { border-top: 0; }
-.doc-item .doc-t { font-size: 1rem; line-height: 1.55; }
-.doc-item .meta { color: var(--muted); font-size: .82rem; line-height: 1.6; }
-.doc-item .doc-n { font-weight: 600; }
-.doc-item .doc-lock { font-size: .82rem; line-height: 1.6; color: var(--muted); }
-.doc-item .acts { display: flex; gap: 8px; margin-top: 6px; }
-.doc-item .acts button { margin: 0; min-height: 0; height: 32px; padding: 0 16px; font-size: .8rem; border-radius: 10px; }
+#docs { display: flex; flex-direction: column; gap: 12px; }
+.doc-wrap { background: var(--card); border: 1px solid var(--line); border-inline-start: 4px solid var(--brand); border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 16px -12px rgba(0,0,0,.18); overflow: hidden; }
+.doc-wrap:has(.is-annex) { border-inline-start-color: var(--accent); }
+.doc-wrap:has(.is-lock) { border-inline-start-color: #c9962b; }
+.doc-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 14px; }
+.doc-item .doc-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.doc-item .doc-t { font-size: .98rem; line-height: 1.55; }
+.doc-item .meta { color: var(--muted); font-size: .8rem; line-height: 1.6; }
+.doc-item .doc-n { font-weight: 700; color: var(--brand); }
+.doc-item .doc-lock { font-size: .8rem; line-height: 1.6; color: var(--muted); }
+.doc-item .acts { display: flex; flex-direction: column; gap: 6px; padding-inline-start: 12px; border-inline-start: 1px dashed var(--line); align-self: stretch; justify-content: center; }
+.doc-item .acts button { margin: 0; min-height: 0; height: 32px; width: 68px; padding: 0; font-size: .8rem; border-radius: 9px; }
+.doc-item .acts button { background: var(--bg) !important; border: 1px solid var(--line) !important; box-shadow: none !important; }
+.doc-item .nw { white-space: nowrap; unicode-bidi: isolate; }
 .doc-item .acts button[data-act="del"] { color: var(--bad); }
+.doc-wrap .doc-arts { margin: 0 10px 10px; }
 .doc-arts { margin: 6px 0 4px; padding: 8px; background: var(--bg); border-radius: 10px; max-height: 420px; overflow: auto; }
 .doc-arts .a { padding: 6px 4px; border-bottom: 1px dashed var(--line); cursor: pointer; }
 .doc-arts .a:last-child { border-bottom: 0; }

@@ -305,11 +305,11 @@ function renderLibrary() {
     const src = safeUrl(d.url) ? ` · <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">الأصل ↗</a>` : "";
     return `
     <div class="doc-wrap" data-id="${esc(d.id)}">
-      <div class="doc-item">
+      <div class="doc-item${d.locked ? " is-lock" : d.id.startsWith("annex-") ? " is-annex" : ""}"><div class="doc-info">
         <div class="doc-t"><b>${esc(d.title)}</b>${d.locked ? ' <span class="chip prot">🔒 محمي</span>' : d.source !== "bundled" ? ' <span class="chip">أضفته أنت</span>' : ""}</div>
-        ${d.ref ? `<div class="meta doc-ref">${esc(d.ref)}</div>` : ""}
-        ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div>`
-          : `<div class="meta doc-n">${n}${src}</div>
+        ${d.ref ? `<div class="meta doc-ref">${esc(d.ref).replace(/\u2066(.*?)\u2069/g, '<span class="nw" dir="ltr">$1</span>')}</div>` : ""}
+        ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
+          : `<div class="meta doc-n">${n}${src}</div></div>
         <div class="acts"><button data-act="view">المواد</button><button data-act="del">حذف</button></div>`}
       </div>
       <div class="doc-arts" hidden></div>
