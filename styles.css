@@ -1347,8 +1347,7 @@ html[data-theme="light"]:not(.night) .tile-ask .tile-ic { background: #d4f1ea; }
 :root.night .tile-ask, :root.night .tile-exam { background: linear-gradient(135deg, #2e2317, #221a12); }
 
 /* نافذة المادة: اسم النظام في سطر، والشاهد للحالة أعلى النص */
-#art-doc { font-size: .78rem; margin: 2px 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; flex: none; }
-#art-doc.open { white-space: normal; }
+#art-doc { font-size: .78rem; margin: 2px 0 8px; white-space: normal; line-height: 1.6; flex: none; }
 #art-dialog .art-top h3 { font-size: 1.15rem; }
 .art-key { flex: none; margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 12%, transparent); border-inline-start: 4px solid var(--brand); max-height: 34vh; overflow: auto; }
 .art-key-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .8rem; font-weight: 700; color: var(--brand); margin-bottom: 4px; }

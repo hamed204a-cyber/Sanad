@@ -1653,7 +1653,6 @@ function openArticle(a, docLine, terms, hint, ctx) {
   if (mk && !box) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
 }
 $("#art-dialog").addEventListener("close", () => stopListen());
-$("#art-doc").addEventListener("click", (e) => e.currentTarget.classList.toggle("open"));
 $("#art-key-go").addEventListener("click", () => {
   const mk = $("#art-text mark"), box = $("#art-text"); if (!mk) return;
   box.scrollTo({ top: Math.max(0, mk.offsetTop - box.offsetTop - 12), behavior: "smooth" });
