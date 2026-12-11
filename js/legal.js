@@ -177,7 +177,7 @@ function withRule(a, ex) {
   return `${rule} … ${ex.replace(/^…\s*/, "")}`;
 }
 
-export function penaltyText(text, facts, cited = []) {
+export function penaltyText(text, facts, cited = [], onlyCited = false) {
   const ITEM = /^(\d+\s*[-–)]|[أبجدهوز]\s*[-–)])/;
   const lines = [];
   for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
@@ -186,11 +186,11 @@ export function penaltyText(text, facts, cited = []) {
   }
   let h = lines.findIndex((l) => /يعاقب|يُعاقب/.test(l));
   if (h < 0) h = lines.findIndex((l) => PENALTY_RE.test(l));
-  if (h < 0) return relevantExcerpt(text, facts);
+  if (h < 0) return onlyCited ? null : relevantExcerpt(text, facts);
   const head = lines[h].replace(/^مع عدم الإخلال[^،]*،\s*/, "");
   const items = [];
   for (let i = h + 1; i < lines.length && ITEM.test(lines[i]); i++) items.push(lines[i]);
-  if (!items.length) return head;
+  if (!items.length) return onlyCited ? null : head;
   let pick;
   if (/بالعقوبات|العقوبات (التالية|الآتية)|هي:?$/.test(head)) pick = items;
   else {
@@ -202,6 +202,8 @@ export function penaltyText(text, facts, cited = []) {
       const short = hit.length > 170 ? `${hit.slice(0, hit.indexOf(":") + 1 || 40).trim()} … (${f}) … ${/من هذا النظام/.test(hit) ? "من هذا النظام." : ""}`.trim() : hit;
       return [head, short].join(" ");
     }
+    // onlyCited: لا يُعاد إلا بند يُحيل إلى مادة مستشهد بها (وإلا يبقى اختيار المقتطف لمن استدعى)
+    if (onlyCited) return null;
     const ft = new Set(tokenize(facts));
     const sc = items.map((x) => ({ x, s: tokenize(x).filter((t) => ft.has(t)).length }));
     const mx = Math.max(...sc.map((o) => o.s));

@@ -1,6 +1,6 @@
 import { db } from "./db.js";
 import { SearchIndex, splitArticles, highlight, cleanText, tokenize, origMatcher } from "./text.js";
-import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause, textParas, anchorClause } from "./legal.js";
+import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause, textParas, anchorClause, penaltyText } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
@@ -998,7 +998,10 @@ function buildFinalModel() {
   });
   const annex = order.map((id, i) => {
     const r = m.refs.find((x) => x.ref === id);
-    return { n: i + 1, head: `${articleLabel(r)} — ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: (() => { const c = r.hint && anchorClause(r.text, r.hint); return c ? (c.part ? `… ${c.key} …` : (c.lead ? c.lead + " … " : "") + c.key.replace(/^[-•]\s+/, "")) : relevantExcerpt(r.text, m.facts, 3); })() };
+    return { n: i + 1, head: `${articleLabel(r)} — ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: (() => { const c = r.hint && anchorClause(r.text, r.hint); if (c) return c.part ? `… ${c.key} …` : (c.lead ? c.lead + " … " : "") + c.key.replace(/^[-•]\s+/, "");
+      // مادة العقوبة: البند الذي يُحيل إلى المادة المخالَفة المستشهد بها من النظام نفسه (كما في متن المذكرة)، لا بند يشاركها كلمة
+      const cited = m.refs.filter((x) => x !== r && x.docTitle === r.docTitle).map((x) => x.label);
+      return (cited.length && penaltyText(r.text, m.facts, cited, true)) || relevantExcerpt(r.text, m.facts, 3); })() };
   });
   const author = localStorage.getItem("author") || "", org = localStorage.getItem("org") || "";
   return {
