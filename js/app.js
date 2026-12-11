@@ -94,12 +94,14 @@ function askConfirm(msg, o = {}) {
   return new Promise((resolve) => {
     const d = document.createElement("dialog");
     d.className = "confirm-dialog" + (o.danger ? " danger" : "");
-    d.innerHTML = `${o.title ? "<h3></h3>" : ""}<p></p><div class="row"><button class="primary" data-v="1"></button><button data-v="0">إلغاء</button></div>`;
+    d.innerHTML = `${o.title ? "<h3></h3>" : ""}<p></p><div class="row"><button class="primary" data-v="1"></button><button data-v="0"></button></div>`;
     if (o.title) d.querySelector("h3").textContent = o.title;
     d.querySelector("p").textContent = msg;
     d.querySelector('[data-v="1"]').textContent = o.ok || "نعم";
+    d.querySelector('[data-v="0"]').textContent = o.no || "إلغاء";
     d.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { d.close(); resolve(b.dataset.v === "1"); } });
-    d.addEventListener("cancel", () => resolve(false));
+    // مع زر ثانٍ له معنى (o.no) يكون الخروج بـEsc إلغاءً للعملية كلها (null)
+    d.addEventListener("cancel", () => resolve(o.no ? null : false));
     d.addEventListener("close", () => d.remove());
     document.body.appendChild(d); d.showModal();
     if (o.danger) d.querySelector('[data-v="0"]').focus();
@@ -1151,8 +1153,10 @@ async function readIntake() {
 
 function showClassification(text) {
   const res = catsFor(text);
+  // تعادل ضعيف (كلمة واحدة لكل تصنيف): لا يُقترح تصنيف ولا يُكتب في المذكرة، ويختاره المفتش من القائمة
+  const weak = res.length > 1 && !res[0].forced && !res[0].clear && res[1].score === res[0].score;
   const box = $("#cls");
-  state.category = res[0] || null; state.sugAnnex = [];
+  state.category = weak ? null : res[0] || null; state.sugAnnex = [];
   const act = annexesFor(text).filter((n) => state.docs.has("annex-" + n)).slice(0, 4);
   const short = (n) => esc((state.docs.get("annex-" + n)?.title || "").replace(/^المرفق \(\d+\):\s*/, "").slice(0, 34));
   const annexBtns = [...new Set([...act, ...res.flatMap((r) => r.annexes)])]
@@ -1160,7 +1164,7 @@ function showClassification(text) {
     .map((n, i, all) => { if (!i) state.sugAnnex = (act.length ? act : all.slice(0, 1)).map((x) => "annex-" + x); return n; })
     .map((n) => `<button type="button" class="annex${act.includes(n) ? " act" : ""}" data-doc="annex-${n}" title="${short(n)}">المرفق ${n}${act.includes(n) ? " · " + short(n) : ""}</button>`).join("");
   if (!res.length && !act.length) { box.hidden = true; if (!$("#results-wrap").hidden || state.results.length) scopeNote(); return; }
-  box.innerHTML = `<div><b>التصنيف المقترح:</b> ${res.length ? "" : "—"}${res.map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
+  box.innerHTML = `<div><b>التصنيف المقترح:</b> ${weak ? "— لم يتضح من الواقعة، اختره من القائمة" : res.length ? "" : "—"}${(weak ? [] : res).map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
     <div style="margin-top:4px"><select id="cat-pick" aria-label="تغيير التصنيف"><option value="">${res[0]?.forced ? "✓ تصنيف يدوي — تغيير" : "التصنيف غير دقيق؟ اختر الصحيح"}</option>${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__auto">↺ الرجوع للتصنيف الآلي</option></select></div>
     <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بالكلمات فقط</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
   box.hidden = false;
@@ -1831,10 +1835,24 @@ function openSheet(a, terms, hint, ctx0, want) {
   $("#sheet-dialog").showModal(); $(".sheet-scroll").scrollTop = 0;
 }
 // يضيف المادة إلى مواد التكييف ويحددها (من ورقة المادة والمساعد السريع)
-function toTayyeef(a, q, hint) {
+async function toTayyeef(a, q, hint) {
+  // في الخانة واقعة أخرى: يختار المفتش استبدالها (مذكرة جديدة) أو إضافة الجديدة إليها، بدل خلط مادة جديدة بواقعة سابقة دون علمه
+  const cur = $("#facts").value.trim(), nq = String(q || "").trim();
+  let mode = nq && !cur ? "set" : "";
+  if (nq && cur && !cur.includes(nq.replace(/\.$/, ""))) {
+    const r = await askConfirm(`في خانة الواقعة واقعة سابقة:\n«${shortTitle(cur.replace(/\s+/g, " "), 90)}»\n\nتستبدلها بالواقعة الجديدة في مذكرة جديدة، أو تضيف الجديدة إليها في المذكرة نفسها؟`,
+      { title: "واقعة جديدة", ok: "استبدال (مذكرة جديدة)", no: "إضافة للواقعة الحالية" });
+    if (r === null) return;
+    mode = r ? "replace" : "add";
+  }
   show("tayyeef");
-  if (q && !$("#facts").value.trim()) $("#facts").value = q;
+  // عند الإضافة تبقى المواد المحددة سابقاً محددة بعد إعادة البحث بالواقعة المجمّعة
+  const keep = mode === "add" ? state.results.filter((x) => x.on) : [];
+  if (mode === "set" || mode === "replace") $("#facts").value = nq;
+  if (mode === "add") $("#facts").value = cur + "\n" + nq;
+  if (mode === "replace") { state.results = []; $("#output-wrap").hidden = true; }
   const f = $("#facts").value.trim(); if (f) { runSearch(f); showClassification(f); }
+  for (const k of keep.reverse()) { const x = state.results.find((y) => y.article.id === k.article.id); if (x) x.on = true; else state.results.unshift({ ...k, pinned: true, on: true }); }
   let r = state.results.find((x) => x.article.id === a.id);
   if (!r) { r = { article: a, score: null, terms: [], pinned: true }; state.results.unshift(r); }
   r.on = true; if (hint) r.hint = hint; renderResults();
