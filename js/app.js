@@ -2695,11 +2695,12 @@ function chkArt(k, f) {
 }
 const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").toLowerCase();
 // اسم مختصر للمرجع يتسع في زر المادة أمام البند
-const CK_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
+const artNo = (a) => a.page ? `ص ${a.num}` : a.unit ? `${a.unit} ${a.num}` : `م ${a.num}`;
+const CK_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
 const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
 function chkItem(it, si, i, tag) {
   const [r, k, f] = it, a = chkArt(k, f);
-  const lbl = a ? (a.page ? `ص ${a.num}` : /^\d+$/.test(String(a.num)) ? `م ${a.num}` : articleLabel(a)) : "";
+  const lbl = a ? (/^\d+$/.test(String(a.num)) ? artNo(a) : articleLabel(a)) : "";
   const full = a ? `${articleLabel(a)} — ${state.docs.get(a.docId)?.title || ""}` : "";
   return `<div class="chk-it">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
 }
@@ -2888,7 +2889,7 @@ function facUi() {
   const w = $("#fac-warn");
   if (expired) {
     const k = f.type === "صيدلية" ? "law-pharm|2" : "law-phi|4", a = qzArt(k);
-    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهٍ منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة دون ترخيص سارٍ مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: م ${a.num} · ${esc(KIT_DOC[a.docId] || "")}</button>` : ""}</div>`;
+    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهٍ منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة دون ترخيص سارٍ مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: ${artNo(a)} · ${esc(KIT_DOC[a.docId] || "")}</button>` : ""}</div>`;
   } else w.innerHTML = soon ? `<div class="fac-soon">⏳ الترخيص ينتهي خلال ${Math.max(0, Math.ceil((new Date(f.exp) - new Date(ref)) / 864e5))} يوماً</div>` : "";
 }
 async function facLoad() { FACS = (await db.getMeta("facilities").catch(() => null)) || []; $("#fac-n").textContent = FACS.length ? `(${FACS.length})` : ""; if (!$("#fac-list").hidden) facListDraw(); }
@@ -3187,7 +3188,7 @@ const KIT = [
     { ic: "🎁", t: "بيع العينات المجانية", d: "لا يجوز الإتجار في العينات، ويُطبع عليها «عينة مجانية».", ks: ["law-pharm|15", "reg-pharm|15"], f: "تبيّن أن الصيدلية تبيع عينات مجانية من المستحضرات المعدة للتعريف بالمنتج." },
     { ic: "🕰️", t: "مخالفة جدول مناوبة الصيدليات", h: {"reg-pharm|3": "يجب على الصيدليات التقيد بجدول المناوبات ليلاً ووضع ملصق على باب الصيدلية يبين أوقات المناوبة"}, d: "التقيد بجدول المناوبات ليلاً وفي العطل، مع ملصق على الباب بأوقات المناوبة.", ks: ["reg-pharm|3"], f: "لم تلتزم الصيدلية بجدول المناوبة المعتمد، ولا يوجد ملصق على بابها يبين أوقات المناوبة." },
     { ic: "🧊", t: "المواصفات الفنية للصيدلية", h: {"reg-pharm|3": "يشترط في الصيدليات توفر جميع المواصفات الفنية حسب المرفق"}, d: "ثلاجة وتكييف ورفوف ومساحة حسب المواصفات الفنية في المرفق.", ks: ["reg-pharm|3"], f: "تبيّن أن الصيدلية لا تستوفي المواصفات الفنية؛ فثلاجة حفظ الأدوية لا تعمل ولا يوجد سجل لدرجات الحرارة." },
-    { ic: "🌡️", t: "ثلاجة الأدوية دون مراقبة حرارة", h: { "reg-pharm|3": "يشترط في الصيدليات توفر جميع المواصفات الفنية حسب المرفق" }, d: "تُراقب حرارة الثلاجات المستخدمة لتخزين الأدوية باستمرار مع إنذار للارتفاع أو الانخفاض، ولا تُخزن الأدوية في باب الثلاجة.", ks: ["reg-pharm|3", "annex-3|368", "annex-3|160"], f: "تبيّن أن ثلاجة الأدوية في الصيدلية لا يوجد فيها مقياس حرارة ولا سجل يومي لدرجات الحرارة، وتُحفظ فيها أدوية مع مأكولات." },
+    { ic: "🌡️", t: "ثلاجة الأدوية دون مراقبة حرارة", h: { "reg-pharm|3": "يشترط في الصيدليات توفر جميع المواصفات الفنية حسب المرفق", "pharm-a6|2": "غرفة تبريد (ثلاجة) لتخزين المواد التي تحتاج الى تبريد" }, d: "تُراقب حرارة الثلاجات المستخدمة لتخزين الأدوية باستمرار مع إنذار للارتفاع أو الانخفاض، ولا تُخزن الأدوية في باب الثلاجة.", ks: ["reg-pharm|3", "pharm-a6|2", "annex-3|368", "annex-3|160"], f: "تبيّن أن ثلاجة الأدوية في الصيدلية لا يوجد فيها مقياس حرارة ولا سجل يومي لدرجات الحرارة، وتُحفظ فيها أدوية مع مأكولات." },
     { ic: "🧴", t: "فني صيدلة يصرف وصفة دون إشراف صيدلي", h: {"law-hp|23": "لا يجوز لفني الصيدلة صرف الوصفة الطبية إلا تحت إشراف صيدلي مرخص له"}, d: "لا يجوز لفني الصيدلة صرف الوصفة الطبية إلا تحت إشراف صيدلي مرخص له.", ks: ["law-hp|23"], f: "صرف فني الصيدلة وصفة طبية دون إشراف صيدلي مرخص له." },
     { ic: "🧪", t: "إتلاف مستحضر صيدلاني بطريقة غير آمنة", h: {"reg-pharm|27": "يتم إتلاف أي مستحضر صيدلاني يتم إيقاف تداوله عن طريق شركة متخصصة في التخلص من النفايات الطبية"}, d: "يتم إتلاف أي مستحضر صيدلاني أو عشبي يتم إيقاف تداوله أو رفض تشغيله عن طريق شركة متخصصة في التخلص من النفايات الطبية.", ks: ["reg-pharm|27"], f: "أوقفت المنشأة الصيدلية تداول مستحضر، ولم تُتلفه عن طريق شركة متخصصة في التخلص من النفايات الطبية." },
   ] },
@@ -3250,7 +3251,7 @@ const KIT = [
     { ic: "💊", t: "مخالفات المنشآت الصيدلية", ks: ["law-pharm|37"] },
   ] },
 ];
-const KIT_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "law-bms": "نظام بدائل حليب الأم", "annex-3": "الدليل الوطني لمكافحة العدوى" };
+const KIT_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "annex-3": "الدليل الوطني لمكافحة العدوى" };
 let kitSec = -1;
 function kitDraw() {
   const q = $("#kit-q")?.value || "", nq = qsNorm(q.trim());
@@ -3266,7 +3267,7 @@ function kitDraw() {
       const arts = it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a);
       return `<details class="kit-it"${nq && its.length <= 3 ? " open" : ""}><summary><span class="kit-ic">${it.ic}</span><b>${esc(it.t)}</b><span class="kit-n">${arts.length} ${arts.length === 1 ? "مادة" : "مواد"}</span></summary>
         <div class="kit-body">${it.d ? `<p class="kit-d">${esc(it.d)}</p>` : ""}
-        <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.d || it.f || it.t)}" data-c="${esc(it.f || "")}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
+        <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.d || it.f || it.t)}" data-c="${esc(it.f || "")}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
         ${it.f ? `<div class="kit-acts"><button type="button" class="kit-go primary" data-s="${si}" data-i="${ii}">✍️ كيّف هذه الحالة</button><button type="button" class="kit-cp" data-s="${si}" data-i="${ii}">📋 نسخ الواقعة</button></div>` : ""}</div></details>`; }).join("")}</div>`;
   }).join("");
   $("#kit-list-wrap").innerHTML = html || `<p class="hint kit-empty">لا توجد نتائج — جرّب كلمة أخرى، أو اسأل «حاورني».</p>`;
@@ -3860,7 +3861,7 @@ function askDraw() {
       return `<div class="ask-it${open ? " cur" : ""}${st ? " done" : ""}" data-i="${i}">
         <div class="ask-q"><span class="ask-n">${arNum(i + 1)}</span><b>${esc(it.q)}</b>${tag(st)}</div>
         ${open ? `<div class="ask-a"><b>الإجابة المطلوبة:</b> ${esc(it.a)}</div>
-          <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.q + " " + it.a)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
+          <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.q + " " + it.a)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
           <div class="ask-btns"><button type="button" class="ask-ok" data-v="ok">✓ الإجابة مستوفاة</button><button type="button" class="ask-no" data-v="no">✗ غير مستوفاة</button></div>
           ${st === "no" ? `<label class="ask-note-w"><span>✏️ اكتب ملاحظتك على الإجابة <small>(اختياري)</small></span><textarea class="ask-note" rows="3" placeholder="مثال: العقد منتهٍ منذ شهرين">${esc(AK.ans[i].note || "")}</textarea></label>` : ""}
           <button type="button" class="link-btn ask-skip" data-v="skip" title="السؤال لا يخص هذه المنشأة، فلا يُحسب في النتيجة">⏭ لا ينطبق على المنشأة، تخطَّه</button>` : ""}
@@ -3873,7 +3874,7 @@ function askSummary() {
   const ok = Object.values(A).filter((x) => x.v === "ok").length, no = Object.entries(A).filter(([, x]) => x.v === "no");
   $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(no.length)}</b><small>غير مستوفاة</small></div><div><b>${arNum(its.length)}</b><small>سؤال</small></div></div>
     ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة — ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
-      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>م ${esc(a.num)}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
+      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
       <button type="button" id="ask-tay" class="primary">✍️ أضفها للتكييف كمخالفات</button>
       <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>`
     : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة — لا توجد ملاحظات.</p>`}
