@@ -2338,6 +2338,30 @@ function renderShare() {
   catch { box.textContent = ""; }
 }
 
+// صورة الرمز (PNG) مع اسم التطبيق والرابط، تُرسل بالمشاركة مع نص الرابط
+async function qrPng() {
+  const url = appUrl() + "?from=qr", q = window.qrcode(0, "M"); q.addData(url); q.make();
+  const n = q.getModuleCount(), cell = 12, pad = 48, side = n * cell, W = side + pad * 2, H = W + 150;
+  const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#0f3d3a"; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(pad + k * cell, pad + r * cell, cell, cell);
+  await document.fonts?.ready;
+  g.textAlign = "center"; g.direction = "rtl"; g.fillStyle = "#00817a"; g.font = 'bold 36px "Majalla", system-ui, sans-serif';
+  g.fillText("سَنَد — المرجع النظامي للمفتش الصحي", W / 2, W + 40);
+  g.fillStyle = "#555"; g.font = '30px "Majalla", system-ui, sans-serif'; g.fillText("امسح الرمز بكاميرا الجوال لفتح التطبيق", W / 2, W + 88);
+  g.direction = "ltr"; g.font = "22px system-ui, sans-serif"; g.fillStyle = "#777"; g.fillText(appUrl(), W / 2, W + 128);
+  return new Promise((ok) => c.toBlob(ok, "image/png"));
+}
+$("#qr-share").addEventListener("click", async () => {
+  const url = appUrl(), text = `سَنَد — المرجع النظامي للمفتش الصحي\nافتح الرابط وثبّته من المتصفح:\n${url}`;
+  try {
+    const file = new File([await qrPng()], "sanad-qr.png", { type: "image/png" });
+    if (!IN_CLAUDE && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (!IN_CLAUDE && navigator.share) { await navigator.share({ title: "سَنَد", text, url }); return; }
+    await copyText(text, "نُسخ الرابط — الصقه في واتساب أو غيره");
+  } catch (e) { if (e?.name !== "AbortError") copyText(text, "نُسخ الرابط — الصقه في واتساب أو غيره"); }
+});
+
 /* ---------------- الجولة التعريفية (تظهر أول مرة، ومتاحة دائماً من الرئيسية والإعدادات) ---------------- */
 const tabIcon = (v) => document.querySelector(`.tabs button[data-view="${v}"] svg`)?.outerHTML || "";
 const emo = (e) => `<span class="tour-emo">${e}</span>`;
