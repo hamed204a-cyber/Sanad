@@ -66,7 +66,11 @@ const state = {
 /* ---------------- أدوات عامة ---------------- */
 function toast(msg, ms = 2200) {
   const t = $("#toast");
-  t.textContent = msg; t.classList.add("show");
+  // «عنوان — تفصيل» يُعرض سطرين: العنوان بارز والتفصيل تحته
+  const [h, ...rest] = String(msg).split(" — "); t.textContent = "";
+  if (rest.length) { const b = document.createElement("b"), sm = document.createElement("span"); b.textContent = h; sm.textContent = rest.join(" — "); t.append(b, sm); t.classList.add("two"); }
+  else { t.textContent = msg; t.classList.remove("two"); }
+  t.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
 }
 const settings = {
@@ -3486,7 +3490,7 @@ $("#kit-body").addEventListener("click", (e) => {
   const fac = $("#ty-fac").value.trim();
   $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
   $("#kit").close(); show("tayyeef"); $("#btn-search").click();
-  selectOnly(it.ks); toast("حُدّدت مواد الحالة — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
+  selectOnly(it.ks); toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
 });
 
 /* ---------------- «حاورني»: محادثة بدون إنترنت ---------------- */
@@ -3690,7 +3694,7 @@ function chMenu(m, intro) {
     const fac = $("#ty-fac").value.trim();
     $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
     $("#chat").close(); show("tayyeef"); $("#btn-search").click();
-    selectOnly(it.ks); return toast("حُدّدت مواد الحالة — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
+    selectOnly(it.ks); return toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
   if (k === "prep") return chAdd("bot", "وش تبي تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
   if (k === "learn") return chAdd("bot", "كيف تبي تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني سؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
@@ -3835,7 +3839,7 @@ $("#ask-body").addEventListener("click", (e) => {
     $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + "أثناء الجولة التفتيشية وبسؤال مسؤول المنشأة تبيّن ما يلي: " + no.map(([i, x], j) => `${j + 1}) ${its[i].v}${x.note ? ` (${x.note})` : ""}.`).join(" ");
     $("#ask").close(); show("tayyeef"); $("#btn-search").click();
     selectOnly([...new Set(no.flatMap(([i]) => its[i].ks.filter((k) => !k.startsWith("annex"))))]);
-    toast("حُدّدت مواد الملاحظات — راجعها وعدّل الواقعة ثم أنشئ المذكرة", 4500);
+    toast("✅ حدّدت لك مواد الملاحظات — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
 });
 
