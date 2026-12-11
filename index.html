@@ -24,8 +24,24 @@ var T=ng?"dark":th,h=document.documentElement;h.classList.toggle("night",ng);
 if(T!=="auto")for(var i=0;i<document.styleSheets.length;i++){var R;try{R=document.styleSheets[i].cssRules}catch(e){continue}for(var j=0;j<R.length;j++){var r=R[j];if(r.type!==4||!/prefers-color-scheme:\s*dark/.test(r.media.mediaText))continue;r.__orig=r.media.mediaText;r.media.mediaText=T==="dark"?r.__orig.replace(/\(prefers-color-scheme:\s*dark\)/,"all"):"not all"}}
 var dk=T==="dark"||(T==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);h.style.colorScheme=T==="auto"?"":T;h.dataset.theme=dk?"dark":"light";if(fs)h.style.setProperty("--txt",fs);
 var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#1c1610":dk?"#0f2524":"#00817a"}catch(e){}</script>
+<style>/* شاشة البداية: تكمل شاشة النظام بنفس الشعار المنحني ثم تتلاشى عند جاهزية التطبيق */
+#splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg,#f3f7f7);transition:opacity .35s ease}
+#splash .sp-logo{position:relative;width:min(42vw,220px);aspect-ratio:1;border-radius:20%;overflow:hidden;box-shadow:0 14px 34px -18px rgba(0,80,90,.55);animation:spPulse .9s ease-in-out both;transition:transform .35s ease}
+#splash .sp-logo img{display:block;width:100%;height:100%}
+#splash .sp-logo::after{content:"";position:absolute;inset:-10% auto -10% 0;width:45%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-160%) skewX(-12deg);animation:spShine .9s .15s ease-in-out both}
+#splash.out{opacity:0;pointer-events:none}
+#splash.out .sp-logo{transform:scale(.86)}
+@keyframes spPulse{0%,100%{transform:scale(1)}45%{transform:scale(1.06)}}
+@keyframes spShine{to{transform:translateX(320%) skewX(-12deg)}}
+@media (prefers-reduced-motion:reduce){#splash .sp-logo{animation:none}#splash .sp-logo::after{display:none}#splash{transition-duration:.15s}#splash.out .sp-logo{transform:none}}
+</style>
 </head>
 <body>
+<div id="splash" aria-hidden="true"><div class="sp-logo"><img src="icons/icon-512.png" alt="" width="220" height="220"></div></div>
+<script>/* تختفي بعد تهيئة الواجهة (splashDone من app.js) وبعد اكتمال الحركة، وبحد أقصى 2.5 ثانية مهما حدث */
+(function(){var el=document.getElementById("splash"),rm=matchMedia("(prefers-reduced-motion: reduce)").matches,t0=Date.now(),MIN=rm?0:950,gone=false;
+function hide(){if(gone||!el)return;gone=true;el.classList.add("out");setTimeout(function(){el.remove()},400)}
+window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};setTimeout(hide,2500)})();</script>
 <header class="topbar">
   <div class="brand">
     <img src="icons/icon-192.png" alt="" width="32" height="32">

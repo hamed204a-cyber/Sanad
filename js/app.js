@@ -1049,6 +1049,7 @@ async function exportPdf() {
   toast("جاري إنشاء ملف PDF...", 8000);
   try {
     const ex = await import("../vendor/export.bundle.js");
+    await ensurePdfFont();
     await document.fonts?.ready;
     const banner = await loadBanner().catch(() => null);
     const blob = await ex.buildPdf(stage.firstElementChild, { banner, footerName: CREDIT, onProgress: (m) => toast(m, 8000) });
@@ -1936,9 +1937,14 @@ async function applyFont(buf) {
     if (!st) { st = document.createElement("style"); st.id = "user-font"; document.head.appendChild(st); }
     else { const old = st.dataset.url; if (old) setTimeout(() => URL.revokeObjectURL(old), 5000); }
     st.dataset.url = url;
-    st.textContent = `@font-face{font-family:"Majalla";src:url(${url});font-weight:400;font-display:block}`;
+    st.textContent = `@font-face{font-family:"Majalla";src:url(${url});font-weight:400;font-display:swap}`;
     return true;
   } catch { return false; }
+}
+// تصدير PDF يحتاج تعريف @font-face في وسم <style> (لا ينتقل إليه الخط المعرَّف في الملف الخارجي)
+async function ensurePdfFont() {
+  if (document.getElementById("user-font")) return;
+  try { const r = await fetch("fonts/majalla.ttf"); if (r.ok) await applyFont(await r.arrayBuffer()); } catch {}
 }
 async function fontStatus() {
   const saved = await db.getMeta("fontData");
@@ -2001,8 +2007,9 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
     });
   } else { const c = $("#off-card"); if (c) c.hidden = true; }
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
-  // الخط المضمّن في التطبيق يُفعَّل دائماً (ومنه يُصدَّر PDF بالخط نفسه)، والخط الذي يختاره المستخدم يحل محله
-  db.getMeta("fontData").then((b) => b || fetch("fonts/majalla.ttf").then((r) => (r.ok ? r.arrayBuffer() : null))).then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
+  // الخط المضمّن معرَّف في styles.css فيظهر من أول رسم؛ إعادة تعريفه هنا عند كل فتح كانت تُخفي النصوص لحظة (رمشة).
+  // يُطبَّق هنا الخط الذي يختاره المستخدم فقط، ويُجهَّز تعريف الخط المضمّن لـPDF عند التصدير (ensurePdfFont)
+  db.getMeta("fontData").then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
   state.loading = true;
   const lb = $("#lib-loading"); lb.hidden = false;
   // عند تحديث الصفحة يبقى المستخدم في الصفحة التي كان فيها
@@ -2012,6 +2019,7 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   if (pv && $("#view-" + pv)) { v0 = pv; y0 = 0; try { history.replaceState(null, "", location.pathname); } catch {} }
   if (v0 && v0 !== "search" && $("#view-" + v0)) show(v0);
   addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
+  window.splashDone?.(); // شاشة البداية لا تنتظر تحميل المكتبة (لها مؤشرها الخاص)
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
   if (v0 === "library" || v0 === "history") show(v0);
   if (pv === "tayyeef") $("#facts")?.focus();
