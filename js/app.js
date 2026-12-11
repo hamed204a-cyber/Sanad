@@ -194,8 +194,12 @@ window.addEventListener("online", updateNet);
 window.addEventListener("offline", updateNet);
 
 /* ---------------- المكتبة ---------------- */
+// وثائق محمية: تُعرض بعنوانها فقط مهما كانت النسخة المحفوظة على الجهاز (حتى لو حُفظت قبل إضافة علامة الحماية)
+const LOCKED_DOCS = new Set(["pol-compl"]);
 async function loadLibrary() {
-  const [docs, arts] = await Promise.all([db.getAll("docs"), db.getAll("articles")]);
+  let [docs, arts] = await Promise.all([db.getAll("docs"), db.getAll("articles")]);
+  for (const d of docs) if (LOCKED_DOCS.has(d.id)) { d.locked = true; d.count = 0; }
+  arts = arts.filter((a) => !LOCKED_DOCS.has(a.docId));
   state.docs = new Map(docs.map((d) => [d.id, d]));
   arts.sort((a, b) => (a.docId === b.docId ? a.seq - b.seq : a.docId < b.docId ? -1 : 1));
   state.articles = arts;
@@ -1956,7 +1960,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-mail]"); if (!b) return;
   const bug = b.dataset.mail === "bug";
   const subject = bug ? "سَنَد — بلاغ عن خطأ" : "سَنَد — ملاحظة";
-  const body = (bug ? "وش صار؟\n\nوين بالضبط (أي شاشة أو بلاطة)؟\n\nوش كنت متوقع يصير؟\n" : "ملاحظتي:\n") + mailInfo();
+  const body = (bug ? "ماذا حدث؟\n\nأين بالتحديد (أي شاشة أو بلاطة)؟\n\nما الذي كنت تتوقع حدوثه؟\n" : "ملاحظتي:\n") + mailInfo();
   location.href = `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
 $("#contact-copy").addEventListener("click", async () => {
@@ -1987,8 +1991,8 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
     $("#off-refill").addEventListener("click", async () => {
       if (OFF.busy) return; OFF.busy = true; offlineCard();
       const r = await swAsk("offline-refill"); OFF.busy = false;
-      if (r) { OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات — التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف — حاول مرة ثانية`, 4000); }
-      else toast("تعذّر الوصول لملف الخدمة — أعد فتح التطبيق وحاول مرة ثانية", 4000);
+      if (r) { OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات — التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف — حاول مرة أخرى`, 4000); }
+      else toast("تعذّر الوصول لملف الخدمة — أعد فتح التطبيق وحاول مرة أخرى", 4000);
       updateNet();
     });
   } else { const c = $("#off-card"); if (c) c.hidden = true; }
@@ -2159,13 +2163,13 @@ function renderShare() {
 const tabIcon = (v) => document.querySelector(`.tabs button[data-view="${v}"] svg`)?.outerHTML || "";
 const emo = (e) => `<span class="tour-emo">${e}</span>`;
 const TOUR = [
-  { ic: `<img src="icons/icon-192.png" alt="">`, t: "أهلاً بك في سَنَد", p: "سند للمفتش الصحي في الميدان: اكتب الواقعة تطلع لك موادها وعقوبتها، ومعك نصوص الأنظمة ودليل الجولة في جيبك. يعمل بدون إنترنت، ومجاني بالكامل." },
+  { ic: `<img src="icons/icon-192.png" alt="">`, t: "أهلاً بك في سَنَد", p: "سند للمفتش الصحي في الميدان: اكتب الواقعة لتظهر لك موادها وعقوبتها، ومعك نصوص الأنظمة ودليل الجولة أينما كنت. يعمل بدون إنترنت، ومجاني بالكامل." },
   { ic: tabIcon("search"), t: "ابحث عن المادة", p: "اكتب المخالفة بكلماتك أو قلها بالصوت 🎤، ويظهر لك نص المادة المنطبقة. ثبّت ☆ المواد التي تستخدمها كثيراً، وستجدها مع «آخر ما فتحت» في الصفحة الرئيسية." },
   { ic: emo("📖"), t: "أدوات المادة", p: "عند فتح المادة تُظلَّل كلمات بحثك، وتكبّر النص بزر أ+. ويمكنك الاستماع 🔊 لنصها، أو نسخها كاستشهاد جاهز «استناداً إلى…» للصقه في مذكرتك مباشرة." },
   { ic: tabIcon("tayyeef"), t: "كيّف الواقعة", p: "اكتب الواقعة أو أملِها بزر «اكتب بالصوت»، أو صوّر الشكوى، وحدّد المواد المناسبة، ويظهر لك التكييف النظامي." },
   { ic: emo("🧮"), t: "احسب الغرامة", p: "من بلاطة «حاسبة الغرامات» في الرئيسية اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
   { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات ٣٠ يوماً." },
-  { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف اللي تواجهك كثير في الجولة جاهزة بموادها، مع صلاحياتك كمفتش والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» تنكتب الواقعة لحالها.", go: ["افتح الحقيبة", () => kitOpen()] },
+  { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف الأكثر تكراراً في الجولة جاهزة بموادها، مع صلاحياتك بصفتك مفتشاً والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» لتُكتب الواقعة تلقائياً.", go: ["افتح الحقيبة", () => kitOpen()] },
   { ic: emo("📋"), t: "دليل الجولة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيه بحث يشمل كل الأقسام. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح الدليل", () => chkOpen()] },
   { ic: emo("🧠"), t: "نشّط معلوماتك", p: "تدريب للمفتش على وقائع من تفتيش المنشآت الصحية الخاصة والصيدليات. اختر المستوى (مبتدئ أو متقدم) وعدد الأسئلة، وتابع نتائجك وراجع أخطاءك.", go: ["جرّب الآن", () => quizStart()] },
   { ic: emo("🔒"), t: "خصوصيتك", p: "فعّل قفل التطبيق برمز سري من «الإعدادات»، فيُقفل تلقائياً إذا غبت عنه ٣ دقائق. وكل بياناتك محفوظة على جهازك فقط." },
@@ -2207,11 +2211,11 @@ function instSteps(os) {
   } else if (os === "ios") {
     // آبل لا تسمح لأي موقع بتثبيت نفسه، فنعرض خطوات المتصفح المفتوح فعلاً
     const ua = navigator.userAgent, add = `<li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b>، ثم <b>«إضافة»</b>.</li>`;
-    const note = `<p class="hint small">آبل ما تسمح بالتثبيت التلقائي في الآيفون، لكنها خطوتين فقط:</p>`;
+    const note = `<p class="hint small">لا تسمح آبل بالتثبيت التلقائي في الآيفون، لكنه خطوتان فقط:</p>`;
     if (/CriOS/.test(ua)) box.innerHTML = note + `<ol><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> في شريط العنوان <b>أعلى الشاشة</b>.</li>${add}</ol>`;
-    else if (/FxiOS|EdgiOS/.test(ua)) box.innerHTML = note + `<ol><li>افتح قائمة المتصفح واختر <b>«مشاركة»</b>.</li>${add}</ol><p class="hint small">ما لقيتها؟ افتح الرابط في Safari.</p>`;
+    else if (/FxiOS|EdgiOS/.test(ua)) box.innerHTML = note + `<ol><li>افتح قائمة المتصفح واختر <b>«مشاركة»</b>.</li>${add}</ol><p class="hint small">لم تجدها؟ افتح الرابط في Safari.</p>`;
     else if (/FBAN|FBAV|Instagram|Line\/|Snapchat|WhatsApp|GSA\//.test(ua) || !/Safari\//.test(ua)) box.innerHTML = note + `<ol><li>افتح الرابط في <b>Safari</b> (من زر ⋯ أو 🧭 اختر «فتح في Safari»).</li><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b>.</li>${add}</ol>`;
-    else box.innerHTML = note + `<ol><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> أسفل الشاشة (إذا ما ظهر، اضغط <b>⋯</b> ثم «مشاركة»).</li>${add}</ol>`;
+    else box.innerHTML = note + `<ol><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> أسفل الشاشة (إن لم يظهر، اضغط <b>⋯</b> ثم «مشاركة»).</li>${add}</ol>`;
   } else box.innerHTML = "";
 }
 function openInst() { instSteps(INST.os); if (!$("#inst").open) $("#inst").showModal(); ($("#inst .inst-pick .on") || $("#inst-later")).focus(); }
@@ -2295,7 +2299,7 @@ function lockUi() {
   $("#lock-status").classList.toggle("on", on);
   $("#lock-on").hidden = on; $("#lock-change").hidden = !on; $("#lock-off").hidden = !on; $("#lock-rec").hidden = !on;
   const r = recHas(); $("#lock-rec-status").hidden = !on;
-  $("#lock-rec-status").innerHTML = r.code && r.q ? "✓ رمز الاسترجاع وسؤال الأمان مضبوطان — تقدر تسترجع الرمز لو نسيته." : r.code || r.q ? "⚠ طريقة استرجاع واحدة فقط مضبوطة — يُفضّل ضبط الاثنتين." : "⚠ لم تضبط طريقة لاسترجاع الرمز — لو نسيته تُحذف مذكراتك.";
+  $("#lock-rec-status").innerHTML = r.code && r.q ? "✓ رمز الاسترجاع وسؤال الأمان مضبوطان — يمكنك استرجاع الرمز إن نسيته." : r.code || r.q ? "⚠ طريقة استرجاع واحدة فقط مضبوطة — يُفضّل ضبط الاثنتين." : "⚠ لم تضبط طريقة لاسترجاع الرمز — إن نسيته فستُحذف مذكراتك.";
   $("#lock-rec-status").classList.toggle("warn", !(r.code && r.q));
 }
 function lockOpen(mode) {
@@ -2360,7 +2364,7 @@ function recShow(html) { $("#lk-pane").hidden = true; const f = $("#lk-form"); f
 function recSetup(fromSettings) {
   const code = recNewCode(), oldQ = localStorage.getItem("sanad-sq") || "";
   const isPreset = !oldQ || REC_QS.includes(oldQ);
-  recShow(`<div class="lk-ic">🛟</div><h2>طريقة استرجاع الرمز</h2><p class="lock-sub">لو نسيت الرمز، تسترجعه بإحدى الطريقتين بدون ما تفقد مذكراتك.</p>
+  recShow(`<div class="lk-ic">🛟</div><h2>طريقة استرجاع الرمز</h2><p class="lock-sub">إن نسيت الرمز، يمكنك استرجاعه بإحدى الطريقتين دون أن تفقد مذكراتك.</p>
     <div class="lk-card"><b>١. رمز الاسترجاع</b><small>اكتبه في ورقة أو صوّره واحفظه في مكان آمن — لن يُعرض مرة أخرى.</small>
       <div class="lk-code" dir="ltr">${code}</div><button type="button" class="lk-mini" id="rec-copy">نسخ الرمز</button></div>
     <div class="lk-card"><b>٢. سؤال الأمان</b>
@@ -2374,7 +2378,7 @@ function recSetup(fromSettings) {
     <button type="button" class="link-btn" id="rec-later">${fromSettings ? "إلغاء" : "لاحقاً"}</button>`);
   $("#rec-q").onchange = () => { $("#rec-own").hidden = $("#rec-q").value !== "__own"; };
   $("#rec-copy").onclick = () => copyText(code, "نُسخ رمز الاسترجاع");
-  $("#rec-later").onclick = () => { lockClose(); lockUi(); if (!fromSettings) toast("تقدر تضبط الاسترجاع لاحقاً من الإعدادات ← قفل التطبيق", 4500); };
+  $("#rec-later").onclick = () => { lockClose(); lockUi(); if (!fromSettings) toast("يمكنك ضبط الاسترجاع لاحقاً من الإعدادات ← قفل التطبيق", 4500); };
   $("#rec-save").onclick = async () => {
     const q = $("#rec-q").value === "__own" ? $("#rec-own").value.trim() : $("#rec-q").value, a = recNormAns($("#rec-a").value);
     const err = (m) => { $("#rec-err").textContent = m; };
@@ -2396,8 +2400,8 @@ function recForgot(tab) {
     : `<p class="lock-sub">لم تُضبط طريقة استرجاع على هذا الجهاز.</p>`;
   recShow(`<div class="lk-ic">🔑</div><h2>استرجاع الرمز</h2>${seg}${body}<p class="lk-err" id="rec-err"></p>
     ${tab !== "wipe" ? `<button type="button" class="lk-btn" id="rec-go">تحقّق</button>` : ""}
-    <details class="lk-wipe" ${tab === "wipe" ? "open" : ""}><summary>ما أقدر أسترجع الرمز</summary>
-      <p>آخر حل: إزالة الرمز مع حذف المذكرات المحفوظة والمحذوفات وصور المخالفة من هذا الجهاز. المكتبة والإعدادات تبقى، وتقدر تستورد نسختك الاحتياطية بعدها.</p>
+    <details class="lk-wipe" ${tab === "wipe" ? "open" : ""}><summary>لا أستطيع استرجاع الرمز</summary>
+      <p>الحل الأخير: إزالة الرمز مع حذف المذكرات المحفوظة والمحذوفات وصور المخالفة من هذا الجهاز. وتبقى المكتبة والإعدادات، ويمكنك استيراد نسختك الاحتياطية بعد ذلك.</p>
       <button type="button" class="lk-danger" id="rec-wipe">حذف المذكرات وإزالة الرمز</button></details>
     <button type="button" class="link-btn" id="rec-back">رجوع</button>`);
   $("#lk-form").querySelectorAll("[data-rt]").forEach((b) => (b.onclick = () => recForgot(b.dataset.rt)));
@@ -2414,7 +2418,7 @@ function recForgot(tab) {
   };
   let armed = false;
   $("#rec-wipe").onclick = async () => {
-    if (!armed) { armed = true; $("#rec-wipe").textContent = "متأكد؟ اضغط مرة ثانية للحذف"; return; }
+    if (!armed) { armed = true; $("#rec-wipe").textContent = "هل أنت متأكد؟ اضغط مرة أخرى للحذف"; return; }
     for (const h of await db.getAll("history")) await db.del("history", h.id);
     FACS = []; await db.setMeta("facilities", []).catch(() => {}); facLoad();
     state.evidence = []; await db.setMeta("pendingEvidence", []).catch(() => {}); renderPending?.();
@@ -2724,7 +2728,7 @@ function chkSecFilter(q) {
   const ws = ckNorm(q).split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/^(و?ال)(?=.{3})/, "").replace(/(?<=.{3})ه$/, ""));
   let n = 0;
   $("#chk-body").querySelectorAll(".chk-list .chk-it").forEach((el) => { const ok = !ws.length || ws.every((w) => ckNorm(el.textContent).includes(w)); el.hidden = !ok; if (ok) n++; });
-  $("#chk-sn").textContent = ws.length ? (n ? nW(n, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"]) : "ما لقيت بنداً بهذي الكلمات في هذا القسم.")
+  $("#chk-sn").textContent = ws.length ? (n ? nW(n, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"]) : "لم أجد بنداً بهذه الكلمات في هذا القسم.")
     : `${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])} — اضغط على المادة أمام البند لعرض نصها.`;
 }
 // شبكة الأقسام، أو نتائج البحث في كل البنود إذا كُتب شيء
@@ -2740,7 +2744,7 @@ function chkRes() {
   const hits = [];
   CHK_SEC.forEach((s, si) => { const st = ckNorm(s.t); s.items.forEach((it, i) => { const t = ckNorm(it[0]) + " " + st; if (ws.every((w) => t.includes(w))) hits.push(chkItem(it, si, i, `${s.ic} ${esc(s.t)}`)); }); });
   box.innerHTML = hits.length ? `<p class="hint small chk-hint">${nW(hits.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])}</p><div class="chk-list">${hits.join("")}</div>`
-    : `<p class="hint">ما لقيت بنداً بهذي الكلمات. جرّب كلمة ثانية أو اسم القسم.</p>`;
+    : `<p class="hint">لم أجد بنداً بهذه الكلمات. جرّب كلمة أخرى أو اسم القسم.</p>`;
 }
 $("#chk-open").addEventListener("click", chkOpen);
 $("#chk-close").addEventListener("click", () => $("#chk").close());
@@ -2873,13 +2877,13 @@ function facUi() {
   const soon = !expired && f.exp && (new Date(f.exp) - new Date(ref)) / 864e5 <= 30;
   if (f.name || f.lic) {
     $("#fac-sum").textContent = f.name || "منشأة بدون اسم";
-    $("#fac-sub").textContent = expired ? "⚠ الترخيص منتهي وقت الزيارة" : (facLine(f) || "اضغط لإكمال البيانات");
+    $("#fac-sub").textContent = expired ? "⚠ الترخيص منتهٍ وقت الزيارة" : (facLine(f) || "اضغط لإكمال البيانات");
   } else { $("#fac-sum").textContent = "بيانات المنشأة"; $("#fac-sub").textContent = "اختياري — تظهر في المذكرة وتُحفظ لزياراتك القادمة"; }
   card.classList.toggle("filled", !!(f.name || f.lic)); card.classList.toggle("warn", expired);
   const w = $("#fac-warn");
   if (expired) {
     const k = f.type === "صيدلية" ? "law-pharm|2" : "law-phi|4", a = qzArt(k);
-    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهي منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة بدون ترخيص ساري مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: م ${a.num} · ${esc(KIT_DOC[a.docId] || "")}</button>` : ""}</div>`;
+    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهٍ منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة دون ترخيص سارٍ مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: م ${a.num} · ${esc(KIT_DOC[a.docId] || "")}</button>` : ""}</div>`;
   } else w.innerHTML = soon ? `<div class="fac-soon">⏳ الترخيص ينتهي خلال ${Math.max(0, Math.ceil((new Date(f.exp) - new Date(ref)) / 864e5))} يوماً</div>` : "";
 }
 async function facLoad() { FACS = (await db.getMeta("facilities").catch(() => null)) || []; $("#fac-n").textContent = FACS.length ? `(${FACS.length})` : ""; if (!$("#fac-list").hidden) facListDraw(); }
@@ -2891,12 +2895,12 @@ async function facStore(f, quiet) {
   if (i >= 0) FACS.splice(i, 1);
   FACS.unshift(rec);
   await db.setMeta("facilities", FACS); await facLoad();
-  if (!quiet) toast(i >= 0 ? "حُدّثت بيانات المنشأة المحفوظة" : "حُفظت المنشأة — تطلع لك أول ما تكتب اسمها مرة ثانية", 4000);
+  if (!quiet) toast(i >= 0 ? "حُدّثت بيانات المنشأة المحفوظة" : "حُفظت المنشأة — ستظهر لك بمجرد كتابة اسمها مرة أخرى", 4000);
 }
 function facPick(id) {
   const r = FACS.find((x) => x.id === id); if (!r) return;
   facSet({ ...r, visit: $("#fac-visit").value || nowLocal() });
-  $("#fac-list").hidden = true; facNote(); toast("تعبّت بيانات المنشأة");
+  $("#fac-list").hidden = true; facNote(); toast("عُبّئت بيانات المنشأة");
 }
 function facSugg(val) {
   const box = $("#fac-sugg"), q = facNorm(val), raw = String(val || "").trim();
@@ -2908,7 +2912,7 @@ function facSugg(val) {
 }
 function facListDraw() {
   const box = $("#fac-list");
-  if (!FACS.length) { box.innerHTML = `<p class="hint">ما فيه منشآت محفوظة بعد. تنحفظ تلقائياً لما تحفظ مذكرة فيها بيانات منشأة، أو بزر «حفظ المنشأة».</p>`; return; }
+  if (!FACS.length) { box.innerHTML = `<p class="hint">لا توجد منشآت محفوظة بعد. تُحفظ تلقائياً عند حفظ مذكرة تتضمن بيانات منشأة، أو بزر «حفظ المنشأة».</p>`; return; }
   const q = facNorm($("#fac-q")?.value || "");
   const rows = FACS.filter((f) => !q || facNorm(f.name + " " + f.lic + " " + f.city).includes(q));
   const keep = $("#fac-q")?.value || "";
@@ -2933,7 +2937,7 @@ $("#fac-mine").addEventListener("click", () => { const l = $("#fac-list"); l.hid
 $("#fac-list").addEventListener("input", (e) => { if (e.target.id === "fac-q") facListDraw(); });
 $("#fac-list").addEventListener("click", async (e) => {
   const d = e.target.closest("[data-fdel]");
-  if (d) { if (!(await askConfirm("حذف هذه المنشأة من محفوظاتك؟ المذكرات السابقة ما تتأثر."))) return; FACS = FACS.filter((x) => x.id !== d.dataset.fdel); await db.setMeta("facilities", FACS); return facLoad(); }
+  if (d) { if (!(await askConfirm("حذف هذه المنشأة من محفوظاتك؟ ولن تتأثر المذكرات السابقة."))) return; FACS = FACS.filter((x) => x.id !== d.dataset.fdel); await db.setMeta("facilities", FACS); return facLoad(); }
   const p = e.target.closest("[data-fid]"); if (p) facPick(p.dataset.fid);
 });
 facLoad();
@@ -2968,44 +2972,44 @@ const WHATS_NEW = {
   "1.9.35": [
     ["🔎", "بحث في المكتبة", "خانة بحث ثابتة أعلى المكتبة تصل بها للنظام أو اللائحة أو المرفق بالاسم أو الرقم (مثلاً: المخدرات، مرفق 45، م/40)."],
     ["📚", "بطاقات أوضح", "كل نظام ولائحة ومرفق في بطاقة مستقلة بحافة ملوّنة حسب نوعه، وأزرار «المواد» و«حذف» بجانبها، وعدد صفحات المرفقات بدل المقاطع."],
-    ["✨", "تحسينات", "خانات الكتابة واضحة الإطار في الوضع الفاتح، وشاشة المحفوظات الفارغة صارت ترشدك لتكييف أول واقعة."],
+    ["✨", "تحسينات", "خانات الكتابة واضحة الإطار في الوضع الفاتح، وأصبحت شاشة المحفوظات الفارغة ترشدك إلى تكييف أول واقعة."],
   ],
   "1.9.34": [
     ["🍼", "نظام تداول بدائل حليب الأم", "أُضيف النظام كاملاً (28 مادة) مع قسم في دليل الجولة وبنود في الحقيبة وربطه بالتكييف."],
     ["🔎", "بحث سريع داخل أقسام دليل الجولة", "خانة بحث ثابتة أعلى كل قسم تصفّي بنوده فوراً."],
-    ["🔒", "حماية سياسة الالتزام", "صارت محمية لا تُعرض داخل التطبيق، ويمكن الحصول عليها من الموقع الرسمي لوزارة الصحة."],
+    ["🔒", "حماية سياسة الالتزام", "أصبحت محمية لا تُعرض داخل التطبيق، ويمكن الحصول عليها من الموقع الرسمي لوزارة الصحة."],
     ["📚", "مكتبة أوضح", "اسم النظام ثم تفاصيله وعدد مواده، وسؤال تأكيد قبل الحذف، وتصحيح بيانات اللائحة التنفيذية للمؤسسات الصحية الخاصة."],
     ["✨", "تحسينات", "تثبيت الآيفون حسب المتصفح، وأزرار إغلاق موحّدة، وشاشة الاختبار أصغر، وتنبيهات أوضح، وأزرار الحقيبة متساوية."],
   ],
   "1.9.33": [
     ["📋", "رجوع أسرع في دليل الجولة", "زر «→ الأقسام» ثابت في الأعلى، وزر الرجوع في الجوال يعيدك للأقسام، وكل بنود الترخيص العام والصيدلية الأهلية تفتح على الفقرة مظللة."],
-    ["🧮", "حاسبة الغرامات في الرئيسية", "صارت بلاطة في الرئيسية بدل الشريط السفلي."],
+    ["🧮", "حاسبة الغرامات في الرئيسية", "أصبحت بلاطة في الرئيسية بدل الشريط السفلي."],
     ["📲", "تثبيت أسهل من الباركود", "من يفتح سند من الباركود يختار أندرويد أو آيفون ويثبّته مباشرة."],
     ["✉️", "راسلنا", "في آخر الإعدادات: أرسل ملاحظة أو بلّغ عن خطأ على بريد التطبيق."],
   ],
   "1.9.32": [
     ["📋", "دليل الجولة", "1000 بند فحص في 40 قسماً (الطوارئ، التعقيم، المختبر، الأشعة، الغسيل الكلوي، المخدرات، النفايات، ثلاجة الموتى…)، وأمام كل بند مادته، وتفتح المادة على العبارة نفسها مظللة."],
-    ["🔎", "بحث في كل الأقسام", "اكتب كلمة مثل «ثلاجة» أو «عزل» وتطلع لك البنود من كل الأقسام."],
-    ["💬", "حاورني يفهم لهجتك", "يفهم كلام المفتش المعتاد ويوجّه الواقعة لحالتها المدققة، والاقتراحات الجاهزة توصلك للمادة مباشرة."],
+    ["🔎", "بحث في كل الأقسام", "اكتب كلمة مثل «ثلاجة» أو «عزل» لتظهر لك البنود من كل الأقسام."],
+    ["💬", "حاورني يفهم لهجتك", "يفهم كلام المفتش المعتاد ويوجّه الواقعة لحالتها المدققة، والاقتراحات الجاهزة توصلك إلى المادة مباشرة."],
     ["📱", "نوافذ بملء الشاشة", "النوافذ الرئيسية بملء الشاشة، وزر الرجوع في الجوال يغلق النافذة المفتوحة."],
     ["✨", "تحسينات", "لا ومضة بالمظهر عند التحديث، والخط يتحمّل مسبقاً، وأيقونة المشاركة المعتادة، ونسخ يعمل على كل الأجهزة، والأعداد بالعربية الصحيحة."],
   ],
   "1.9.31": [
     ["💬", "حاورني بالخيارات", "يرحّب بك ويعرض خدماته، وتختار خطوة بخطوة (المكان ثم الملاحظة، أو نوع المخالفة ثم الحالة) حتى تصل للمادة ونصها وعقوبتها، مع رجوع وبداية في كل خطوة."],
-    ["👁️", "النظرة الأولى أنظف", "زر إخفاء العلامات ما يظهر إلا بعد حكمك الأول."],
+    ["👁️", "النظرة الأولى أنظف", "لا يظهر زر إخفاء العلامات إلا بعد حكمك الأول."],
   ],
   "1.9.30": [
-    ["🧮", "حاسبة الغرامات أرتب", "أزرار التصفية تحت البحث صارت شبكة منتظمة: «الكل» سطر كامل، والباقي عمودين متساويين."],
+    ["🧮", "حاسبة الغرامات أرتب", "أصبحت أزرار التصفية تحت البحث شبكة منتظمة: «الكل» سطر كامل، والباقي عمودان متساويان."],
   ],
   "1.9.29": [
-    ["🏠", "الرئيسية", "التبويب الأول صار «الرئيسية» بدل «بحث»."],
+    ["🏠", "الرئيسية", "أصبح التبويب الأول «الرئيسية» بدل «بحث»."],
     ["🎯", "مراجعة التدريب كاملة", "راجعنا كل نقاط التدريب: الوصف يطابق الصورة، والحكم واضح، وكل معلومة في حدود نصها، ومراجع أقوى لبعض النقاط."],
     ["📚", "مرفقان جديدان", "المرفق (5) السجلات الطبية، والمرفق (59) نشاط الختان."],
-    ["🗣️", "الأسئلة المساعدة", "مربع الملاحظة أوضح، وزر التخطي صار «لا ينطبق على المنشأة»."],
+    ["🗣️", "الأسئلة المساعدة", "مربع الملاحظة أوضح، وأصبح زر التخطي «لا ينطبق على المنشأة»."],
     ["🎨", "ألوان موحدة", "لون الهوية في كل الصفحات، وزر أساسي واحد بتصميم موحد."],
   ],
   "1.9.28": [
-    ["🎯", "أماكن تدريب جديدة", "الطوارئ، والمختبر، والأشعة، ومستودع الأدوية، والتنويم، وعيادة التجميل، وصيدلية ثانية، بنسخ مخالفة ونموذجية، مع علامات أصغر وزر لإخفائها."],
+    ["🎯", "أماكن تدريب جديدة", "الطوارئ، والمختبر، والأشعة، ومستودع الأدوية، والتنويم، وعيادة التجميل، وصيدلية أخرى، بنسخ مخالفة ونموذجية، مع علامات أصغر وزر لإخفائها."],
     ["📋", "دليل المفتش", "لكل مكان في التدريب قائمة بما يُفحص فيه، وكل بند مربوط بمادته ونصه."],
     ["⚖️", "مسار الإجراء والإثبات", "تحت كل مخالفة في التدريب: الإنذار والمهلة أو الإجراء الاحترازي أو الإحالة، والعقوبة، والإثبات المطلوب، من سياسة الالتزام ولوائح التفتيش."],
     ["📚", "وثائق جديدة في المكتبة", "الدليل التنظيمي لأمن وسلامة المنشآت الصحية، ومتطلبات نقل وتخزين الأجهزة والمستلزمات الطبية (الغذاء والدواء)."],
@@ -3021,34 +3025,34 @@ const WHATS_NEW = {
   "1.9.26": [
     ["🗣️", "أسئلة مساعدة", "أسئلة رسمية توجّهها لمسؤول المنشأة حسب نوعها، مع الإجابة المطلوبة وموادها، وتقييم الإجابة، ثم تحويل النواقص إلى مخالفات في التكييف."],
     ["🎓", "اختبار الكفاءة المهنية", "اختبار بوقت محدد من ١٠ إلى ٥٠ سؤالاً، ونتيجتك في كل نظام، ومراجعة أخطائك مع نص المادة."],
-    ["📌", "الشاهد للحالة", "نافذة المادة تعرض الفقرة اللي تخص الحالة أعلى النص وتظللها، بدل قراءة المادة الطويلة كاملة."],
+    ["📌", "الشاهد للحالة", "نافذة المادة تعرض الفقرة التي تخص الحالة أعلى النص وتظللها، بدل قراءة المادة الطويلة كاملة."],
     ["🗂", "ورقة المادة", "صورة المشاركة أوضح: الرقم لا يغطي العنوان، والمادة الطويلة تُختصر للفقرة المقصودة."],
     ["🧰", "حقيبة المفتش", "موقف جديد «عدم تعاون المنشأة الصحية»، ومراجعة ربط المواد بالمواقف."],
     ["🔍", "البحث", "مواد الصيدليات تظهر أدق: الترخيص، وتشغيل غير المرخصين، والمستحضر غير المسجل أو غير المسعّر، ومنافع شركات الأدوية، ونشر مقاطع العمليات، وانتحال الألقاب."],
   ],
   "1.9.25": [
-    ["🧰", "حقيبة المفتش", "صفحة كاملة بتصنيفات وبحث، وكل موقف ينفتح بضغطة بمواده وزر التكييف ونسخ الواقعة، مع ١٦ موقفاً ميدانياً جديداً."],
+    ["🧰", "حقيبة المفتش", "صفحة كاملة بتصنيفات وبحث، وكل موقف يُفتح بضغطة بمواده وزر التكييف ونسخ الواقعة، مع ١٦ موقفاً ميدانياً جديداً."],
     ["💬", "حاورني", "يفهم الأسئلة الحوارية أدق: الخطأ الطبي والوفاة، ورفض العلاج والإسعاف، والعمولة، والموافقة، والمناوبة، والتزوير."],
-    ["🎯", "وضع التدريب", "صفحة كاملة، ونقاط أصغر، ونتيجة واضحة لكل إجابة: صح أو خطأ مع الإجابة الصحيحة."],
-    ["📷", "الكاميرا الذكية", "صارت في الإعدادات ← أدوات إضافية، تظهرها في الرئيسية أو تخفيها."],
-    ["🎨", "المظهر", "أزرار نافذة المادة أصغر، والخيار المحدد صار واضحاً في الوضع الفاتح."],
+    ["🎯", "وضع التدريب", "صفحة كاملة، ونقاط أصغر، ونتيجة واضحة لكل إجابة: صحيحة أو خاطئة مع الإجابة الصحيحة."],
+    ["📷", "الكاميرا الذكية", "أصبحت في الإعدادات ← أدوات إضافية، تُظهرها في الرئيسية أو تُخفيها."],
+    ["🎨", "المظهر", "أزرار نافذة المادة أصغر، وأصبح الخيار المحدد واضحاً في الوضع الفاتح."],
   ],
   "1.9.24": [
-    ["💬", "حاورني", "اسأل عن أي مخالفة، بدون إنترنت: يرد بالمادة وعقوبتها، ويفهم «وش العقوبة؟» و«فيه مادة ثانية؟»."],
+    ["💬", "حاورني", "اسأل عن أي مخالفة، بدون إنترنت: يجيبك بالمادة وعقوبتها، ويفهم «ما العقوبة؟» و«هل توجد مادة أخرى؟»."],
     ["🎯", "وضع التدريب", "جولات بصور لغرف النفايات والتعقيم والكشف وعيادة الأسنان والصيدلية: مخالف ونموذجي، مع المعلومة والمادة."],
     ["📄", "ورقة المادة", "المادة وعقوبتها في بطاقة واحدة تشاركها كصورة."],
     ["📷", "الكاميرا الذكية", "صوّر الترخيص ويقرأ رقمه وتاريخ انتهائه ويقترح المواد."],
-    ["🌙", "الوضع الليلي", "يتفعّل تلقائياً في الوقت اللي تحدده، أو يدوياً، والنهاري صار بمظهر زجاجي."],
-    ["🔎", "البحث", "يفهم اللهجة أكثر، ونتائجه أدق، ومرفقات المنشآت الأخرى ما تظهر إلا إذا ذُكر نشاطها."],
+    ["🌙", "الوضع الليلي", "يتفعّل تلقائياً في الوقت الذي تحدده، أو يدوياً، وأصبح النهاري بمظهر زجاجي."],
+    ["🔎", "البحث", "يفهم اللهجة أكثر، ونتائجه أدق، ولا تظهر مرفقات المنشآت الأخرى إلا إذا ذُكر نشاطها."],
   ],
   "1.9.23": [
-    ["🧰", "قائمة الزيارة", "صار التصنيف يعتمد على البنود المحددة، فلا تظهر فئة «المبنى» بسبب كلمة «عيادة» في عنوان الزيارة."],
+    ["🧰", "قائمة الزيارة", "أصبح التصنيف يعتمد على البنود المحددة، فلا تظهر فئة «المبنى» بسبب كلمة «عيادة» في عنوان الزيارة."],
     ["⚖️", "التكييف", "البنود المتعلقة بالكادر، مثل غياب المشرف المتفرغ، تُصنَّف ضمن نقص الكوادر."],
   ],
   "1.9.22": [
     ["🔎", "المساعد السريع", "اكتب سؤالك كجملة كاملة، وتحت كل نتيجة تظهر كلمات سؤالك التي طابقتها."],
     ["🧰", "الصفحة الرئيسية", "البطاقات الثلاث فوق خانة البحث، وتبقى ظاهرة بعد البحث."],
-    ["✨", "تحسينات", "التوضيح في الشريط العلوي صار «المرجع النظامي للمفتش الصحي»."],
+    ["✨", "تحسينات", "أصبح التوضيح في الشريط العلوي «المرجع النظامي للمفتش الصحي»."],
   ],
   "1.9.21": [
     ["🧰", "حقيبة المفتش", "تصحيح مراجع بعض البنود لتطابق نصوص المواد، وتوضيح صلاحية اللجنة في الإغلاق."],
@@ -3061,7 +3065,7 @@ const WHATS_NEW = {
   ],
   "1.9.19": [
     ["🏥", "بيانات المنشأة", "الاسم والنوع والترخيص وتاريخ انتهائه والموقع والمشرف الفني ووقت الزيارة، وتظهر في المذكرة النهائية."],
-    ["📋", "منشآتي المحفوظة", "المنشآت تُحفظ لزياراتك القادمة، واكتب أول حروف الاسم لتتعبّى بياناتها."],
+    ["📋", "منشآتي المحفوظة", "المنشآت تُحفظ لزياراتك القادمة، واكتب أول حروف الاسم لتُعبَّأ بياناتها."],
     ["⚠️", "تنبيه الترخيص المنتهي", "إذا انتهى الترخيص قبل الزيارة ينبّهك التطبيق ويفتح لك المادة."],
     ["🧰", "حقيبة المفتش", "مواقف الجولة الشائعة وصلاحياتك والعقوبات، وتكيّف الحالة بضغطة."],
     ["🧠", "نشّط معلوماتك", "الاسم الجديد لاختبار المعلومات."],
@@ -3338,7 +3342,7 @@ function trJudge(bad) {
   if (right) TR.score += 5;
   if (p.bad) {
     const opts = trShuffle([p, ...p.d.filter((k) => trArt(k))]); TR.opts = opts;
-    $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "صح، هذي مخالفة! كسبت 5 نقاط" : "انتبه: هذي مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">وش المادة اللي تنطبق؟</div>
+    $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "إجابة صحيحة، هذه مخالفة! حصلت على 5 نقاط" : "انتبه: هذه مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">ما المادة المنطبقة؟</div>
       <div class="tr-opts">${opts.map((o, j) => `<button type="button" data-o="${j}">${esc(trArtName(o))}</button>`).join("")}</div>`;
     TR.pend = { right };
   } else { TR.st[i] = { ok: right, bad: false }; trResult(i); }
@@ -3356,9 +3360,9 @@ function trResult(i) {
   const ln = (ok, txt) => `<div class="tr-v ${ok ? "ok" : "no"}"><span>${ok ? "✓" : "✗"}</span><div>${txt}</div></div>`;
   const head = s.ok ? (p.bad ? "إجابة صحيحة بالكامل 🎉 15 نقطة" : "إجابة صحيحة 🎉 5 نقاط") : (p.bad && (s.judged || s.art)) ? "إجابة صحيحة جزئياً" : "إجابة خاطئة";
   const verdict = !p.bad
-    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b>، صح" : "حكمك: <b>مخالفة</b>، خطأ، والصحيح أنها <b>سليمة</b>")
-    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b>، صح (5 نقاط)" : "حكمك: <b>سليم</b>، خطأ، والصحيح أنها <b>مخالفة</b>")
-      + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b>، صح (10 نقاط)` : `اخترت: <b>${esc(s.pick || "")}</b>، خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
+    ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b>، صحيح" : "حكمك: <b>مخالفة</b>، خطأ، والصحيح أنها <b>سليمة</b>")
+    : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b>، صحيح (5 نقاط)" : "حكمك: <b>سليم</b>، خطأ، والصحيح أنها <b>مخالفة</b>")
+      + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b>، صحيحة (10 نقاط)` : `اخترت: <b>${esc(s.pick || "")}</b>، خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
   $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
     ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
@@ -3417,9 +3421,9 @@ function trSummary() {
   if (nb) { best[TR.sc.id] = TR.score; LS.set("sanad-train-best", best); }
   const miss = n.filter((p) => !TR.st[spots.indexOf(p)].ok && trArt(p));
   const wrongOk = n.filter((p) => !p.bad && !TR.st[spots.indexOf(p)].ok).length;
-  const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "فيه مخالفات" : "ممتثل"}</b>، ${vOk ? "صح، وكسبت 10 نقاط" : `خطأ، والمكان ${truth ? "<b>فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
+  const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "توجد مخالفات" : "ممتثل"}</b>، ${vOk ? "صحيح، وحصلت على 10 نقاط" : `خطأ، والمكان ${truth ? "<b>توجد فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
   return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات، استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل، في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
-    ${miss.length ? `<div class="tr-q">راجع هذي المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>ما فاتك شي — شغل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} إنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
+    ${miss.length ? `<div class="tr-q">راجع هذه المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>لم يفتك شيء — عمل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} بأنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
     ${trGuide(trGroup(TR.sc.id), true)}
     <div class="tr-nav"><button type="button" id="tr-again">أعد الجولة</button><button type="button" id="tr-other">نسخة أخرى</button><button type="button" class="primary" id="tr-home">مكان آخر</button></div></div>`;
 }
@@ -3489,9 +3493,9 @@ function camRender() {
   if (!p) { box.innerHTML = `<div class="cam-st warn">لم أفهم التاريخ — اكتبه بالشكل 1447/05/20</div>`; return; }
   if (p.cal !== CAM.cal) { CAM.cal = p.cal; for (const b of document.querySelectorAll("#cam-cal button")) b.classList.toggle("on", b.dataset.v === CAM.cal); }
   const left = daysLeft(p), sfx = p.cal === "h" ? "هـ" : "م", date = `${p.y}/${String(p.mo).padStart(2, "0")}/${String(p.d).padStart(2, "0")}${sfx}`;
-  const st = left < 0 ? { c: "bad", t: "منتهي", s: `انتهى في ${date} — منذ ${nW(-left, ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} تقريباً` }
-    : left <= 90 ? { c: "warn", t: "ساري — قارب الانتهاء", s: `ينتهي في ${date} — باقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
-    : { c: "ok", t: "ساري", s: `ينتهي في ${date} — باقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}` };
+  const st = left < 0 ? { c: "bad", t: "منتهٍ", s: `انتهى في ${date} — منذ ${nW(-left, ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} تقريباً` }
+    : left <= 90 ? { c: "warn", t: "سارٍ — قارب الانتهاء", s: `ينتهي في ${date} — المتبقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
+    : { c: "ok", t: "سارٍ", s: `ينتهي في ${date} — المتبقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}` };
   const arts = CAM_ARTS[CAM.kind].map((k) => qzArt(k)).filter(Boolean);
   box.innerHTML = `<div class="cam-st ${st.c}"><b>${st.t}</b><span>${esc(st.s)}</span>${$("#cam-no").value.trim() ? `<small>رقم الترخيص: ${esc($("#cam-no").value.trim())}</small>` : ""}</div>
     ${left < 0 || left <= 90 ? `<div class="cam-arts">${arts.map((a) => `<button type="button" class="cam-art" data-k="${a.docId}|${a.num}">${esc(articleLabel(a))} — ${esc(shortTitle(state.docs.get(a.docId)?.title || ""))}</button>`).join("")}</div>` : ""}
@@ -3501,7 +3505,7 @@ function camRender() {
 async function camRead(file) {
   if (!file) return;
   $("#cam-prev").hidden = false; $("#cam-prev").innerHTML = `<img alt="صورة الترخيص" src="${URL.createObjectURL(file)}">`;
-  const pg = $("#cam-prog"); pg.hidden = false; pg.textContent = "جاري قراءة الصورة… (أول مرة تأخذ وقتاً أطول)";
+  const pg = $("#cam-prog"); pg.hidden = false; pg.textContent = "جاري قراءة الصورة… (تستغرق المرة الأولى وقتاً أطول)";
   try {
     const ocr = await import("./ocr.js");
     const text = await ocr.ocrImageFile(file, (m) => { if (m?.progress != null && m.status) pg.textContent = `جاري القراءة… ${Math.round(m.progress * 100)}%`; });
@@ -3509,7 +3513,7 @@ async function camRead(file) {
     if (r.kind) CAM.kind = r.kind;
     if (r.no) $("#cam-no").value = r.no;
     if (r.exp) { $("#cam-date").value = `${r.exp.y}/${String(r.exp.mo).padStart(2, "0")}/${String(r.exp.d).padStart(2, "0")}`; CAM.cal = r.exp.cal; }
-    pg.textContent = r.exp ? "تمت القراءة — راجع البيانات تحت وصحّحها إذا لزم" : "ما قدرت أقرأ تاريخ الانتهاء — اكتبه يدوياً تحت";
+    pg.textContent = r.exp ? "تمت القراءة — راجع البيانات في الأسفل وصحّحها إن لزم" : "تعذّرت قراءة تاريخ الانتهاء — اكتبه يدوياً في الأسفل";
   } catch (e) { pg.textContent = "تعذّرت قراءة الصورة: " + (e?.message || e) + " — اكتب التاريخ يدوياً"; }
   camRender();
 }
@@ -3580,12 +3584,12 @@ function chArticle(o, intro, nav) {
     ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
     <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>
     ${rel.length ? `<div class="ch-rel"><small>مواد لها علاقة:</small>${rel.map(({ x, i }) => `<button type="button" data-i="${i}">${esc(articleLabel(x.a))} <span>${esc(state.docs.get(x.a.docId)?.title.replace(/^المرفق \((\d+)\):.*/, "المرفق $1").replace(/^اللائحة التنفيذية لنظام/, "لائحة").slice(0, 34) || "")}</span></button>`).join("")}</div>` : ""}</div>`,
-    [pen ? "وش العقوبة بالتفصيل؟" : annex ? "وش العقوبة؟" : null, base, ...(nav || [])].filter(Boolean));
+    [pen ? "ما العقوبة بالتفصيل؟" : annex ? "ما العقوبة؟" : null, base, ...(nav || [])].filter(Boolean));
   el.querySelector(".ch-acts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) chDo(b.dataset.a, o); });
   el.querySelector(".ch-rel")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; CH.idx = +b.dataset.i; chArticle(CH.list[CH.idx], "تفضّل:"); });
 }
 function chDo(k, o = CH.last) {
-  if (!o && k !== "next") return chAdd("bot", "ما عندي مادة سابقة نتكلم عنها 🙂 اكتب الواقعة أول.");
+  if (!o && k !== "next") return chAdd("bot", "لا توجد مادة سابقة نتحدث عنها 🙂 اكتب الواقعة أولاً.");
   if (k === "full") return openArticle(o.a, null, tokenize(CH.q).filter((t) => t.length >= 3), o.clause?.text || CH.q, CH.q);
   if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
   if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
@@ -3595,12 +3599,12 @@ function chDo(k, o = CH.last) {
       const ph = /صيدل/.test(CH.q);
       return chAdd("bot", `<p>${esc(articleLabel(o.a))} من ${esc(state.docs.get(o.a.docId)?.title || "المرفقات")} — والمرفقات أدلة واشتراطات ليس فيها عقوبة بنصّها.</p><p>ومخالفتها تُكيَّف غالباً على ${ph ? "<b>نظام المنشآت الصيدلانية (م37)</b>: غرامة حتى 100 ألف ريال، أو الإنذار، أو الإغلاق حتى 60 يوماً" : "<b>نظام المؤسسات الصحية الخاصة (م21)</b>: غرامة 10 – 100 ألف ريال، أو الإغلاق حتى 60 يوماً، أو سحب الترخيص"}.</p><p class="ch-note">للاسترشاد — التكييف والتقدير للجنة المختصة.</p>`, ["احسب الغرامة"]);
     }
-    if (!pen) return chAdd("bot", `${esc(articleLabel(o.a))} ما لها عقوبة مباشرة (تعريفات أو إجراءات أو أحكام عامة). جرّب تسأل عن المخالفة نفسها.`);
+    if (!pen) return chAdd("bot", `${esc(articleLabel(o.a))} ليس لها عقوبة مباشرة (تعريفات أو إجراءات أو أحكام عامة). جرّب السؤال عن المخالفة نفسها.`);
     return chAdd("bot", `<p><b>عقوبة مخالفة ${esc(articleLabel(o.a))}</b> — ${esc(pen.v.src)}</p><div class="ch-pen">${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<p class="ch-note">• ${esc(x)}</p>`).join("")}<p class="ch-note">للاسترشاد — التقدير للجنة المختصة.</p>`, ["احسب الغرامة", "ورقة المادة"]);
   }
   if (k === "next") {
-    if (CH.idx + 1 >= CH.list.length) return chAdd("bot", "هذي أقرب المواد اللي لقيتها 🤔 وصّف الواقعة بتفصيل أكثر وأدوّر لك من جديد.");
-    CH.idx++; return chArticle(CH.list[CH.idx], "وهذي مادة ثانية لها علاقة:");
+    if (CH.idx + 1 >= CH.list.length) return chAdd("bot", "هذه أقرب المواد التي وجدتها 🤔 صِف الواقعة بتفصيل أكثر وأبحث لك من جديد.");
+    CH.idx++; return chArticle(CH.list[CH.idx], "وهذه مادة أخرى ذات صلة:");
   }
   if (k === "tayyeef") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
 }
@@ -3613,8 +3617,8 @@ const CH_OPEN = {
 function chSearch(text, intro) {
   const { q, top } = qsCompute(text, null, 4);
   CH.q = q; CH.list = top; CH.idx = 0;
-  if (!top.length) return chAdd("bot", "ما لقيت مادة تطابق 🤔 جرّب توصف المخالفة بكلمات ثانية، مثل:", ["ممرضة تعمل بدون ترخيص", "صيدلية بدون صيدلي", "نفايات طبية مع العادية"]);
-  chArticle(top[0], intro || (q !== text.trim() ? `فهمت قصدك: «${q}»\nوهذي المادة المنطبقة:` : "المادة المنطبقة:"));
+  if (!top.length) return chAdd("bot", "لم أجد مادة مطابقة 🤔 جرّب وصف المخالفة بكلمات أخرى، مثل:", ["ممرضة تعمل بدون ترخيص", "صيدلية بدون صيدلي", "نفايات طبية مع العادية"]);
+  chArticle(top[0], intro || (q !== text.trim() ? `فهمت قصدك: «${q}»\nوهذه المادة المنطبقة:` : "المادة المنطبقة:"));
 }
 function chRef(r) {
   const fam = r.hint ? [r.hint] : ["phi", "hp", "pharm"];
@@ -3632,7 +3636,7 @@ function chRef(r) {
 function chSend(raw) {
   const text = String(raw || "").trim(); if (!text) return;
   chAdd("me", chText(text)); $("#ch-input").value = "";
-  if (!state.articles.length) return chAdd("bot", "المكتبة ما تحمّلت للحين، لحظات وأرجع لك ⏳");
+  if (!state.articles.length) return chAdd("bot", "لم تكتمل تهيئة المكتبة بعد، لحظات وأعود إليك ⏳");
   const g = guard(text); if (g) return chAdd("bot", chText(g));
   const am = ambiguous(text); if (am) return chAdd("bot", chText(am.reply), am.chips);
   // واقعة معروفة بلهجة المفتش ← حالتها المدققة مباشرة (قبل البحث بالكلمات)
@@ -3644,13 +3648,13 @@ function chSend(raw) {
   if (/^احسب الغرامه?$/.test(text.replace(/ة/g, "ه"))) { $("#chat").close(); return show("fines"); }
   if (k === "swap" && CH.q) {
     const fac = text.replace(/^(طيب |و)?(لو|اذا|إذا)( كانت| كان)? /, "").trim();
-    return chSearch(CH.q.replace(/(مستوصف|مجمع طبي|مستشفى|صيدلية|عيادة|مختبر|مركز|منشأة|ممرضة|ممرض|طبيب|صيدلي)/, fac) + (/(مستوصف|مجمع|مستشفى|صيدلي|عيادة|مختبر|مركز|منشأة|ممرض|طبيب)/.test(CH.q) ? "" : " " + fac), `لو كانت ${fac}:`);
+    return chSearch(CH.q.replace(/(مستوصف|مجمع طبي|مستشفى|صيدلية|عيادة|مختبر|مركز|منشأة|ممرضة|ممرض|طبيب|صيدلي)/, fac) + (/(مستوصف|مجمع|مستشفى|صيدلي|عيادة|مختبر|مركز|منشأة|ممرض|طبيب)/.test(CH.q) ? "" : " " + fac), `إن كانت ${fac}:`);
   }
   if (k && k !== "swap" && (CH.last || k === "next")) return chDo(k);
   const r = articleRef(text); if (r && chRef(r)) return;
   const fx = CH_FIX[text.replace(/[ًٌٍَُِّْـ]/g, "")]; if (fx) return chMenu(fx);
-  if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وأقول لك 🙂");
-  if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة، وأطلع لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
+  if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وسأبيّنها لك 🙂");
+  if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة، وسأعرض لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
   chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
 }
 /* قائمة «حاورني» بالاختيارات: من التحية إلى المادة بضغطات، بدون كتابة.
@@ -3668,6 +3672,8 @@ const CH_FIX = {
   "لا يوجد برنامج لمكافحة العدوى": "c:3:0", "المكان غير نظيف": "c:3:0", "نقص معقم اليدين": "c:3:10",
   "غرفة عزل غير مكتملة": "c:3:19", "التخلص من أكياس الدم": "c:3:1", "انسكاب دم في غرفة الكشف": "i:lab:6",
   "صيدلية بدون صيدلي": "x:nopharm",
+  "ترخيص المنشأة منته": "c:0:9", "ترخيص الممارس منته": "c:0:10", "صيدلية تصرف دواء دون وصفة": "c:0:3",
+  "أدوات الأسنان لا تعقم بين المرضى": "c:3:5",
 };
 // حالات خاصة بنصها المدقق (ليست في الحقيبة)
 const CH_X = {
@@ -3707,24 +3713,24 @@ function chAround(text, f) {
 }
 function chMenu(m, intro) {
   const [k, x, y] = m.split(":");
-  if (k === "main") return chAdd("bot", `<p>${esc(greeting())}</p><p>وش تبي أخدمك فيه؟ اختر وأوصّلك خطوة بخطوة:</p>`, [
-    { t: "🔎 عندي سؤال عن مخالفة", m: "q" }, { t: "🧮 أبي أعرف الغرامة", m: "go:fines" }, { t: "⚖️ أبي أكتب مذكرة تكييف", m: "go:tayyeef" },
-    { t: "📋 أبي أجهّز لزيارة", m: "prep" }, { t: "🎯 أبي أتدرب وأختبر نفسي", m: "learn" }, { t: "📚 أبي أدوّر في الأنظمة", m: "go:library" },
-    { t: "✍️ أكتب سؤالي بنفسي", m: "type" }]);
-  if (k === "q") return chAdd("bot", "تمام. تبي نوصل للمادة من وين؟", [{ t: "🏥 حسب المكان اللي أنا فيه", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
-  if (k === "places") return chAdd("bot", "وين أنت الحين؟", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
+  if (k === "main") return chAdd("bot", `<p>${esc(greeting())}</p><p>بماذا أخدمك؟ اختر وسأوصلك خطوة بخطوة:</p>`, [
+    { t: "🔎 لديّ سؤال عن مخالفة", m: "q" }, { t: "🧮 أريد معرفة الغرامة", m: "go:fines" }, { t: "⚖️ أريد كتابة مذكرة تكييف", m: "go:tayyeef" },
+    { t: "📋 أريد التجهيز لزيارة", m: "prep" }, { t: "🎯 أريد التدرب واختبار نفسي", m: "learn" }, { t: "📚 أريد البحث في الأنظمة", m: "go:library" },
+    { t: "✍️ سأكتب سؤالي بنفسي", m: "type" }]);
+  if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب المكان الذي أنا فيه", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
+  if (k === "places") return chAdd("bot", "أين أنت الآن؟", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
   if (k === "p") {
     const G = TR_GUIDE[x], pl = TR_PLACES.find((g) => g[0] === x); if (!G) return chMenu("places");
-    return chAdd("bot", `<p><b>${esc(pl[1] + " " + pl[2])}</b>: ${esc(G.focus)}</p><p>وش الملاحظة أو الشرط اللي تبي مادته؟</p>`, [...G.items.map(([t], j) => ({ t, m: `i:${x}:${j}` })), chBack("places"), CH_HOME]);
+    return chAdd("bot", `<p><b>${esc(pl[1] + " " + pl[2])}</b>: ${esc(G.focus)}</p><p>ما الملاحظة أو الشرط الذي تريد مادته؟</p>`, [...G.items.map(([t], j) => ({ t, m: `i:${x}:${j}` })), chBack("places"), CH_HOME]);
   }
   if (k === "i") {
     const it = TR_GUIDE[x]?.items[+y]; if (!it) return chMenu("places");
-    const r = trRef(it[1]), a = trArt(r); if (!a) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [chBack("p:" + x), CH_HOME]);
+    const r = trRef(it[1]), a = trArt(r); if (!a) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("p:" + x), CH_HOME]);
     CH.q = it[0]; CH.list = [{ a }]; CH.idx = 0;
     const ex = chAround(a.text, r.f);
-    return chArticle({ a, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: "🔁 ملاحظة ثانية هنا", m: "p:" + x, nav: true }, CH_HOME]);
+    return chArticle({ a, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: "🔁 ملاحظة أخرى هنا", m: "p:" + x, nav: true }, CH_HOME]);
   }
-  if (k === "kinds") return chAdd("bot", "وش نوع المخالفة؟", [...KIT.map((sec, j) => ({ t: `${sec.ic} ${sec.h}`, m: "k:" + j })), chBack("q"), CH_HOME]);
+  if (k === "kinds") return chAdd("bot", "ما نوع المخالفة؟", [...KIT.map((sec, j) => ({ t: `${sec.ic} ${sec.h}`, m: "k:" + j })), chBack("q"), CH_HOME]);
   if (k === "k") {
     const sec = KIT[+x]; if (!sec) return chMenu("kinds");
     return chAdd("bot", "اختر الحالة الأقرب لملاحظتك:", [...sec.items.map((it, j) => ({ t: `${it.ic || "•"} ${it.t}`, m: `c:${x}:${j}` })), chBack("kinds"), CH_HOME]);
@@ -3732,14 +3738,14 @@ function chMenu(m, intro) {
   if (k === "c") {
     const it = KIT[+x]?.items[+y]; if (!it) return chMenu("kinds");
     const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
-    if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
+    if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
     CH.q = it.t; CH.list = list; CH.idx = 0;
-    return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذي الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة ثانية", m: "k:" + x, nav: true }, CH_HOME]);
+    return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذه الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة أخرى", m: "k:" + x, nav: true }, CH_HOME]);
   }
   if (k === "x") {
     const c = CH_X[x]; if (!c) return chMenu("main");
     const list = c.r.map((r) => { const a = trArt(r.f ? r : r.k); if (!a) return null; const ex = r.f ? chAround(a.text, r.f) : null; return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
-    if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [CH_HOME]);
+    if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [CH_HOME]);
     CH.q = c.q; CH.list = list; CH.idx = 0;
     return chArticle(list[0], intro ? `${intro} «${c.q}»\n${c.d}` : c.d, [CH_HOME]);
   }
@@ -3750,10 +3756,10 @@ function chMenu(m, intro) {
     $("#chat").close(); show("tayyeef"); $("#btn-search").click();
     selectOnly(it.ks); return toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
-  if (k === "prep") return chAdd("bot", "وش تبي تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
-  if (k === "learn") return chAdd("bot", "كيف تبي تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني سؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
+  if (k === "prep") return chAdd("bot", "ماذا تريد أن تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
+  if (k === "learn") return chAdd("bot", "كيف تريد أن تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني بسؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
   if (k === "go") { setTimeout(() => { $("#chat").close(); CH_OPEN[x]?.(); }, 350); return; }
-  if (k === "type") { chAdd("bot", "تفضّل، اكتب الواقعة أو سؤالك تحت 👇 وأطلع لك المادة.", [CH_HOME]); return setTimeout(() => $("#ch-input").focus(), 50); }
+  if (k === "type") { chAdd("bot", "تفضّل، اكتب الواقعة أو سؤالك في الأسفل 👇 وسأعرض لك المادة.", [CH_HOME]); return setTimeout(() => $("#ch-input").focus(), 50); }
 }
 $("#ch-log").addEventListener("click", (e) => {
   const b = e.target.closest(".ch-chips button[data-m]"); if (!b) return;

@@ -1586,3 +1586,17 @@ html[data-theme="light"]:not(.night) .doc-item .acts button { border-color: rgba
 .empty-st b { display: block; font-size: 1rem; margin-bottom: 4px; }
 .empty-st p { margin: 0 auto 14px; max-width: 300px; color: var(--muted); font-size: .85rem; line-height: 1.8; }
 .empty-st button { width: auto; padding: 0 22px; }
+
+/* 1.9.36: شاشة سؤال الاختبار تتسع للجوال — الوقت وشريطه في سطر، وخيارات أصغر، وأزرار التنقل ثابتة أسفل الشاشة دائماً */
+#exam .ex-wrap { gap: 8px; padding-top: 6px; }
+#exam .ex-time { font-size: .8rem; }
+#exam #ex-clock { font-size: 1.15rem; }
+#exam .ex-case { padding: 8px 12px; gap: 2px; border-radius: 14px; }
+#exam .ex-case .ex-ch { font-size: .72rem; }
+#exam .ex-case p { font-size: calc(.95rem * var(--txt, 1)); line-height: 1.65; }
+#exam .ex-ask { font-size: .8rem; }
+#exam .ex-opts { gap: 6px; }
+#exam .ex-opts button { padding: 8px 10px; font-size: .82rem; line-height: 1.5; border-radius: 11px; }
+#exam .ex-opts button span { width: 22px; height: 22px; font-size: .74rem; }
+#exam .ex-nav { position: sticky; bottom: 0; z-index: 3; margin: 4px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); box-shadow: 0 -8px 16px -14px rgba(0,0,0,.45); }
+#exam .ex-nav button { margin: 0; min-height: 0; height: 46px; }
