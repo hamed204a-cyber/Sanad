@@ -2014,6 +2014,9 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   const lb = $("#lib-loading"); lb.hidden = false;
   // عند تحديث الصفحة يبقى المستخدم في الصفحة التي كان فيها
   let v0 = "", y0 = 0; try { v0 = sessionStorage.getItem("view") || ""; y0 = +(sessionStorage.getItem("scrollY") || 0); } catch {}
+  // إذا أغلق النظام التطبيق في الخلفية يُستعاد آخر عمل (الصفحة والواقعة والمذكرة وتعديلها) بدل الرجوع للرئيسية
+  const rs = resumeLoad();
+  if (rs && !v0 && $("#view-" + rs.view)) { v0 = rs.view; y0 = rs.y || 0; }
   // اختصارات أيقونة التطبيق: ?v=search | tayyeef | history
   const pv = new URLSearchParams(location.search).get("v");
   if (pv && $("#view-" + pv)) { v0 = pv; y0 = 0; try { history.replaceState(null, "", location.pathname); } catch {} }
@@ -2021,11 +2024,41 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
   window.splashDone?.(); // شاشة البداية لا تنتظر تحميل المكتبة (لها مؤشرها الخاص)
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
+  if (rs) { resumeInputs(rs); resumeMemo(rs); }
   if (v0 === "library" || v0 === "history") show(v0);
   if (pv === "tayyeef") $("#facts")?.focus();
   if (y0) requestAnimationFrame(() => scrollTo({ top: y0 }));
 })();
 
+
+/* ---------------- استعادة آخر عمل بعد إغلاق التطبيق ---------------- */
+// المفتاح والمدة حرفيان داخل الدوال: init يستدعيها قبل الوصول لهذا السطر (تجنّب منطقة const الميتة)
+function resumeSave() {
+  try {
+    const view = document.querySelector(".view.active")?.id.replace("view-", "") || "";
+    const editing = !$("#output-edit").hidden, memoOn = !!state.memo && !$("#output-wrap").hidden;
+    localStorage.setItem("sanad-resume", JSON.stringify({ t: Date.now(), view, y: scrollY, facts: $("#facts").value, fac: facGet(),
+      memo: memoOn ? state.memo : null, editing: memoOn && editing, edit: memoOn && editing ? $("#output-edit").value : "" }));
+  } catch {}
+}
+function resumeLoad() {
+  try { const o = JSON.parse(localStorage.getItem("sanad-resume") || "null"); return o && Date.now() - o.t < 24 * 36e5 ? o : null; } catch { return null; }
+}
+function resumeInputs(o) {
+  if (o.facts && !$("#facts").value) $("#facts").value = o.facts;
+  if (o.fac && !$("#ty-fac").value) facSet(o.fac);
+}
+function resumeMemo(o) {
+  if (!o.memo || state.memo) return;
+  try {
+    state.memo = o.memo;
+    $("#results-wrap").hidden = true; $("#output-wrap").hidden = false;
+    setEditing(false); renderMemo(); showVerify(); facNote();
+    if (o.editing) { setEditing(true); $("#output-edit").value = o.edit || ""; }
+  } catch { state.memo = null; $("#output-wrap").hidden = true; }
+}
+addEventListener("pagehide", resumeSave);
+document.addEventListener("visibilitychange", () => { if (document.hidden) resumeSave(); });
 
 /* ---------------- المشاركة ---------------- */
 async function shareText(title, text) {
@@ -3760,7 +3793,8 @@ function chMenu(m, intro) {
     CH.q = v; CH.list = [{ a, f: r.f }]; CH.idx = 0;
     CH.qf = { q: v, f: `${v}.` };
     const ex = chAround(a.text, r.f);
-    return chArticle({ a, f: r.f, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: "🔁 ملاحظة أخرى هنا", m: "p:" + x, nav: true }, CH_HOME]);
+    const pl = TR_PLACES.find((g) => g[0] === x);
+    return chArticle({ a, f: r.f, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: `⬅️ رجوع إلى ${pl ? pl[2] : "القسم"}`, m: "p:" + x, nav: true }, CH_HOME]);
   }
   if (k === "kinds") return chAdd("bot", "ما نوع المخالفة؟", [...KIT.map((sec, j) => ({ t: `${sec.ic} ${sec.h}`, m: "k:" + j })), chBack("q"), CH_HOME]);
   if (k === "k") {
@@ -3772,7 +3806,7 @@ function chMenu(m, intro) {
     const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, f: it.h?.[kk], sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
     CH.q = it.t; CH.list = list; CH.idx = 0;
-    return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذه الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة أخرى", m: "k:" + x, nav: true }, CH_HOME]);
+    return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذه الحالة", m: `w:${x}:${y}`, nav: true }, { t: `⬅️ رجوع إلى ${KIT[+x].h}`, m: "k:" + x, nav: true }, CH_HOME]);
   }
   if (k === "x") {
     const c = CH_X[x]; if (!c) return chMenu("main");

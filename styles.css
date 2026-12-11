@@ -1604,3 +1604,8 @@ html[data-theme="light"]:not(.night) .doc-item .acts button { border-color: rgba
 #pdf-stage .final-doc .fd-title, #pdf-stage .final-doc .fd-body h2, #pdf-stage .final-doc .fd-body h3, #pdf-stage .final-doc .fd-body h4,
 #pdf-stage .final-doc .fd-annex h3, #pdf-stage .final-doc .fd-attach h3, #pdf-stage .final-doc .lh-logo, #pdf-stage .final-doc .ai-head b {
   font-family: var(--font) !important; font-weight: 800 !important; letter-spacing: 0 !important; word-spacing: normal !important; }
+
+/* معاينة المذكرة على شاشة الجوال: محاذاة يمنى بدل الضبط من الطرفين (كان يوسّع الفراغات ويفكك حروف بعض الكلمات)؛ ملف PDF يُبنى من #pdf-stage فلا يتأثر */
+@media (max-width: 640px) {
+  #fd-paper .final-doc p, #fd-paper .final-doc li { text-align: start; }
+}
