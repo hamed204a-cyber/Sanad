@@ -1,6 +1,6 @@
 import { db } from "./db.js";
 import { SearchIndex, splitArticles, highlight, cleanText, tokenize, origMatcher } from "./text.js";
-import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause } from "./legal.js";
+import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause, textParas, anchorClause } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
@@ -640,7 +640,7 @@ $("#results").addEventListener("click", (e) => {
 });
 
 function selectedRefs() {
-  return state.results.filter((r) => r.on).map((r, i) => ({ ref: "R" + (i + 1), article: r.article }));
+  return state.results.filter((r) => r.on).map((r, i) => ({ ref: "R" + (i + 1), article: r.article, hint: r.hint || "" }));
 }
 
 function updateAiHint() {
@@ -661,7 +661,7 @@ function updateAiHint() {
 function snapshotRefs(refs) {
   return refs.map((r) => {
     const d = state.docs.get(r.article.docId) || {};
-    return { ref: r.ref, articleId: r.article.id, docTitle: d.title || "", docRef: d.ref || "", label: r.article.label, chunk: !!r.article.chunk, page: !!r.article.page, pagesRef: r.article.pagesRef || "", text: r.article.text };
+    return { ref: r.ref, articleId: r.article.id, docTitle: d.title || "", docRef: d.ref || "", label: r.article.label, unit: r.article.unit || "", hint: r.hint || "", chunk: !!r.article.chunk, page: !!r.article.page, pagesRef: r.article.pagesRef || "", text: r.article.text };
   });
 }
 function refMapFrom(snap) {
@@ -996,7 +996,7 @@ function buildFinalModel() {
   });
   const annex = order.map((id, i) => {
     const r = m.refs.find((x) => x.ref === id);
-    return { n: i + 1, head: `${articleLabel(r)} — ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: relevantExcerpt(r.text, m.facts, 3) };
+    return { n: i + 1, head: `${articleLabel(r)} — ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: (() => { const c = r.hint && anchorClause(r.text, r.hint); return c ? (c.part ? `… ${c.key} …` : (c.lead ? c.lead + " … " : "") + c.key.replace(/^[-•]\s+/, "")) : relevantExcerpt(r.text, m.facts, 3); })() };
   });
   const author = localStorage.getItem("author") || "", org = localStorage.getItem("org") || "";
   return {
@@ -1766,34 +1766,11 @@ function sheetPenalty(a, ctx) {
 }
 // فقرات المادة، والفقرة الأقرب لموضوع البحث تُظلَّل
 // hint: الفقرة التي اختارها المساعد السريع لهذه الواقعة (إن وُجدت) تُقدَّم على المطابقة بالكلمات
-function textParas(text) {
-  const ITEM = /^(\d+\s*\/\s*\d+|\d{1,2}\s*[-–)]|[أابجدهوزحطي]\s*[-–)])/;
-  const ps = [];
-  for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
-    if (ps.length && !ITEM.test(l) && !/[.:؛]$/.test(ps.at(-1))) ps[ps.length - 1] += " " + l; else ps.push(l);
-  }
-  // البنود المتتالية في سطر واحد («1 - … 2 - …») تُفصل ليُظلَّل البند المقصود وحده
-  for (let i = 0; i < ps.length; i++) { const sp = ps[i].split(/\s(?=(?:\d{1,2}|[أابجدهوزحطي])\s?-\s?[^\d\s])/); if (sp.length > 1) { ps.splice(i, 1, ...sp); i += sp.length - 1; } }
-  return ps;
-}
 // البند الذي يحوي العبارة الحرفية بعينها: يُظلَّل ويُعرض شاهداً
 function anchorPara(text, phrase) {
-  const ps = textParas(text), sq = (x) => x.replace(/\s+/g, " "), f = sq(phrase.trim());
-  let i = ps.findIndex((p) => sq(p).includes(f));
-  if (i < 0) { const j = sq(text).indexOf(f); if (j < 0) return null; let n = 0; i = ps.findIndex((p) => (n += sq(p).length + 1) > j); }
-  if (i < 0) return null;
-  // صفحات الجداول تخرج فقرة طويلة: الشاهد هو السطر أو الخلية التي فيها العبارة، لا الصفحة كلها
-  let key = ps[i];
-  if (key.length > 400) {
-    const pk = sq(key), at = pk.indexOf(f);
-    const ln = text.split("\n").map(sq).find((l) => l.includes(f) && l.length >= f.length);
-    if (ln && ln.length <= 400) key = ln.trim();
-    else if (at >= 0) {
-      const cells = pk.split(/\s\|\s/); let n = 0; const c = cells.find((x) => (n += x.length + 3) > at && x.includes(f));
-      key = (c && c.length <= 400 ? c : pk.slice(Math.max(0, pk.lastIndexOf(" ", at - 120)), (pk.indexOf(" ", at + f.length + 120) + 1 || pk.length + 1) - 1)).trim();
-    }
-  }
-  const mk = (p) => { if (p === ps[i] && key !== p) { const j = sq(p).indexOf(key); const t = sq(p); if (j >= 0) return esc(t.slice(0, j)) + `<mark>${esc(key)}</mark>` + esc(t.slice(j + key.length)); } return `<mark>${esc(p)}</mark>`; };
+  const c = anchorClause(text, phrase); if (!c) return null;
+  const { ps, i, key } = c, sq = (x) => x.replace(/\s+/g, " ");
+  const mk = (p) => { if (key !== p) { const t = sq(p), j = t.indexOf(key); if (j >= 0) return esc(t.slice(0, j)) + `<mark>${esc(key)}</mark>` + esc(t.slice(j + key.length)); } return `<mark>${esc(p)}</mark>`; };
   return { key, html: ps.map((p, k) => `<p>${k === i ? mk(p) : esc(p)}</p>`).join("") };
 }
 function sheetParas(text, ctx, hint, want) {
@@ -1853,13 +1830,13 @@ function openSheet(a, terms, hint, ctx0, want) {
   $("#sheet-dialog").showModal(); $(".sheet-scroll").scrollTop = 0;
 }
 // يضيف المادة إلى مواد التكييف ويحددها (من ورقة المادة والمساعد السريع)
-function toTayyeef(a, q) {
+function toTayyeef(a, q, hint) {
   show("tayyeef");
   if (q && !$("#facts").value.trim()) $("#facts").value = q;
   const f = $("#facts").value.trim(); if (f) { runSearch(f); showClassification(f); }
   let r = state.results.find((x) => x.article.id === a.id);
   if (!r) { r = { article: a, score: null, terms: [], pinned: true }; state.results.unshift(r); }
-  r.on = true; renderResults();
+  r.on = true; if (hint) r.hint = hint; renderResults();
   $("#results-wrap").hidden = false; $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
   toast("أُضيفت المادة إلى مواد التكييف");
 }
@@ -2801,13 +2778,14 @@ function chkMark(f) {
   const mk = box.querySelector("mark"); requestAnimationFrame(() => { box.scrollTop = Math.max(0, mk.offsetTop - box.offsetTop - 40); });
 }
 // يحدّد في نتائج التكييف هذه المواد وحدها ويقدّمها أول القائمة (من الحقيبة)
-function selectOnly(keys) {
-  const arts = keys.map(qzArt).filter(Boolean);
+// hints: عبارة ربط كل مادة بالحالة (من نصها حرفياً) ليُقتبس بندها بعينه في المذكرة
+function selectOnly(keys, hints) {
+  const arts = keys.map((k) => [k, qzArt(k)]).filter(([, a]) => a);
   for (const r of state.results) r.on = false;
-  for (const a of arts.reverse()) {
+  for (const [k, a] of arts.reverse()) {
     const j = state.results.findIndex((r) => r.article.id === a.id);
     const r = j >= 0 ? state.results.splice(j, 1)[0] : { article: a, terms: [], score: 0 };
-    r.on = true; r.pinned = true; state.results.unshift(r);
+    r.on = true; r.pinned = true; r.hint = hints?.[k] || ""; state.results.unshift(r);
   }
   renderResults();
 }
@@ -3580,11 +3558,12 @@ $("#kit-body").addEventListener("click", (e) => {
   const fac = $("#ty-fac").value.trim();
   $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
   $("#kit").close(); show("tayyeef"); $("#btn-search").click();
-  selectOnly(it.ks); toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
+  selectOnly(it.ks, it.h); toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
 });
 
 /* ---------------- «حاورني»: محادثة بدون إنترنت ---------------- */
 const CH = { log: [], last: null, list: [], idx: 0, q: "" };
+const chFacts = () => (CH.qf && CH.qf.q === CH.q ? CH.qf.f : CH.q);
 const chBox = () => $("#ch-log");
 function chAdd(who, html, chips) {
   const el = document.createElement("div"); el.className = "ch-msg " + who;
@@ -3624,7 +3603,7 @@ function chDo(k, o = CH.last) {
   if (!o && k !== "next") return chAdd("bot", "لا توجد مادة سابقة نتحدث عنها 🙂 اكتب الواقعة أولاً.");
   if (k === "full") return openArticle(o.a, null, tokenize(CH.q).filter((t) => t.length >= 3), o.clause?.text || CH.q, CH.q);
   if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
-  if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
+  if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
   if (k === "penalty") {
     const pen = sheetPenalty(o.a, CH.q);
     if (!pen && o.a.docId.startsWith("annex")) {
@@ -3638,7 +3617,7 @@ function chDo(k, o = CH.last) {
     if (CH.idx + 1 >= CH.list.length) return chAdd("bot", "هذه أقرب المواد التي وجدتها 🤔 صِف الواقعة بتفصيل أكثر وأبحث لك من جديد.");
     CH.idx++; return chArticle(CH.list[CH.idx], "وهذه مادة أخرى ذات صلة:");
   }
-  if (k === "tayyeef") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
+  if (k === "tayyeef") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
 }
 const CH_OPEN = {
   fines: () => show("fines"), contact: () => { show("settings"); setTimeout(() => $("#contact").scrollIntoView({ block: "center", behavior: "smooth" }), 50); }, quiz: () => quizStart(), chk: () => chkOpen(), kit: () => kitOpen(),
@@ -3690,7 +3669,7 @@ function chSend(raw) {
   chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
 }
 /* قائمة «حاورني» بالاختيارات: من التحية إلى المادة بضغطات، بدون كتابة.
-   كل نهاية مربوطة بنص مدقق مسبقاً: بنود دليل المفتش (حسب المكان) أو حالات الحقيبة (حسب نوع المخالفة). */
+   كل نهاية مربوطة بنص مدقق مسبقاً: بنود دليل المفتش (حسب القسم أو المرفق) أو حالات الحقيبة (حسب نوع المخالفة). */
 const CH_HOME = { t: "🏠 البداية", m: "main", nav: true };
 // الاقتراحات الجاهزة (الأزرار) تذهب مباشرة إلى حالتها المدققة في الحقيبة أو بند دليل المفتش، لا إلى البحث بالكلمات
 const CH_FIX = {
@@ -3749,18 +3728,21 @@ function chMenu(m, intro) {
     { t: "🔎 لديّ سؤال عن مخالفة", m: "q" }, { t: "🧮 أريد معرفة الغرامة", m: "go:fines" }, { t: "⚖️ أريد كتابة مذكرة تكييف", m: "go:tayyeef" },
     { t: "📋 أريد التجهيز لزيارة", m: "prep" }, { t: "🎯 أريد التدرب واختبار نفسي", m: "learn" }, { t: "📚 أريد البحث في الأنظمة", m: "go:library" },
     { t: "✍️ سأكتب سؤالي بنفسي", m: "type" }]);
-  if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب المكان الذي أنا فيه", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
-  if (k === "places") return chAdd("bot", "أين أنت الآن؟", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
+  if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب القسم أو المرفق", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
+  if (k === "places") return chAdd("bot", "اختر القسم أو المرفق:", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
   if (k === "p") {
     const G = TR_GUIDE[x], pl = TR_PLACES.find((g) => g[0] === x); if (!G) return chMenu("places");
-    return chAdd("bot", `<p><b>${esc(pl[1] + " " + pl[2])}</b>: ${esc(G.focus)}</p><p>ما الملاحظة أو الشرط الذي تريد مادته؟</p>`, [...G.items.map(([t], j) => ({ t, m: `i:${x}:${j}` })), chBack("places"), CH_HOME]);
+    return chAdd("bot", `<p><b>${esc(pl[1] + " " + pl[2])}</b>: ${esc(G.focus)}</p><p>اختر المخالفة:</p>`, [...G.items.map(([t, , v], j) => ({ t: v || t, m: `i:${x}:${j}` })), chBack("places"), CH_HOME]);
   }
   if (k === "i") {
     const it = TR_GUIDE[x]?.items[+y]; if (!it) return chMenu("places");
     const r = trRef(it[1]), a = trArt(r); if (!a) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("p:" + x), CH_HOME]);
-    CH.q = it[0]; CH.list = [{ a }]; CH.idx = 0;
+    // الخيار بصيغة المخالفة (وجود شموع…) لا بصيغة الاشتراط (لا توجد شموع…)، وهي التي تُكتب في الوقائع
+    const v = it[2] || it[0];
+    CH.q = v; CH.list = [{ a, f: r.f }]; CH.idx = 0;
+    CH.qf = { q: v, f: `${v}.` };
     const ex = chAround(a.text, r.f);
-    return chArticle({ a, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: "🔁 ملاحظة أخرى هنا", m: "p:" + x, nav: true }, CH_HOME]);
+    return chArticle({ a, f: r.f, sent: ex ? { x: ex, v: 1 } : null }, "المادة:", [{ t: "🔁 ملاحظة أخرى هنا", m: "p:" + x, nav: true }, CH_HOME]);
   }
   if (k === "kinds") return chAdd("bot", "ما نوع المخالفة؟", [...KIT.map((sec, j) => ({ t: `${sec.ic} ${sec.h}`, m: "k:" + j })), chBack("q"), CH_HOME]);
   if (k === "k") {
@@ -3769,14 +3751,14 @@ function chMenu(m, intro) {
   }
   if (k === "c") {
     const it = KIT[+x]?.items[+y]; if (!it) return chMenu("kinds");
-    const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
+    const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, f: it.h?.[kk], sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
     CH.q = it.t; CH.list = list; CH.idx = 0;
     return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذه الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة أخرى", m: "k:" + x, nav: true }, CH_HOME]);
   }
   if (k === "x") {
     const c = CH_X[x]; if (!c) return chMenu("main");
-    const list = c.r.map((r) => { const a = trArt(r.f ? r : r.k); if (!a) return null; const ex = r.f ? chAround(a.text, r.f) : null; return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
+    const list = c.r.map((r) => { const a = trArt(r.f ? r : r.k); if (!a) return null; const ex = r.f ? chAround(a.text, r.f) : null; return { a, f: r.f, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [CH_HOME]);
     CH.q = c.q; CH.list = list; CH.idx = 0;
     return chArticle(list[0], intro ? `${intro} «${c.q}»\n${c.d}` : c.d, [CH_HOME]);
@@ -3786,7 +3768,7 @@ function chMenu(m, intro) {
     const fac = $("#ty-fac").value.trim();
     $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
     $("#chat").close(); show("tayyeef"); $("#btn-search").click();
-    selectOnly(it.ks); return toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
+    selectOnly(it.ks, it.h); return toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
   if (k === "prep") return chAdd("bot", "ماذا تريد أن تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
   if (k === "learn") return chAdd("bot", "كيف تريد أن تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني بسؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);

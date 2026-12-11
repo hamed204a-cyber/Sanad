@@ -45,11 +45,49 @@ export function buildUserPrompt(facts, refs, docs) {
 const PENALTY_RE = /يعاقب|يُعاقب|بغرامة|غرامة مالية|عقوبة|العقوبات|بالسجن|سحب الترخيص|إلغاء الترخيص|الغاء الترخيص/;
 const BODY_RE = /لجن|هيئ|الجهة المختصة|المحكمة|ديوان|النيابة|تختص|تنظر/;
 
+// فقرات النص وبنوده: السطر الذي لا يبدأ ببند ولا تنتهي قبله جملة يُضم إلى ما قبله
+export function textParas(text) {
+  // «18-15 درجة» تكملة سطر لا بند؛ و«1-1-» بند فرعي
+  const ITEM = /^(\[|\d+\s*\/\s*\d+|\d{1,2}-\d{1,2}-|\d{1,2}-\d{1,2}\s+(?!درج|ساع|يوم|سم|سنت|مم|%)|\d{1,2}\s*[-–)](?!\s*\d)|[أابجدهوزحطي]\s*[-–)])/;
+  const ps = [];
+  for (const l of text.split("\n").map((x) => x.trim()).filter(Boolean)) {
+    if (ps.length && !ITEM.test(l) && !/[.:؛]$/.test(ps.at(-1))) ps[ps.length - 1] += " " + l; else ps.push(l);
+  }
+  // البنود المتتالية في سطر واحد («1 - … 2 - …») تُفصل ليُظلَّل البند المقصود وحده
+  for (let i = 0; i < ps.length; i++) { const sp = ps[i].split(/\s(?=(?:\d{1,2}|[أابجدهوزحطي])\s?-\s?[^\d\s])/); if (sp.length > 1) { ps.splice(i, 1, ...sp); i += sp.length - 1; } }
+  return ps;
+}
+// البند الذي يحوي عبارة حرفية من نص المادة (عبارة الربط في التدريب والحالات): هو الشاهد بعينه، لا ما يختاره التشابه اللفظي
+export function anchorClause(text, phrase) {
+  if (!text || !phrase) return null;
+  const ps = textParas(text), sq = (x) => x.replace(/\s+/g, " "), f = sq(phrase.trim());
+  let i = ps.findIndex((p) => sq(p).includes(f));
+  if (i < 0) { const j = sq(text).indexOf(f); if (j < 0) return null; let n = 0; i = ps.findIndex((p) => (n += sq(p).length + 1) > j); }
+  if (i < 0) return null;
+  // صفحات الجداول تخرج فقرة طويلة: الشاهد هو السطر أو الخلية التي فيها العبارة، لا الصفحة كلها
+  let key = ps[i];
+  // فقرة طويلة أو صف جدول: الشاهد هو الجملة أو البند النقطي أو الخلية التي فيها العبارة (ويبقى مع البند تكراره مثل «(أسبوعياً)»)
+  if (key.length > 400 || /\s\|\s/.test(key)) {
+    const pk = sq(key), at = pk.indexOf(f);
+    const u = pk.split(/(?<=[.؛])\s+(?!\([^()]{2,20}\)(?:\s|$))|\s(?=[-•]\s)|\s\|\s/).map((x) => x.trim()).find((x) => x.includes(f));
+    if (u && u.length <= 400) key = u;
+    else if (at >= 0 && pk.length > 400) key = pk.slice(Math.max(0, pk.lastIndexOf(" ", at - 120)), (pk.indexOf(" ", at + f.length + 120) + 1 || pk.length + 1) - 1).trim();
+  }
+  // خلية جدول مشوّهة بالمسح الضوئي (رموز وحروف لاتينية مختلطة): تُقتبس العبارة نفسها فقط، وهي من النص حرفياً
+  const ar = (key.match(/[\u0600-\u06FF]/g) || []).length, lat = (key.match(/[A-Za-z]/g) || []).length;
+  if ((/[|€“”{}]/.test(key) || (ar && lat && ar / (ar + lat) < 0.85)) && key !== f && key.length > f.length + 3) return { ps, i, key: f, lead: "", part: true };
+  // بند فرعي أو ملاحظة: يُسبق بتمهيده («… المعلومات التالية:») ليُفهم الاقتباس وحده
+  let lead = "";
+  if (key === ps[i] && /^(\d{1,2}(-\d{1,2})?\s*[-–.)]|[أابجدهوزحطي]\s*[-–)]|ملاحظة|[؟?]\.)/.test(key))
+    for (let j = i - 1; j >= Math.max(0, i - 15); j--) if (/:$/.test(ps[j])) { if (ps[j].length <= 300) lead = ps[j]; break; }
+  return { ps, i, key, lead };
+}
 // يختار من نص المادة الجمل الأقرب إلى وقائع الشكوى فقط (إيجاز دون حشو)
 export function relevantExcerpt(text, facts, max = 2) {
   const match = termMatcher(facts);
   // تقسيم إلى جمل وبنود (دون القطع عند نطاق رقمي مثل 18-15)
-  const sents = text.replace(/\n+/g, " ").split(/(?<=[.؛:])\s+|\s+(?=\d+\s*[-–)]\s*[^\d\s])/).map((x) => x.trim()).filter((x) => x.length > 15);
+  // البنود النقطية («- …» أو «• …» في أول السطر) وحدات مستقلة، ويبقى معها تكرارها في آخرها مثل «(أسبوعياً)»
+  const sents = text.split(/\n(?=\s*[-•]\s)/).flatMap((b) => b.replace(/\n+/g, " ").replace(/^\s*[-•]\s+/, "").split(/(?<=[.؛:])\s+(?!\([^()]{2,20}\)\s*$)|\s+(?=\d+\s*[-–)]\s*[^\d\s])/)).map((x) => x.trim()).filter((x) => x.length > 15);
   // عدد كلمات الواقعة المختلفة في الجملة
   // الجمل المشوّهة (خلايا جداول «|»، أو أغلبها حروف لاتينية وأرقام) لا تُعرض ما دام غيرها مطابقاً
   const bad = (x) => (x.match(/\|/g) || []).length >= 2 || (x.match(/[\u0600-\u06FF]/g) || []).length / (x.replace(/\s/g, "").length || 1) < 0.6;
@@ -177,20 +215,32 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
   const date = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   const title = (r) => (docs.get(r.article.docId) || {}).title || "";
   const name = (r) => `${articleLabel(r.article)} من ${title(r)}`;
-  const pen = refs.filter((r) => !r.article.docId.startsWith("pol-") && PENALTY_RE.test(r.article.text));
+  // مواد العقوبة من الأنظمة واللوائح والجداول فقط؛ الأدلة والمرفقات قد تذكر «العقوبات» عرضاً (لوحات تحذير…) وليست نص عقوبة
+  const pen = refs.filter((r) => /^(law|reg|tbl|sfda)-/.test(r.article.docId) && PENALTY_RE.test(r.article.text));
   const nonPen = refs.filter((r) => !pen.includes(r));
   const primary = nonPen.filter((r) => !r.article.page);
   // الاشتراط المحدد من المرفق (بند بعينه يطابق الواقعة) هو الأساس المباشر للمخالفة
   // يُعتمد البند المحدد فقط من المرفق المختص بالنشاط المذكور أو بنوع المخالفة
   const relevant = new Set([...annexesFor(facts), ...(cat?.annexes || [])].map((n) => "annex-" + n));
-  const specific = nonPen.filter((r) => r.article.page && relevant.has(r.article.docId)).map((r) => ({ r, c: bestClause(r.article.text, facts, title(r)) }))
+  // المادة المختارة مع عبارة ربطها (من حالة جاهزة أو اشتراط أو تدريب): يُقتبس البند الذي يحويها بعينه
+  const hinted = (r) => { const c = r.hint && anchorClause(r.article.text, r.hint); return c ? (c.part ? `… ${c.key} …` : (c.lead ? c.lead + " … " : "") + c.key.replace(/^[-•]\s+/, "")) : null; };
+  const anchored = nonPen.filter((r) => r.article.page && hinted(r)).map((r) => {
+    const text = hinted(r), b = bestClause(r.article.text, text, title(r));
+    const same = b && b.text && (b.text.includes(text.slice(0, 60)) || text.includes(b.text.slice(0, 60)));
+    const item = same ? b.item : (text.match(/^(\d{1,2}|[أابجدهوزحطيكلمن])\s*[-–.)]\s*/) || [])[1] || null;
+    return { r, c: { s: 99, need: 0, item, art: same ? b.art : null, head: same ? b.head : null, text: text.length > 420 ? text.slice(0, 420).replace(/\s+\S*$/, "") + " …" : text } };
+  });
+  const specific = anchored.length ? anchored : nonPen.filter((r) => r.article.page && relevant.has(r.article.docId)).map((r) => ({ r, c: bestClause(r.article.text, facts, title(r)) }))
     // بند مرقّم يغطي نصف كلمات الواقعة على الأقل (وإلا فالصفحة مرجع عام لا أساس مباشر)
     .filter((x) => x.c && x.c.item && x.c.s >= x.c.need).sort((a, b) => b.c.s - a.c.s).slice(0, 2);
   // «البند (7) من المادة (8) من المرفق (4)…» أو «البند (2) من «عنوان القسم» في المرفق (35)…»
   const clauseName = ({ r, c }) => (c.item ? `البند (${c.item}) من ` : "") + (c.art ? `المادة (${c.art}) من ${title(r)}` : c.head ? `«${c.head}» في ${title(r)}` : `${articleLabel(r.article)} من ${title(r)}`);
   const restPages = nonPen.filter((r) => r.article.page && !specific.some((x) => x.r === r));
   // لا يُذكر نوع المخالفة إلا إذا كان التصنيف واضحاً
-  const what = cat && (cat.clear || cat.score >= 4) ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
+  const named = !!(cat && (cat.clear || cat.score >= 4));
+  const what = named ? `مخالفة تتعلق بـ«${cat.name}»` : "مخالفة للأحكام النظامية الواردة في السند أدناه";
+  // نوع غير مسمّى: «مخالفة لأحكام …» مباشرة بدل «مخالفة للأحكام الواردة في السند أدناه، بالمخالفة لأحكام …»
+  const lead = (via) => (named ? `${what}، بالمخالفة ${via}` : `مخالفة ${via}`);
   let charge, sanad;
   if (specific.length) {
     const li = (t) => (t.startsWith("ال") ? "ل" + t.slice(1) : "لـ" + t); // لـ + البند = للبند
@@ -198,7 +248,7 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
     const nums = specific.map((x) => (title(x.r).match(/المرفق \((\d+)\)/) || [])[1]).filter(Boolean);
     const refers = (r) => nums.some((n) => new RegExp(`المرفق (رقم )?\\(?${n}\\)?(?!\\d)`).test(r.article.text));
     const ref1 = primary.slice(0, 3).filter(refers).map(name), other = primary.slice(0, 3).filter((r) => !refers(r)).map(name);
-    charge = `تُكيَّف الواقعة نظاماً بأنها ${what}، بالمخالفة ${specific.map((x) => li(clauseName(x))).join("، و")}${ref1.length ? "، المُحال إليه بموجب " + ref1.join("، و") : ""}${other.length ? "، ولأحكام " + other.join("، و") : ""}.`;
+    charge = `تُكيَّف الواقعة نظاماً بأنها ${lead(specific.map((x) => li(clauseName(x))).join("، و"))}${ref1.length ? "، المُحال إليه بموجب " + ref1.join("، و") : ""}${other.length ? "، ولأحكام " + other.join("، و") : ""}.`;
     sanad = [
       ...specific.map((x) => `- **${clauseName(x)}**: «${x.c.text}» [${x.r.ref}]`),
       ...(primary.length || restPages.length ? [`- **السند العام:** ${[...primary, ...restPages].map((r) => `${name(r)} [${r.ref}]`).join("، و")}.`] : []),
@@ -209,8 +259,8 @@ export function buildOfflineMemo(facts, refs, docs, cat) {
     const pages = new Map();
     for (const r of restPages) { const k = r.article.docId; if (!pages.has(k)) pages.set(k, []); pages.get(k).push(r.article.label); }
     for (const [id, ls] of [...pages].slice(0, primary.length ? 1 : 2)) basis.push(`اشتراطات ${(docs.get(id) || {}).title || id} (ص ${ls.slice(0, 4).join("، ")})`);
-    charge = `تُكيَّف الواقعة نظاماً بأنها ${what}${basis.length ? "، بالمخالفة لأحكام " + basis.join("، و") : ""}.`;
-    sanad = nonPen.map((r) => `- **${name(r)}**: «${withRule(r.article, relevantExcerpt(r.article.text, cat?.hint ? facts + " " + cat.hint : facts))}» [${r.ref}]`).join("\n");
+    charge = `تُكيَّف الواقعة نظاماً بأنها ${basis.length ? lead("لأحكام " + basis.join("، و")) : what}.`;
+    sanad = nonPen.map((r) => `- **${name(r)}**: «${withRule(r.article, hinted(r) || relevantExcerpt(r.article.text, cat?.hint ? facts + " " + cat.hint : facts))}» [${r.ref}]`).join("\n");
   }
   if (!sanad) sanad = "- المواد المحددة كلها مواد عقوبة، وهي واردة في القسم التالي.";
   const bodies = [];
