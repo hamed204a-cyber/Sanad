@@ -40,7 +40,6 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 <nav class="tabs" role="tablist">
   <button data-view="search" class="active" role="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span>الرئيسية</span></button>
   <button data-view="tayyeef" role="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M7 21h10M5 7h14M12 5V3"/><path d="M5 7l-3 7a3 3 0 0 0 6 0L5 7zM19 7l-3 7a3 3 0 0 0 6 0l-3-7z"/></svg><span>تكييف</span></button>
-  <button data-view="fines" role="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2.5" width="16" height="19" rx="2.2"/><path d="M8 6.5h8"/><path d="M8 11h.01M12 11h.01M16 11h.01M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 18h.01M12 18h4"/></svg><span>الغرامات</span></button>
   <button data-view="library" role="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2.5zM4 19.5A2 2 0 0 0 6 21h13"/><path d="M9 7h6M9 10.5h6"/></svg><span>المكتبة</span></button>
   <button data-view="history" role="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>المحفوظات</span></button>
   <button data-view="settings" role="tab"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button>
@@ -50,6 +49,7 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 
   <!-- ========== حاسبة الغرامات ========== -->
   <section id="view-fines" class="view">
+    <button type="button" class="link-btn fn-home" data-home>→ الرئيسية</button>
     <div class="card qs-card">
       <label for="fn-q" class="lbl qs-title">حاسبة الغرامات<small>كل الغرامات والعقوبات المنصوص عليها في الأنظمة المدمجة، مع الحساب والسند والجهة المختصة</small></label>
       <input id="fn-q" type="search" placeholder="ابحث عن المخالفة… مثل: نفايات، بدون ترخيص، إعلان" autocomplete="off">
@@ -84,6 +84,7 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
         <button type="button" id="quiz-open" class="tile tile-quiz"><svg class="tile-art" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M48 14c-15 0-26 11-26 25 0 9 4 15 9 20 3 3 5 7 5 11v4h24v-4c0-4 2-8 5-11 5-5 9-11 9-20 0-14-11-25-26-25z" fill="rgba(255,255,255,.16)"/><path d="M38 80h20M41 87h14"/><path d="M48 24v40M48 34c-4-5-12-4-13 2-5 0-7 6-4 9-3 3-1 9 4 9 1 5 8 6 13 2M48 34c4-5 12-4 13 2 5 0 7 6 4 9 3 3 1 9-4 9-1 5-8 6-13 2" stroke-width="2.4"/><path d="M12 30l-6-3M10 44H3M84 30l6-3M86 44h7M20 14l-4-5M76 14l4-5" stroke-width="2.6"/></svg><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
         <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>1000 بند فحص بموادها</small></button>
         <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
+        <button type="button" id="fn-open" class="tile tile-fines"><span class="tile-ic">🧮</span><b>حاسبة الغرامات</b><small>الغرامة وسندها والجهة المختصة</small></button>
         <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
         <button type="button" id="chat-open" class="tile tile-chat"><span class="tile-ic">💬</span><b>حاورني</b><small>اسألني عن أي مخالفة — بدون إنترنت</small></button>
         <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
@@ -540,6 +541,17 @@ var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#
 </dialog>
 
 <!-- الجولة التعريفية -->
+<dialog id="inst" class="tour inst" aria-label="تثبيت التطبيق">
+  <div class="tour-body inst-body">
+    <div class="tour-ic"><img src="icons/icon-192.png" alt=""></div>
+    <h3>ثبّت سَنَد على جوالك</h3>
+    <p>يصير أيقونة في الشاشة الرئيسية، ويفتح بملء الشاشة ويعمل بدون إنترنت. وش نوع جوالك؟</p>
+    <div class="inst-pick"><button type="button" data-os="android">🤖 أندرويد</button><button type="button" data-os="ios">📱 آيفون</button></div>
+    <div id="inst-steps" class="inst-steps"></div>
+  </div>
+  <div class="tour-nav"><button type="button" id="inst-later" class="tour-skip">لاحقاً</button><span></span></div>
+</dialog>
+
 <dialog id="tour" class="tour" aria-label="الجولة التعريفية">
   <div id="tour-body" class="tour-body"></div>
   <div id="tour-dots" class="tour-dots"></div>

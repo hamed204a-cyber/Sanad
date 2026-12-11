@@ -133,6 +133,13 @@ function show(view) {
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+// حاسبة الغرامات صارت بلاطة في الرئيسية (لا تبويب)، ومنها زر للرجوع للرئيسية
+$("#fn-open").addEventListener("click", () => show("fines"));
+document.addEventListener("click", (e) => { if (e.target.closest("[data-home]")) show("search"); });
+// البلاطة الأخيرة تأخذ العرض كاملاً إذا كان عدد البلاطات الظاهرة فردياً
+function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden);
+  t.forEach((x) => x.classList.remove("tile-wide")); if (t.length % 2) t[t.length - 1].classList.add("tile-wide"); }
+tilesFix(); new MutationObserver(tilesFix).observe(document.querySelector(".home-tiles"), { attributes: true, subtree: true, attributeFilter: ["hidden"] });
 
 function updateNet() {
   const on = navigator.onLine;
@@ -2060,7 +2067,8 @@ function appUrl() {
 function renderShare() {
   const url = appUrl(), box = $("#qr-img");
   if (box.dataset.url === url) return;
-  try { const q = window.qrcode(0, "M"); q.addData(url); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); box.dataset.url = url; }
+  // الرمز يفتح الرابط بعلامة «from=qr» فيظهر لزميلك خيار التثبيت أول ما تنفتح الصفحة
+  try { const q = window.qrcode(0, "M"); q.addData(url + "?from=qr"); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); box.dataset.url = url; }
   catch { box.textContent = ""; }
 }
 
@@ -2072,7 +2080,7 @@ const TOUR = [
   { ic: tabIcon("search"), t: "ابحث عن المادة", p: "اكتب المخالفة بكلماتك أو قلها بالصوت 🎤، ويظهر لك نص المادة المنطبقة. ثبّت ☆ المواد التي تستخدمها كثيراً، وستجدها مع «آخر ما فتحت» في الصفحة الرئيسية." },
   { ic: emo("📖"), t: "أدوات المادة", p: "عند فتح المادة تُظلَّل كلمات بحثك، وتكبّر النص بزر أ+. ويمكنك الاستماع 🔊 لنصها، أو نسخها كاستشهاد جاهز «استناداً إلى…» للصقه في مذكرتك مباشرة." },
   { ic: tabIcon("tayyeef"), t: "كيّف الواقعة", p: "اكتب الواقعة أو أملِها بزر «اكتب بالصوت»، أو صوّر الشكوى، وحدّد المواد المناسبة، ويظهر لك التكييف النظامي." },
-  { ic: tabIcon("fines"), t: "احسب الغرامة", p: "من «الغرامات» اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
+  { ic: emo("🧮"), t: "احسب الغرامة", p: "من بلاطة «حاسبة الغرامات» في الرئيسية اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
   { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات ٣٠ يوماً." },
   { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف اللي تواجهك كثير في الجولة جاهزة بموادها، مع صلاحياتك كمفتش والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» تنكتب الواقعة لحالها.", go: ["افتح الحقيبة", () => kitOpen()] },
   { ic: emo("📋"), t: "دليل الجولة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيه بحث يشمل كل الأقسام. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح الدليل", () => chkOpen()] },
@@ -2100,7 +2108,30 @@ $("#tour").addEventListener("close", () => LS.set("sanad-tour", 1));
   t.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 45) stepTour(dx > 0 ? 1 : -1); });
 })();
 document.addEventListener("click", (e) => { if (e.target.closest(".tour-open")) openTour(); });
-if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
+/* ---------------- خيار التثبيت لمن فتح التطبيق من رمز QR ---------------- */
+const INST = { os: /iphone|ipad|ipod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? "ios" : /android/i.test(navigator.userAgent) ? "android" : "" };
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const FROM_QR = new URLSearchParams(location.search).get("from") === "qr";
+if (FROM_QR) try { history.replaceState(history.state, "", location.pathname + location.hash); } catch {}
+function instSteps(os) {
+  document.querySelectorAll("#inst [data-os]").forEach((b) => b.classList.toggle("on", b.dataset.os === os));
+  const box = $("#inst-steps");
+  if (os === "android") {
+    box.innerHTML = (installEvt ? `<button type="button" id="inst-now" class="primary">تثبيت الآن</button><p class="hint small">أو يدوياً:</p>` : "") +
+      `<ol><li>افتح الرابط في متصفح <b>Chrome</b>.</li><li>اضغط القائمة <b>⋮</b> أعلى الشاشة.</li><li>اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>، ثم <b>«تثبيت»</b>.</li></ol>
+      <p class="hint small">في متصفح سامسونج: القائمة ☰ ← «إضافة صفحة إلى» ← «الشاشة الرئيسية».</p>`;
+    const n = $("#inst-now"); if (n) n.onclick = async () => { const e = installEvt; if (!e) return; e.prompt(); const r = await e.userChoice.catch(() => null); installEvt = null; $("#btn-install").hidden = true; if (r?.outcome === "accepted") $("#inst").close(); else instSteps("android"); };
+  } else if (os === "ios") {
+    box.innerHTML = `<ol><li>افتح الرابط في متصفح <b>Safari</b> (إذا انفتح داخل تطبيق الكاميرا أو تطبيق آخر، اختر «فتح في Safari»).</li><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> أسفل الشاشة.</li><li>انزل واختر <b>«إضافة إلى الشاشة الرئيسية»</b>، ثم <b>«إضافة»</b>.</li></ol>`;
+  } else box.innerHTML = "";
+}
+function openInst() { instSteps(INST.os); if (!$("#inst").open) $("#inst").showModal(); ($("#inst .inst-pick .on") || $("#inst-later")).focus(); }
+document.querySelectorAll("#inst [data-os]").forEach((b) => b.addEventListener("click", () => instSteps(b.dataset.os)));
+$("#inst-later").addEventListener("click", () => $("#inst").close());
+$("#inst").addEventListener("close", () => { if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 300); });
+window.addEventListener("beforeinstallprompt", () => { if ($("#inst").open && $("#inst [data-os='android']").classList.contains("on")) setTimeout(() => instSteps("android"), 0); });
+if (FROM_QR && !isStandalone()) setTimeout(openInst, 900);
+else if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
 
 /* ---------------- الاستشهاد والنسخ ---------------- */
 function citation(label, text) { return `استناداً إلى ${label}، والتي تنص على: «${text.replace(/\s+/g, " ").trim()}».`; }

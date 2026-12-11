@@ -1481,3 +1481,21 @@ html:has(dialog[open].full) body { overflow: hidden; }
 /* زر الإغلاق واضح في النوافذ بملء الشاشة: دائرة بإطار بلون التطبيق */
 dialog.full .qz-x { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; line-height: 1; color: var(--ink) !important; background: color-mix(in srgb, var(--brand) 14%, transparent) !important; border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent) !important; flex: none; }
 dialog.full .qz-x:active { transform: scale(.94); }
+
+/* حاسبة الغرامات: بلاطة في الرئيسية */
+.tile-fines { background: linear-gradient(135deg, #8a3b2e, #c0614a); }
+html[data-theme="light"]:not(.night) .tile-fines .tile-ic { background: #f8e1da; }
+:root.night .tile-fines { background: linear-gradient(135deg, #2e2317, #221a12); }
+.home-tiles .tile-wide { grid-column: 1 / -1; min-height: 0; }
+.fn-home { display: inline-block; margin: 0 2px 8px; padding: 4px 0; font-weight: 700; }
+
+/* خيار التثبيت لمن فتح الرابط من رمز QR */
+.inst-body { min-height: 0; }
+.inst-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin: 16px 0 6px; }
+.inst-pick button { margin: 0; padding: 12px 8px; border-radius: 14px; font-weight: 700; font-size: 1rem; }
+.inst-pick button.on { border-color: var(--brand); background: var(--brand-soft); color: var(--ink); box-shadow: 0 0 0 2px var(--brand) inset; }
+.inst-steps { width: 100%; text-align: start; }
+.inst-steps ol { margin: 10px 0 4px; padding-inline-start: 22px; line-height: 2; color: var(--ink); }
+.inst-steps .primary { width: 100%; margin: 10px 0 2px; }
+.inst-steps .hint { margin: 6px 0 0; }
+.inst-share { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; }
