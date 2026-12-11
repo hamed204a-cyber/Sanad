@@ -836,22 +836,19 @@ html.locked body > *:not(#lock):not(script) { visibility: hidden; }
 
 /* قائمة الزيارة */
 .chk-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.chk-types button { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px; border-radius: 16px; }
-.chk-types span { font-size: 1.8rem; }
+.chk-types button { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; font-size: .86rem; line-height: 1.45; }
+.chk-types span { font-size: 1.45rem; }
 .chk-types small { color: var(--muted); font-size: .75rem; }
 .chk-hint { margin: 0 0 8px; }
 .chk-list { display: flex; flex-direction: column; gap: 6px; }
-.chk-it { display: flex; align-items: stretch; gap: 6px; border: 1.5px solid var(--line, #e2e8e8); border-radius: 12px; background: var(--card); }
-.chk-it.bad { border-color: #d93b3b; background: color-mix(in srgb, #d93b3b 7%, var(--card)); }
-.chk-tg { flex: 1; display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px; border: 0; background: none; text-align: start; font: inherit; min-height: 0; color: inherit; }
-.chk-box { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 2px solid #b9c4c4; display: grid; place-items: center; font-weight: 800; color: #fff; }
-.chk-it.bad .chk-box { background: #d93b3b; border-color: #d93b3b; }
-.chk-t { font-size: .92rem; line-height: 1.6; }
-.chk-art { margin: 6px; padding: 4px 10px; min-height: 0; font-size: .78rem; border-radius: 9px; align-self: center; }
-.chk-foot { position: sticky; bottom: -1px; background: var(--card); padding: 10px 0 2px; margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
-.chk-foot .primary { width: 100%; margin: 0; }
-.chk-foot .primary:disabled { opacity: .5; }
-.chk-foot .row { justify-content: space-between; margin: 0; }
+.chk-it { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 9px 10px; border: 1.5px solid var(--line, #e2e8e8); border-radius: 12px; background: var(--card); }
+.chk-t { flex: 1 1 0; min-width: 0; font-size: .92rem; line-height: 1.6; }
+.chk-sec { flex: 1 0 100%; font-size: .72rem; color: var(--muted); }
+.chk-art { flex: 0 0 auto; width: 92px; max-width: 30%; margin: 0; padding: 5px 9px; min-height: 0; border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.3; text-align: center; background: color-mix(in srgb, var(--brand) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); color: var(--ink); }
+.chk-art b { font-size: .78rem; }
+.chk-art small { font-size: .66rem; opacity: .8; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }
+.chk-q { width: 100%; margin: 0 0 10px; }
+.chk-back { padding: 2px 0; margin: 0 0 4px; }
 
 /* ما الجديد */
 .wn-list { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: start; }
@@ -863,10 +860,9 @@ html.locked body > *:not(#lock):not(script) { visibility: hidden; }
 #chk-body { padding: 12px 16px 14px; }
 .quiz { overflow-x: hidden; }
 .chk-types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.chk-types button, .chk-tg, .tile, .seg button, .fac-hit .link-btn { white-space: normal; min-width: 0; }
+.chk-types button, .tile, .seg button, .fac-hit .link-btn { white-space: normal; min-width: 0; }
 .home-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .chk-it { min-width: 0; }
-.chk-foot .row .link-btn { padding: 4px 0; }
 html, body { overflow-x: clip; }
 /* شريط تذكير النسخ الاحتياطي — شكل ناعم */
 .bk-remind { flex-wrap: nowrap; gap: 10px; padding: 10px 12px; border-radius: 16px; font-size: .86rem;

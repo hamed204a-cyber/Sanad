@@ -6,6 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { dialect } from "./dialect.js";
 import { SCENES, TR_GUIDE } from "./train.js";
+import { CHK_SEC } from "./chkdata.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter, intent } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
@@ -2074,7 +2075,7 @@ const TOUR = [
   { ic: tabIcon("fines"), t: "احسب الغرامة", p: "من «الغرامات» اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
   { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات ٣٠ يوماً." },
   { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف اللي تواجهك كثير في الجولة جاهزة بموادها، مع صلاحياتك كمفتش والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» تنكتب الواقعة لحالها.", go: ["افتح الحقيبة", () => kitOpen()] },
-  { ic: emo("📋"), t: "قائمة الزيارة", p: "اختر نوع المنشأة ومرّ على بنود الفحص أثناء الجولة. اضغط على البند المخالف، ويُكيَّف لك مباشرة بالمواد المنطبقة. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح القائمة", () => chkOpen()] },
+  { ic: emo("📋"), t: "قائمة الزيارة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيها بحث يشمل كل الأقسام. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح القائمة", () => chkOpen()] },
   { ic: emo("🧠"), t: "نشّط معلوماتك", p: "تدريب للمفتش على وقائع من تفتيش المنشآت الصحية الخاصة والصيدليات. اختر المستوى (مبتدئ أو متقدم) وعدد الأسئلة، وتابع نتائجك وراجع أخطاءك.", go: ["جرّب الآن", () => quizStart()] },
   { ic: emo("🔒"), t: "خصوصيتك", p: "فعّل قفل التطبيق برمز سري من «الإعدادات»، فيُقفل تلقائياً إذا غبت عنه ٣ دقائق. وكل بياناتك محفوظة على جهازك فقط." },
   { ic: tabIcon("settings"), t: "خصّص وشارك", p: "من «الإعدادات»: بيانات المفتش للمذكرة، والوضع الداكن وحجم الخط، وتذكير النسخ الاحتياطي، ورمز QR لمشاركة التطبيق مع زملائك. وعلى أندرويد اضغط مطولاً على أيقونة التطبيق لاختصارات البحث والتكييف." },
@@ -2551,87 +2552,86 @@ $("#qz-body").addEventListener("click", (e) => {
   $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 
-/* ---------------- قائمة الزيارة: بنود الفحص حسب نوع المنشأة ← التكييف مباشرة ---------------- */
-// r: البند المطلوب التحقق منه، v: صياغة المخالفة في الواقعة، k: المادة المنطبقة (نظام|رقم المادة)
-const CHK_GEN = [
-  { r: "ترخيص المنشأة ساري المفعول", v: "تعمل المنشأة دون ترخيص ساري المفعول", k: "law-phi|4" },
-  { r: "النشاط والموقع مطابقان للترخيص", v: "تمارس المنشأة نشاطاً أو في موقع غير المرخص لها دون موافقة الوزارة", k: "law-phi|18" },
-  { r: "جميع الممارسين الصحيين مرخصون", v: "تشغّل المنشأة ممارسين صحيين دون ترخيص مزاولة مهنة", k: "law-phi|8" },
-  { r: "إيقاف من انتهى ترخيصه المهني حتى التجديد", v: "لم توقف المنشأة ممارساً انتهى ترخيصه المهني عن العمل", k: "reg-phi|8" },
-  { r: "وجود مشرف فني متخصص متفرغ", v: "لا يوجد في المنشأة مشرف فني متخصص متفرغ تفرغاً كاملاً", k: "law-phi|2" },
-  { r: "الأسعار معتمدة ومعلنة في مكان بارز", v: "أسعار الخدمات غير معلنة في مكان بارز أو غير معتمدة", k: "law-phi|7" },
-  { r: "نظام التخلص من النفايات الطبية ومكافحة العدوى", v: "لا يوجد لدى المنشأة نظام للتخلص من النفايات الطبية ونظام لمكافحة العدوى", k: "reg-phi|3" },
-  { r: "الإعلانات والدعاية وفق الضوابط", v: "تنشر المنشأة دعاية تتعارض مع أخلاق المهنة وضوابط المحتوى الإعلاني", k: "law-phi|31" },
-  { r: "عدم احتجاز الأوراق الثبوتية أو المرضى مقابل المستحقات", v: "تحتجز المنشأة الأوراق الثبوتية أو المرضى مقابل مستحقات مالية", k: "reg-phi|30" },
-  { r: "التبليغ عن الأمراض المعدية فور تشخيصها", v: "لم تبلغ المنشأة الجهة الصحية المختصة عن حالة مرض معدٍ", k: "law-phi|12" },
-];
-const CHK = [
-  { id: "clinic", t: "مجمع طبي أو عيادة", ic: "🏥", items: [...CHK_GEN,
-    { r: "الأدوية والوسائل الإسعافية متوفرة", v: "لا تتوفر الأدوية والوسائل الإسعافية المحددة في اللائحة", k: "law-phi|13" },
-    { r: "ممرض أو ممرضة لكل عيادة", v: "لم يُخصص ممرض أو ممرضة لكل عيادة", k: "law-phi|14" },
-    { r: "استشاري في كل تخصص رئيس مرخص (للمجمعات)", v: "لا يوجد استشاري في أحد التخصصات الرئيسة المرخص بها", k: "law-phi|14" }] },
-  { id: "hosp", t: "مستشفى خاص", ic: "🏨", items: [...CHK_GEN,
-    { r: "استقبال الحالات الإسعافية دون مطالبة مالية مسبقة", v: "رفض المستشفى تقديم العلاج الإسعافي لحالة طارئة خطرة قبل الدفع", k: "law-phi|16" },
-    { r: "عدد الأسرة لا يقل عن الحد المقرر", v: "عدد الأسرة في المستشفى أقل من الحد المقرر نظاماً", k: "law-phi|9" },
-    { r: "غرف العزل وأسرة العناية المركزة والخدمات الإسعافية", v: "لا تتوفر في المستشفى غرف العزل أو أسرة العناية المركزة أو الخدمات الإسعافية اللازمة", k: "law-phi|11" },
-    { r: "صيدلية داخلية مستوفية للشروط", v: "لا توجد في المستشفى صيدلية داخلية مستوفية للشروط", k: "law-phi|11" },
-    { r: "الكوادر الطبية والتمريضية حسب السعة والتصنيف", v: "لا يوفر المستشفى العدد اللازم من الكوادر الطبية والتمريضية بحسب سعته", k: "law-phi|10" },
-    { r: "التبليغ عن الأحداث الجسيمة", v: "لم يبلغ المستشفى عن حدث صحي جسيم عبر آلية التبليغ المعتمدة", k: "reg-phi|12" },
-    { r: "سجل الحوادث المرورية والإصابات", v: "لا يحتفظ المستشفى بسجل للحوادث المرورية والإصابات", k: "law-phi|30" },
-    { r: "مكتبة طبية (ورقية أو إلكترونية)", v: "لا توجد في المستشفى مكتبة طبية", k: "law-phi|28" },
-    { r: "طبيب مناوب في الطوارئ على مدار الساعة", v: "لا يوجد في قسم الطوارئ طبيب على مدار الساعة حسب اشتراطات اللائحة", k: "reg-phi|11", h: "يجب توفير طبيب نائب في طب الطوارئ أو في أحد تخصصات المستشفى الرئيسية" },
-    { r: "غرفة عزل مكتملة التجهيزات في الطوارئ، وغرف عزل سالبة الضغط", v: "لا تتوفر في المستشفى غرف العزل المشترطة (غرفة عزل مكتملة في الطوارئ وغرف عزل سالبة الضغط)", k: "reg-phi|11", h: "غرفة عزل مكتملة التجهيزات" },
-    { r: "قسم تعقيم مزود بالأجهزة اللازمة (أو متعاقد عليه)", v: "لا يوجد في المستشفى قسم تعقيم مزود بالأجهزة التي تؤمن التعقيم بطريقة آمنة، ولا تعاقد مع شركة متخصصة", k: "reg-phi|11", h: "يجب أن يتوفر في المستشفى قسم خاص مزود بكافة الأجهزة التي تؤمن عملية التعقيم بطريقة آمنة" }] },
-  { id: "lab", t: "مختبر أو مركز أشعة", ic: "🔬", items: [...CHK_GEN,
-    { r: "يقدم الخدمة متخصصون مرخص لهم", v: "يقدم خدمات المختبر أو الأشعة أشخاص غير متخصصين أو غير مرخص لهم", k: "law-phi|15" },
-    { r: "الحد الأدنى من العاملين حسب نوع المختبر أو مركز الأشعة", v: "لا يتوفر الحد الأدنى من العاملين المشترط في اللائحة بحسب نوع المختبر أو مركز الأشعة", k: "reg-phi|15", h: "العاملون بالمختبر" },
-    { r: "المختبر مجهز بمعدات دقيقة وأجهزة فحص موثوقة النتائج", v: "لم يُجهَّز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها وفق المعايير الوطنية", k: "reg-phi|15", h: "تجهيز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها" },
-    { r: "مركز أو قسم الأشعة مجهز بالمعدات الدقيقة والأجهزة اللازمة", v: "لم يُجهَّز مركز أو قسم الأشعة بالمعدات الدقيقة والأجهزة اللازمة", k: "reg-phi|15", h: "تجهيز مراكز وأقسام الأشعة بالمعدات الدقيقة والأجهزة اللازمة" }] },
-  { id: "pharm", t: "صيدلية", ic: "💊", items: [
-    { r: "ترخيص الصيدلية ساري", v: "تعمل الصيدلية دون ترخيص", k: "law-pharm|2" },
-    { r: "الصيادلة والفنيون مرخصون", v: "تشغّل الصيدلية صيادلة أو فنيي صيدلة غير مرخص لهم", k: "law-pharm|10" },
-    { r: "الصيدلي المسؤول مدير لمنشأة واحدة فقط", v: "الصيدلي المسؤول مدير مسؤول في أكثر من منشأة صيدلية", k: "law-hp|23" },
-    { r: "عدم صرف الأدوية الوصفية دون وصفة", v: "تصرف الصيدلية أدوية دون وصفة طبية", k: "law-hp|23" },
-    { r: "مستندات تثبت مصدر الأدوية وكمياتها", v: "توجد في الصيدلية مستحضرات دون مستندات تثبت مصدر شرائها", k: "law-pharm|18" },
-    { r: "جميع المستحضرات مسجلة", v: "تتداول الصيدلية مستحضرات غير مسجلة", k: "law-pharm|19" },
-    { r: "المستحضرات مسعّرة في عبواتها المعتمدة", v: "تبيع الصيدلية مستحضرات قبل تسعيرها", k: "law-pharm|14" },
-    { r: "مدير الصيدلية صيدلي متفرغ مرخص", v: "لا يوجد للصيدلية مدير صيدلي متفرغ مرخص له بمزاولة المهنة", k: "law-pharm|3", h: "أن يكون مدير الصيدلية أو المنشأة أو المركز صيدلياً سعودياً متفرغاً" },
-    { r: "لا توجد مستحضرات منتهية الصلاحية معروضة أو مخزنة للبيع", v: "توجد في الصيدلية مستحضرات منتهية الصلاحية معروضة للبيع", k: "reg-pharm|18", h: "يحظر على المنشآت الصيدلية بيع أو شراء أي مستحضر صيدلاني أو عشبي منتهي الصلاحية" },
-    { r: "الالتزام بجدول المناوبات وملصق أوقاتها على الباب", v: "لم تلتزم الصيدلية بجدول المناوبات أو لم تضع ملصقاً على بابها يبين أوقات المناوبة", k: "reg-pharm|3", h: "يجب على الصيدليات التقيد بجدول المناوبات ليلاً" }] },
-];
-const CK = { type: null, bad: new Set() };
-try { const o = JSON.parse(sessionStorage.getItem("sanad-chk") || "null"); if (o) { CK.type = o.type; CK.bad = new Set(o.bad); } } catch {}
-const ckSave = () => { try { sessionStorage.setItem("sanad-chk", JSON.stringify({ type: CK.type, bad: [...CK.bad] })); } catch {} };
+/* ---------------- قائمة الزيارة: بنود الفحص حسب أقسام المنشأة، وأمام كل بند مادته ---------------- */
+// البيانات في chkdata.js: [نص البند، "المرجع|الرقم"، عبارة حرفية من نص المادة]
+const CK = { sec: null, q: "" };
+try { const o = JSON.parse(sessionStorage.getItem("sanad-chk") || "null"); if (o) { CK.sec = CHK_SEC.some((s) => s.id === o.sec) ? o.sec : null; CK.q = o.q || ""; } } catch {}
+const ckSave = () => { try { sessionStorage.setItem("sanad-chk", JSON.stringify({ sec: CK.sec, q: CK.q })); } catch {} };
+const ckWs = (s) => String(s).replace(/[​-‏ـ]/g, "").replace(/\s+/g, " ");
+// المادة المقصودة: الرقم وحده قد يتكرر في المرفقات (الصفحة)، فالعبارة الحرفية تحدد الموضع
+function chkArt(k, f) {
+  if (!f) return qzArt(k);
+  const [d, n] = String(k).split("|"), w = ckWs(f);
+  return state.articles.find((a) => a.docId === d && String(a.num) === n && ckWs(a.text).includes(w)) || qzArt(k);
+}
+const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").toLowerCase();
+// اسم مختصر للمرجع يتسع في زر المادة أمام البند
+const CK_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
+const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
+function chkItem(it, si, i, tag) {
+  const [r, k, f] = it, a = chkArt(k, f);
+  const lbl = a ? (a.page ? `ص ${a.num}` : /^\d+$/.test(String(a.num)) ? `م ${a.num}` : articleLabel(a)) : "";
+  const full = a ? `${articleLabel(a)} — ${state.docs.get(a.docId)?.title || ""}` : "";
+  return `<div class="chk-it">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
+}
 function chkOpen() {
-  if (!CK.type && !CK.bad.size && FAC_CHK[$("#fac-type").value]) { CK.type = FAC_CHK[$("#fac-type").value]; ckSave(); }
+  if (!CK.sec && !CK.q && FAC_CHK[$("#fac-type").value]) { CK.sec = FAC_CHK[$("#fac-type").value]; ckSave(); }
   chkDraw(); if (!$("#chk").open) $("#chk").showModal(); }
 function chkDraw() {
-  const T = CHK.find((x) => x.id === CK.type);
-  if (!T) {
-    $("#chk-prog").textContent = "";
-    $("#chk-body").innerHTML = `<p class="qz-lead">اختر نوع المنشأة، ثم مرّ على البنود أثناء الزيارة. اضغط على البند المخالف، وفي النهاية يُكيَّف لك مباشرة بالمواد المنطبقة.</p>
-      <div class="chk-types">${CHK.map((x) => `<button type="button" data-type="${x.id}"><span>${x.ic}</span><b>${esc(x.t)}</b><small>${nW(x.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}</small></button>`).join("")}</div>`;
+  const S = CHK_SEC.find((x) => x.id === CK.sec);
+  const total = CHK_SEC.reduce((n, s) => n + s.items.length, 0);
+  if (!S) {
+    $("#chk-prog").textContent = nW(total, ["بند واحد", "بندان", "بنود", "بنداً", "بند"]);
+    $("#chk-body").innerHTML = `<input type="search" id="chk-q" class="chk-q" placeholder="ابحث في كل الأقسام… (مثلاً: عزل، ثلاجة، طفاية)" value="${esc(CK.q)}" autocomplete="off">
+      <div id="chk-res"></div>`;
+    chkRes();
     return;
   }
-  $("#chk-prog").textContent = `${T.ic} ${T.t}`;
-  const n = CK.bad.size;
-  $("#chk-body").innerHTML = `<p class="hint small chk-hint">اضغط على البند إذا كان <b>مخالفاً</b>. وزر «المادة» يعرض نصها.</p>
-    <div class="chk-list">${T.items.map((it, i) => { const a = qzArt(it.k), on = CK.bad.has(i);
-      return `<div class="chk-it ${on ? "bad" : ""}" data-i="${i}"><button type="button" class="chk-tg" aria-pressed="${on}"><span class="chk-box">${on ? "✗" : ""}</span><span class="chk-t">${esc(it.r)}</span></button>${a ? `<button type="button" class="chk-art" data-k="${esc(it.k)}" data-h="${esc(it.h || it.v)}">المادة</button>` : ""}</div>`; }).join("")}</div>
-    <div class="chk-foot"><button type="button" id="chk-go" class="primary" ${n ? "" : "disabled"}>كيّف المخالفات${n ? ` (${n})` : ""}</button>
-      <div class="row wrap"><button type="button" id="chk-back" class="link-btn">تغيير نوع المنشأة</button><button type="button" id="chk-clear" class="link-btn" ${n ? "" : "hidden"}>مسح التحديد</button></div></div>`;
+  $("#chk-prog").textContent = `${S.ic} ${S.t}`;
+  const si = CHK_SEC.indexOf(S);
+  $("#chk-body").innerHTML = `<button type="button" id="chk-back" class="link-btn chk-back">→ كل الأقسام</button>
+    <p class="hint small chk-hint">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])} — اضغط على المادة أمام البند لعرض نصها.</p>
+    <div class="chk-list">${S.items.map((it, i) => chkItem(it, si, i)).join("")}</div>`;
+  $("#chk-body").scrollTop = 0;
+}
+// شبكة الأقسام، أو نتائج البحث في كل البنود إذا كُتب شيء
+function chkRes() {
+  const box = $("#chk-res"); if (!box) return;
+  // «الثلاجه» تطابق «ثلاجة»، و«طفايه» تطابق «طفايات»
+  const ws = ckNorm(CK.q).split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/^(و?ال)(?=.{3})/, "").replace(/(?<=.{3})ه$/, ""));
+  if (!ws.length) {
+    box.innerHTML = `<p class="qz-lead">اختر القسم وتجيك بنود الفحص جاهزة، وأمام كل بند مادته.</p>
+      <div class="chk-types">${CHK_SEC.map((x) => `<button type="button" data-sec="${x.id}"><span>${x.ic}</span><b>${esc(x.t)}</b><small>${nW(x.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}</small></button>`).join("")}</div>`;
+    return;
+  }
+  const hits = [];
+  CHK_SEC.forEach((s, si) => { const st = ckNorm(s.t); s.items.forEach((it, i) => { const t = ckNorm(it[0]) + " " + st; if (ws.every((w) => t.includes(w))) hits.push(chkItem(it, si, i, `${s.ic} ${esc(s.t)}`)); }); });
+  box.innerHTML = hits.length ? `<p class="hint small chk-hint">${nW(hits.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])}</p><div class="chk-list">${hits.join("")}</div>`
+    : `<p class="hint">ما لقيت بنداً بهذي الكلمات. جرّب كلمة ثانية أو اسم القسم.</p>`;
 }
 $("#chk-open").addEventListener("click", chkOpen);
 $("#chk-close").addEventListener("click", () => $("#chk").close());
+$("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") { CK.q = e.target.value; ckSave(); chkRes(); } });
 $("#chk-body").addEventListener("click", (e) => {
-  const ty = e.target.closest("[data-type]"); if (ty) { CK.type = ty.dataset.type; CK.bad.clear(); ckSave(); return chkDraw(); }
-  if (e.target.id === "chk-back") { CK.type = null; CK.bad.clear(); ckSave(); return chkDraw(); }
-  if (e.target.id === "chk-clear") { CK.bad.clear(); ckSave(); return chkDraw(); }
-  const ar = e.target.closest(".chk-art"); if (ar) return openArticle(qzArt(ar.dataset.k), null, [], ar.dataset.h, ar.dataset.h);
-  const tg = e.target.closest(".chk-it"); if (tg && e.target.closest(".chk-tg")) { const i = +tg.dataset.i; CK.bad.has(i) ? CK.bad.delete(i) : CK.bad.add(i); ckSave(); return chkDraw(); }
-  if (e.target.id === "chk-go") chkToTayyeef();
+  const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
+  if (e.target.closest("#chk-back")) { CK.sec = null; ckSave(); return chkDraw(); }
+  const ar = e.target.closest(".chk-art"); if (ar) { const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || ""); return chkMark(f); }
 });
-// يحدّد في نتائج التكييف هذه المواد وحدها ويقدّمها أول القائمة (من قائمة الزيارة والحقيبة)
+// إن لم يُظلَّل شاهد (المرفقات تُعرض صفحتها كاملة) تُظلَّل عبارة البند الحرفية ويُمرَّر إليها
+function chkMark(f) {
+  const box = $("#art-text"); if (!f || !box) return;
+  const w = ckWs(f).trim(), head = w.slice(0, 30);
+  if ([...box.querySelectorAll("mark")].some((m) => ckWs(m.textContent).includes(head))) return;
+  // الشاهد المختار تلقائياً ليس عبارة البند: يُستبدل بها
+  box.querySelectorAll("mark").forEach((m) => m.replaceWith(...m.childNodes));
+  $("#art-key").hidden = true;
+  const enc = (x) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const re = new RegExp(w.split(" ").map((x) => [...x].map((c) => enc(c).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\u0640*")).join("[\\s\\u200b-\\u200f\\u0640]+"));
+  const h = box.innerHTML, m = h.match(re); if (!m) return;
+  box.innerHTML = h.slice(0, m.index) + "<mark>" + m[0] + "</mark>" + h.slice(m.index + m[0].length);
+  const mk = box.querySelector("mark"); requestAnimationFrame(() => { box.scrollTop = Math.max(0, mk.offsetTop - box.offsetTop - 40); });
+}
+// يحدّد في نتائج التكييف هذه المواد وحدها ويقدّمها أول القائمة (من الحقيبة)
 function selectOnly(keys) {
   const arts = keys.map(qzArt).filter(Boolean);
   for (const r of state.results) r.on = false;
@@ -2641,18 +2641,6 @@ function selectOnly(keys) {
     r.on = true; r.pinned = true; state.results.unshift(r);
   }
   renderResults();
-}
-function chkToTayyeef() {
-  const T = CHK.find((x) => x.id === CK.type); if (!T || !CK.bad.size) return;
-  const its = [...CK.bad].sort((a, b) => a - b).map((i) => T.items[i]);
-  const fac = $("#ty-fac").value.trim();
-  $("#facts").value = `أثناء الجولة التفتيشية على ${fac ? "«" + fac + "» (" + T.t + ")" : T.t} تبيّن ما يلي:\n` + its.map((x, i) => `${i + 1}- ${x.v}.`).join("\n");
-  $("#chk").close();
-  show("tayyeef");
-  $("#btn-search").click();
-  // المواد المرتبطة بالبنود تُحدَّد وتُقدَّم أولاً، وما سواها يبقى للاختيار
-  selectOnly([...new Set(its.map((x) => x.k))]);
-  toast("حُدّدت مواد البنود المخالفة — راجعها ثم أنشئ المذكرة", 4500);
 }
 
 /* ---------------- صور المخالفة (الأدلة) ---------------- */
@@ -2716,7 +2704,7 @@ $("#ty-fac-note").addEventListener("click", async (e) => {
 /* ---------------- بيانات المنشأة والمنشآت المحفوظة ---------------- */
 const FAC_F = { name: "#ty-fac", type: "#fac-type", lic: "#fac-lic", exp: "#fac-exp", city: "#fac-city", sup: "#fac-sup", visit: "#fac-visit" };
 const FAC_IC = { "مستشفى": "🏨", "مختبر": "🔬", "مركز أشعة": "🩻", "صيدلية": "💊", "مركز مساند": "🩺" };
-const FAC_CHK = { "مجمع طبي": "clinic", "عيادة": "clinic", "مركز مساند": "clinic", "مستشفى": "hosp", "مختبر": "lab", "مركز أشعة": "lab", "صيدلية": "pharm" };
+const FAC_CHK = { "مختبر": "lab", "مركز أشعة": "xray", "صيدلية": "pharm" };
 let FACS = [];
 const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
 const facLabel = (f) => f.name || (f.lic ? "ترخيص " + f.lic : "");
