@@ -6,7 +6,7 @@ import { classify, pinsFor, CATEGORIES } from "./classify.js";
 import { annexesFor } from "./annexmap.js";
 import { dialect } from "./dialect.js";
 import { SCENES, TR_GUIDE } from "./train.js";
-import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter } from "./chat.js";
+import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter, intent } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.31";
@@ -39,6 +39,10 @@ function dlgSync() {
   });
 }
 // أيقونة المشاركة المتعارف عليها (ثلاث نقاط موصولة)
+// تمييز العدد بالعربية: w = [مفرد ١، مثنى ٢، جمع ٣–١٠، مفرد منصوب ١١–٩٩، مفرد ١٠٠ وما فوق]
+function nW(n, w, num = String) { n = Number(n) || 0; const m = n % 100;
+  if (n === 1) return w[0]; if (n === 2) return w[1];
+  return `${num(n)} ${m >= 3 && m <= 10 ? w[2] : m >= 11 ? w[3] : w[4]}`; }
 const SHARE_IC = '<svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -276,7 +280,7 @@ async function loadBundled(force = false) {
 
 function renderLibrary() {
   const docs = [...state.docs.values()].sort((a, b) => a.title.localeCompare(b.title, "ar"));
-  $("#lib-stats").textContent = `${docs.length} نظام/لائحة · ${state.articles.length} مادة`;
+  $("#lib-stats").textContent = `${docs.length} نظام/لائحة · ${nW(state.articles.length, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"])}`;
   const box = $("#docs");
   if (!docs.length) { box.innerHTML = `<p class="hint">لا توجد أنظمة بعد. أضفها من الأسفل.</p>`; return; }
   box.innerHTML = docs.map((d) => `
@@ -494,7 +498,7 @@ function runSearch(q, append = false, limit = 30) {
     const add = found.filter((r) => !have.has(r.article.id)).slice(0, 10).map((r, i) => ({ ...r, on: i < 3 }));
     // ما يُضاف من البحث الإضافي يظهر أولاً حتى لا يضيع أسفل القائمة
     state.results = state.results.filter((r) => r.pinned).concat(add, state.results.filter((r) => !r.pinned));
-    toast(add.length ? `أُضيفت ${add.length} نتيجة` : "لا نتائج جديدة");
+    toast(add.length ? `أُضيفت ${nW(add.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])}` : "لا نتائج جديدة");
   }
   renderResults();
 }
@@ -525,7 +529,7 @@ $("#btn-more").addEventListener("click", () => {
   runSearch(state.lastQ, false, (state.limit || 30) + 30);
   state.results.forEach((r) => { if (keep.has(r.article.id)) r.on = keep.get(r.article.id); else r.on = false; });
   renderResults();
-  toast(state.results.length > n ? `أُضيفت ${state.results.length - n} نتيجة (غير محددة)` : "لا توجد نتائج أخرى");
+  toast(state.results.length > n ? `أُضيفت ${nW(state.results.length - n, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])} (غير محددة)` : "لا توجد نتائج أخرى");
 });
 $("#btn-extra").addEventListener("click", () => { const q = $("#extra-q").value.trim(); if (q) runSearch(q, true); });
 $("#extra-q").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#btn-extra").click(); });
@@ -551,7 +555,7 @@ function scopeNote() {
 function renderResults() {
   const box = $("#results");
   const sel = state.results.filter((r) => r.on).length;
-  $("#results-meta").textContent = `${state.results.length} نتيجة · المحدد ${sel}`;
+  $("#results-meta").textContent = `${nW(state.results.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])} · المحدد ${sel}`;
   scopeNote();
   $("#btn-more").hidden = !state.results.length;
   if (!state.results.length) { box.innerHTML = `<p class="hint">لا توجد مواد مطابقة. جرّب كلمات أخرى أو صياغة أبسط.</p>`; return; }
@@ -575,7 +579,7 @@ $("#results").addEventListener("click", (e) => {
   r.on = e.target.matches("input") ? e.target.checked : !r.on;
   card.classList.toggle("on", r.on);
   card.querySelector("input").checked = r.on;
-  $("#results-meta").textContent = `${state.results.length} نتيجة · المحدد ${state.results.filter((x) => x.on).length}`;
+  $("#results-meta").textContent = `${nW(state.results.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])} · المحدد ${state.results.filter((x) => x.on).length}`;
 });
 
 function selectedRefs() {
@@ -1770,7 +1774,7 @@ async function renderHistory() {
   const box = $("#history");
   if (!items.length) { box.innerHTML = `<p class="hint">لا توجد مذكرات محفوظة.</p>`; return; }
   box.innerHTML = items.map((h) => `<div class="hist" data-id="${esc(h.id)}">
-    <div><div class="t">${esc((h.facts || "").slice(0, 140))}</div><div class="muted small">${h.fac ? "🏥 " + esc(h.fac) + " · " : ""}${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${h.refs.length} مادة</div></div>
+    <div><div class="t">${esc((h.facts || "").slice(0, 140))}</div><div class="muted small">${h.fac ? "🏥 " + esc(h.fac) + " · " : ""}${new Date(h.createdAt).toLocaleString("ar-SA")} · ${h.mode === "ai" ? "ذكاء اصطناعي" : "قالب"} · ${nW(h.refs.length, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"])}</div></div>
     <div class="acts row" style="margin:0"><button data-act="open">فتح</button><button data-act="dup">نسخ كمذكرة جديدة</button><button data-act="del">حذف</button></div></div>`).join("");
 }
 $("#history").addEventListener("click", async (e) => {
@@ -2198,8 +2202,8 @@ async function lockDigit(k) {
   const pin = LOCK.buf; await new Promise((r) => setTimeout(r, 120));
   const ok = async () => (await pinHash(pin)) === localStorage.getItem("sanad-pin");
   if (LOCK.mode === "unlock") {
-    const w = pinWait(); if (w) { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = `محاولات كثيرة — انتظر ${w} ثانية`; return; }
-    if (await ok()) { localStorage.removeItem("sanad-pin-try"); lockClose(); } else { pinFail(); LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = pinWait() ? `محاولات كثيرة — انتظر ${pinWait()} ثانية` : "الرمز غير صحيح"; }
+    const w = pinWait(); if (w) { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = `محاولات كثيرة — انتظر ${nW(w, ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}`; return; }
+    if (await ok()) { localStorage.removeItem("sanad-pin-try"); lockClose(); } else { pinFail(); LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = pinWait() ? `محاولات كثيرة — انتظر ${nW(pinWait(), ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}` : "الرمز غير صحيح"; }
     return;
   }
   if (LOCK.mode === "recverify") { if (await ok()) recSetup(true); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
@@ -2279,7 +2283,7 @@ function recForgot(tab) {
   const inp = $("#rec-in"); inp?.focus();
   inp?.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#rec-go").click(); });
   if ($("#rec-go")) $("#rec-go").onclick = async () => {
-    const w = recWait(); if (w) return ($("#rec-err").textContent = `محاولات كثيرة — انتظر ${w} ثانية`);
+    const w = recWait(); if (w) return ($("#rec-err").textContent = `محاولات كثيرة — انتظر ${nW(w, ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}`);
     const good = tab === "code" ? (await recHash("rec", recNormCode(inp.value))) === localStorage.getItem("sanad-rec")
       : (await recHash("ans", recNormAns(inp.value))) === localStorage.getItem("sanad-sa");
     if (!good) { recFail(); $("#rec-err").textContent = tab === "code" ? "رمز الاسترجاع غير صحيح" : "الجواب غير صحيح"; return; }
@@ -2437,7 +2441,7 @@ function quizStart() {
 }
 function qzAvail() {
   const st = qzStore(), n = qzPool(st.lv, st).length, want = +st.n || n;
-  $("#qz-avail").textContent = `المتاح في هذا المستوى: ${n} سؤال` + (want > n ? ` — ستكون الجولة ${n} سؤالاً` : "");
+  $("#qz-avail").textContent = `المتاح في هذا المستوى: ${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"])}` + (want > n ? ` — ستكون الجولة ${nW(n, ["سؤالاً واحداً", "سؤالين", "أسئلة", "سؤالاً", "سؤال"])}` : "");
 }
 function quizBegin() {
   const st = qzStore(), pool = qzPool(st.lv, st);
@@ -2574,9 +2578,15 @@ const CHK = [
     { r: "الكوادر الطبية والتمريضية حسب السعة والتصنيف", v: "لا يوفر المستشفى العدد اللازم من الكوادر الطبية والتمريضية بحسب سعته", k: "law-phi|10" },
     { r: "التبليغ عن الأحداث الجسيمة", v: "لم يبلغ المستشفى عن حدث صحي جسيم عبر آلية التبليغ المعتمدة", k: "reg-phi|12" },
     { r: "سجل الحوادث المرورية والإصابات", v: "لا يحتفظ المستشفى بسجل للحوادث المرورية والإصابات", k: "law-phi|30" },
-    { r: "مكتبة طبية (ورقية أو إلكترونية)", v: "لا توجد في المستشفى مكتبة طبية", k: "law-phi|28" }] },
+    { r: "مكتبة طبية (ورقية أو إلكترونية)", v: "لا توجد في المستشفى مكتبة طبية", k: "law-phi|28" },
+    { r: "طبيب مناوب في الطوارئ على مدار الساعة", v: "لا يوجد في قسم الطوارئ طبيب على مدار الساعة حسب اشتراطات اللائحة", k: "reg-phi|11", h: "يجب توفير طبيب نائب في طب الطوارئ أو في أحد تخصصات المستشفى الرئيسية" },
+    { r: "غرفة عزل مكتملة التجهيزات في الطوارئ، وغرف عزل سالبة الضغط", v: "لا تتوفر في المستشفى غرف العزل المشترطة (غرفة عزل مكتملة في الطوارئ وغرف عزل سالبة الضغط)", k: "reg-phi|11", h: "غرفة عزل مكتملة التجهيزات" },
+    { r: "قسم تعقيم مزود بالأجهزة اللازمة (أو متعاقد عليه)", v: "لا يوجد في المستشفى قسم تعقيم مزود بالأجهزة التي تؤمن التعقيم بطريقة آمنة، ولا تعاقد مع شركة متخصصة", k: "reg-phi|11", h: "يجب أن يتوفر في المستشفى قسم خاص مزود بكافة الأجهزة التي تؤمن عملية التعقيم بطريقة آمنة" }] },
   { id: "lab", t: "مختبر أو مركز أشعة", ic: "🔬", items: [...CHK_GEN,
-    { r: "يقدم الخدمة متخصصون مرخص لهم", v: "يقدم خدمات المختبر أو الأشعة أشخاص غير متخصصين أو غير مرخص لهم", k: "law-phi|15" }] },
+    { r: "يقدم الخدمة متخصصون مرخص لهم", v: "يقدم خدمات المختبر أو الأشعة أشخاص غير متخصصين أو غير مرخص لهم", k: "law-phi|15" },
+    { r: "الحد الأدنى من العاملين حسب نوع المختبر أو مركز الأشعة", v: "لا يتوفر الحد الأدنى من العاملين المشترط في اللائحة بحسب نوع المختبر أو مركز الأشعة", k: "reg-phi|15", h: "العاملون بالمختبر" },
+    { r: "المختبر مجهز بمعدات دقيقة وأجهزة فحص موثوقة النتائج", v: "لم يُجهَّز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها وفق المعايير الوطنية", k: "reg-phi|15", h: "تجهيز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها" },
+    { r: "مركز أو قسم الأشعة مجهز بالمعدات الدقيقة والأجهزة اللازمة", v: "لم يُجهَّز مركز أو قسم الأشعة بالمعدات الدقيقة والأجهزة اللازمة", k: "reg-phi|15", h: "تجهيز مراكز وأقسام الأشعة بالمعدات الدقيقة والأجهزة اللازمة" }] },
   { id: "pharm", t: "صيدلية", ic: "💊", items: [
     { r: "ترخيص الصيدلية ساري", v: "تعمل الصيدلية دون ترخيص", k: "law-pharm|2" },
     { r: "الصيادلة والفنيون مرخصون", v: "تشغّل الصيدلية صيادلة أو فنيي صيدلة غير مرخص لهم", k: "law-pharm|10" },
@@ -2584,7 +2594,9 @@ const CHK = [
     { r: "عدم صرف الأدوية الوصفية دون وصفة", v: "تصرف الصيدلية أدوية دون وصفة طبية", k: "law-hp|23" },
     { r: "مستندات تثبت مصدر الأدوية وكمياتها", v: "توجد في الصيدلية مستحضرات دون مستندات تثبت مصدر شرائها", k: "law-pharm|18" },
     { r: "جميع المستحضرات مسجلة", v: "تتداول الصيدلية مستحضرات غير مسجلة", k: "law-pharm|19" },
-    { r: "المستحضرات مسعّرة في عبواتها المعتمدة", v: "تبيع الصيدلية مستحضرات قبل تسعيرها", k: "law-pharm|14" }] },
+    { r: "المستحضرات مسعّرة في عبواتها المعتمدة", v: "تبيع الصيدلية مستحضرات قبل تسعيرها", k: "law-pharm|14" },
+    { r: "مدير الصيدلية صيدلي متفرغ مرخص", v: "لا يوجد للصيدلية مدير صيدلي متفرغ مرخص له بمزاولة المهنة", k: "law-pharm|3", h: "أن يكون مدير الصيدلية أو المنشأة أو المركز صيدلياً سعودياً متفرغاً" },
+    { r: "الالتزام بجدول المناوبات وملصق أوقاتها على الباب", v: "لم تلتزم الصيدلية بجدول المناوبات أو لم تضع ملصقاً على بابها يبين أوقات المناوبة", k: "reg-pharm|3", h: "يجب على الصيدليات التقيد بجدول المناوبات ليلاً" }] },
 ];
 const CK = { type: null, bad: new Set() };
 try { const o = JSON.parse(sessionStorage.getItem("sanad-chk") || "null"); if (o) { CK.type = o.type; CK.bad = new Set(o.bad); } } catch {}
@@ -2597,14 +2609,14 @@ function chkDraw() {
   if (!T) {
     $("#chk-prog").textContent = "";
     $("#chk-body").innerHTML = `<p class="qz-lead">اختر نوع المنشأة، ثم مرّ على البنود أثناء الزيارة. اضغط على البند المخالف، وفي النهاية يُكيَّف لك مباشرة بالمواد المنطبقة.</p>
-      <div class="chk-types">${CHK.map((x) => `<button type="button" data-type="${x.id}"><span>${x.ic}</span><b>${esc(x.t)}</b><small>${x.items.length} بنداً</small></button>`).join("")}</div>`;
+      <div class="chk-types">${CHK.map((x) => `<button type="button" data-type="${x.id}"><span>${x.ic}</span><b>${esc(x.t)}</b><small>${nW(x.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}</small></button>`).join("")}</div>`;
     return;
   }
   $("#chk-prog").textContent = `${T.ic} ${T.t}`;
   const n = CK.bad.size;
   $("#chk-body").innerHTML = `<p class="hint small chk-hint">اضغط على البند إذا كان <b>مخالفاً</b>. وزر «المادة» يعرض نصها.</p>
     <div class="chk-list">${T.items.map((it, i) => { const a = qzArt(it.k), on = CK.bad.has(i);
-      return `<div class="chk-it ${on ? "bad" : ""}" data-i="${i}"><button type="button" class="chk-tg" aria-pressed="${on}"><span class="chk-box">${on ? "✗" : ""}</span><span class="chk-t">${esc(it.r)}</span></button>${a ? `<button type="button" class="chk-art" data-k="${esc(it.k)}">المادة</button>` : ""}</div>`; }).join("")}</div>
+      return `<div class="chk-it ${on ? "bad" : ""}" data-i="${i}"><button type="button" class="chk-tg" aria-pressed="${on}"><span class="chk-box">${on ? "✗" : ""}</span><span class="chk-t">${esc(it.r)}</span></button>${a ? `<button type="button" class="chk-art" data-k="${esc(it.k)}" data-h="${esc(it.h || it.v)}">المادة</button>` : ""}</div>`; }).join("")}</div>
     <div class="chk-foot"><button type="button" id="chk-go" class="primary" ${n ? "" : "disabled"}>كيّف المخالفات${n ? ` (${n})` : ""}</button>
       <div class="row wrap"><button type="button" id="chk-back" class="link-btn">تغيير نوع المنشأة</button><button type="button" id="chk-clear" class="link-btn" ${n ? "" : "hidden"}>مسح التحديد</button></div></div>`;
 }
@@ -2614,7 +2626,7 @@ $("#chk-body").addEventListener("click", (e) => {
   const ty = e.target.closest("[data-type]"); if (ty) { CK.type = ty.dataset.type; CK.bad.clear(); ckSave(); return chkDraw(); }
   if (e.target.id === "chk-back") { CK.type = null; CK.bad.clear(); ckSave(); return chkDraw(); }
   if (e.target.id === "chk-clear") { CK.bad.clear(); ckSave(); return chkDraw(); }
-  const ar = e.target.closest(".chk-art"); if (ar) return openArticle(qzArt(ar.dataset.k));
+  const ar = e.target.closest(".chk-art"); if (ar) return openArticle(qzArt(ar.dataset.k), null, [], ar.dataset.h, ar.dataset.h);
   const tg = e.target.closest(".chk-it"); if (tg && e.target.closest(".chk-tg")) { const i = +tg.dataset.i; CK.bad.has(i) ? CK.bad.delete(i) : CK.bad.add(i); ckSave(); return chkDraw(); }
   if (e.target.id === "chk-go") chkToTayyeef();
 });
@@ -2814,7 +2826,7 @@ function bkRemindUi() {
   const snooze = +LS.get("sanad-bk-snooze", 0);
   const due = every && Date.now() - (last || +LS.get("sanad-bk-since", Date.now())) >= every * 864e5 && Date.now() > snooze;
   $("#bk-remind").hidden = !due;
-  if (due) $("#bk-remind-sub").textContent = last ? `آخر نسخة قبل ${Math.floor((Date.now() - last) / 864e5)} يوماً — صدّر نسخة جديدة` : "لم تُصدِّر نسخة بعد — احفظ نسخة من محفوظاتك";
+  if (due) $("#bk-remind-sub").textContent = last ? `آخر نسخة قبل ${nW(Math.floor((Date.now() - last) / 864e5), ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} — صدّر نسخة جديدة` : "لم تُصدِّر نسخة بعد — احفظ نسخة من محفوظاتك";
 }
 $("#bk-every").addEventListener("change", (e) => {
   LS.set("sanad-bk-every", +e.target.value); LS.set("sanad-bk-since", Date.now()); bkRemindUi();
@@ -3322,9 +3334,9 @@ function camRender() {
   if (!p) { box.innerHTML = `<div class="cam-st warn">لم أفهم التاريخ — اكتبه بالشكل 1447/05/20</div>`; return; }
   if (p.cal !== CAM.cal) { CAM.cal = p.cal; for (const b of document.querySelectorAll("#cam-cal button")) b.classList.toggle("on", b.dataset.v === CAM.cal); }
   const left = daysLeft(p), sfx = p.cal === "h" ? "هـ" : "م", date = `${p.y}/${String(p.mo).padStart(2, "0")}/${String(p.d).padStart(2, "0")}${sfx}`;
-  const st = left < 0 ? { c: "bad", t: "منتهي", s: `انتهى في ${date} — منذ ${-left} يوماً تقريباً` }
-    : left <= 90 ? { c: "warn", t: "ساري — قارب الانتهاء", s: `ينتهي في ${date} — باقي ${left} يوماً${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
-    : { c: "ok", t: "ساري", s: `ينتهي في ${date} — باقي ${left} يوماً` };
+  const st = left < 0 ? { c: "bad", t: "منتهي", s: `انتهى في ${date} — منذ ${nW(-left, ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} تقريباً` }
+    : left <= 90 ? { c: "warn", t: "ساري — قارب الانتهاء", s: `ينتهي في ${date} — باقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
+    : { c: "ok", t: "ساري", s: `ينتهي في ${date} — باقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}` };
   const arts = CAM_ARTS[CAM.kind].map((k) => qzArt(k)).filter(Boolean);
   box.innerHTML = `<div class="cam-st ${st.c}"><b>${st.t}</b><span>${esc(st.s)}</span>${$("#cam-no").value.trim() ? `<small>رقم الترخيص: ${esc($("#cam-no").value.trim())}</small>` : ""}</div>
     ${left < 0 || left <= 90 ? `<div class="cam-arts">${arts.map((a) => `<button type="button" class="cam-art" data-k="${a.docId}|${a.num}">${esc(articleLabel(a))} — ${esc(shortTitle(state.docs.get(a.docId)?.title || ""))}</button>`).join("")}</div>` : ""}
@@ -3468,6 +3480,9 @@ function chSend(raw) {
   if (!state.articles.length) return chAdd("bot", "المكتبة ما تحمّلت للحين، لحظات وأرجع لك ⏳");
   const g = guard(text); if (g) return chAdd("bot", chText(g));
   const am = ambiguous(text); if (am) return chAdd("bot", chText(am.reply), am.chips);
+  // واقعة معروفة بلهجة المفتش ← حالتها المدققة مباشرة (قبل البحث بالكلمات)
+  const fx0 = CH_FIX[text.replace(/[ًٌٍَُِّْـ]/g, "")], it0 = fx0 ? null : intent(text);
+  if (it0 && !articleRef(text)) { CH.q = text; return chMenu(it0, "فهمت قصدك:"); }
   let k = follow(text), tk = talk(text);
   if (tk?.act) k = null; else if (k) tk = null;
   if (tk) { chAdd("bot", chText(tk.reply), tk.chips); if (tk.act) setTimeout(() => { $("#chat").close(); CH_OPEN[tk.act]?.(); }, 650); return; }
@@ -3503,6 +3518,20 @@ const CH_FIX = {
 const CH_X = {
   nopharm: { q: "صيدلية بدون صيدلي", d: "مدير الصيدلية صيدلي متفرغ مرخص، ويُمنع تشغيلها بعد ستين يوماً من ترك المدير دون تعيين مدير صيدلي.",
     r: [{ k: "law-pharm|3", f: "أن يكون مدير الصيدلية أو المنشأة أو المركز صيدلياً سعودياً متفرغاً" }, { k: "reg-pharm|10", f: "في حال عدم وجود مدير صيدلي" }, { k: "law-pharm|37", f: "" }] },
+  pharmlic: { q: "صيدلية تعمل دون ترخيص ساري", d: "لا تُفتح الصيدلية إلا بترخيص من الوزارة باسم مالكها، ويُقدَّم طلب التجديد قبل انتهاء الترخيص بثلاثة أشهر على الأقل.",
+    r: [{ k: "law-pharm|2", f: "لا يسمح بفتح منشأة صيدلية إلا بعد الحصول على الترخيص اللازم" }, { k: "reg-pharm|7", f: "التقدم بطلب تجديد الترخيص الممنوح له قبل انتهاء مدته بثلاثة أشهر على الأقل" }, { k: "law-pharm|37", f: "" }] },
+  title: { q: "لقب علمي أو تخصص لم يحصل عليه الممارس", d: "لا يكتب الممارس على اللوحات أو البطاقات أو الوصفات أو الإعلانات لقباً علمياً أو تخصصاً لم يحصل عليه، وعقوبتها في المادة 29.",
+    r: [{ k: "law-hp|10", f: "يحظر على الممارس الصحي أن يسجل على اللوحات" }, { k: "law-hp|29", f: "يعاقب بغرامة لا تزيد على خمسين ألف ريال" }] },
+  abort: { q: "إجهاض دون ضرورة أو دون قرار لجنة طبية", d: "الإجهاض محظور إلا لإنقاذ حياة الحامل، أو قبل أربعة أشهر إذا ثبت ضرر جسيم على صحة الأم بقرار لجنة طبية. ومخالفة المادة 22 عقوبتها في المادة 28.",
+    r: [{ k: "law-hp|22", f: "يحظر على الطبيب إجهاض أي امرأة حامل" }, { k: "law-hp|28", f: "(الثانية والعشرين)" }] },
+  insur: { q: "طبيب دون تأمين ضد الأخطاء المهنية", d: "التأمين التعاوني ضد الأخطاء المهنية إلزامي على الأطباء وأطباء الأسنان في المؤسسات العامة والخاصة. ولا نص عقوبة خاص بها، فتسري المادة 30.",
+    r: [{ k: "law-hp|41", f: "يكون الاشتراك في التأمين التعاوني ضد الأخطاء المهنية الطبية إلزامياً" }, { k: "law-hp|30", f: "لم يرد نص خاص" }] },
+  labstaff: { q: "مختبر أو مركز أشعة دون الكادر المشترط", d: "خدمات المختبر والأشعة يقدمها متخصصون مرخص لهم، واللائحة تحدد الحد الأدنى من العاملين بحسب نوع المختبر أو مركز الأشعة.",
+    r: [{ k: "law-phi|15", f: "متخصصون في المهنة مرخص لهم بذلك" }, { k: "reg-phi|15", f: "العاملون بالمختبر" }, { k: "reg-phi|15", f: "العاملون في مراكز وأقسام الأشعة" }] },
+  labeq: { q: "تجهيزات المختبر أو الأشعة غير مستوفية", d: "يُجهَّز المختبر بمعدات دقيقة وأجهزة فحص موثوق بدقة نتائجها ومعترف بها من الهيئات المختصة، ومراكز الأشعة بالمعدات الدقيقة والأجهزة اللازمة.",
+    r: [{ k: "reg-phi|15", f: "تجهيز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها" }, { k: "reg-phi|15", f: "تجهيز مراكز وأقسام الأشعة بالمعدات الدقيقة والأجهزة اللازمة" }] },
+  offers: { q: "عروض أو تخفيضات دون موافقة الوزارة", d: "لا تُجرى تخفيضات في أسعار الخدمات ولا تُقدَّم عروض ترويجية بأي وسيلة إعلانية إلا بعد موافقة الوزارة، ولا تُعدَّل الأسعار المعتمدة إلا بموافقتها.",
+    r: [{ k: "reg-phi|7", f: "لا يجوز إجراء تخفيضات في أسعار الخدمات أو تقديم العروض الترويجية" }, { k: "law-phi|7", f: "ولا يجوز تعديل هذه الأسعار إلا بعد موافقة الوزارة" }] },
 };
 const chBack = (m) => ({ t: "⬅️ رجوع", m, nav: true });
 // مقطع النص حول العبارة المدققة: من بداية جملتها إلى نهايتها
@@ -3519,7 +3548,7 @@ function chAround(text, f) {
   if (cutB) { const s = t.lastIndexOf(" ", b); if (s > i + f.length) b = s - 1; }
   return ((cutA ? "… " : "") + t.slice(a, b + 1).trim() + (cutB ? " …" : "")).replace(/\s+/g, " ").trim();
 }
-function chMenu(m) {
+function chMenu(m, intro) {
   const [k, x, y] = m.split(":");
   if (k === "main") return chAdd("bot", `<p>${esc(greeting())}</p><p>وش تبي أخدمك فيه؟ اختر وأوصّلك خطوة بخطوة:</p>`, [
     { t: "🔎 عندي سؤال عن مخالفة", m: "q" }, { t: "🧮 أبي أعرف الغرامة", m: "go:fines" }, { t: "⚖️ أبي أكتب مذكرة تكييف", m: "go:tayyeef" },
@@ -3548,14 +3577,14 @@ function chMenu(m) {
     const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
     CH.q = it.t; CH.list = list; CH.idx = 0;
-    return chArticle(list[0], it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذي الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة ثانية", m: "k:" + x, nav: true }, CH_HOME]);
+    return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذي الحالة", m: `w:${x}:${y}`, nav: true }, { t: "🔁 حالة ثانية", m: "k:" + x, nav: true }, CH_HOME]);
   }
   if (k === "x") {
     const c = CH_X[x]; if (!c) return chMenu("main");
     const list = c.r.map((r) => { const a = trArt(r.f ? r : r.k); if (!a) return null; const ex = r.f ? chAround(a.text, r.f) : null; return { a, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "ما لقيت المادة في المكتبة 🤔", [CH_HOME]);
     CH.q = c.q; CH.list = list; CH.idx = 0;
-    return chArticle(list[0], c.d, [CH_HOME]);
+    return chArticle(list[0], intro ? `${intro} «${c.q}»\n${c.d}` : c.d, [CH_HOME]);
   }
   if (k === "w") {
     const it = KIT[+x]?.items[+y]; if (!it) return;
@@ -3627,7 +3656,7 @@ const ASK = [
     { q: "ما الإجراء المتبع مع المستحضرات المنتهية أو الموقوف تداولها؟", a: "عزلها عن المعروض وإتلافها عن طريق شركة متخصصة مرخصة.", ks: ["reg-pharm|27"], h: {"reg-pharm|27": "يتم إتلاف أي مستحضر صيدلاني يتم إيقاف تداوله عن طريق شركة متخصصة في التخلص من النفايات الطبية"}, v: "لم تُعزل المستحضرات المنتهية أو الموقوف تداولها ولم تُتلف بطريقة آمنة" }] },
   { id: "lab", t: "مختبر", ic: "🔬", items: [...ASK_GEN,
     { q: "من يجري التحاليل؟ وهل يمكن الاطلاع على مؤهلاتهم وتراخيصهم؟", a: "أخصائيو مختبر مرخصون ومتخصصون، وأخصائي مختبر كحد أدنى.", ks: ["law-phi|15", "reg-phi|15"], h: { "reg-phi|15": "العاملون بالمختبر يشترط توفر طبيب نائب مختبر أو أخصائي أول مختبر" }, v: "يجري التحاليل في المختبر أشخاص غير متخصصين أو غير مرخص لهم" },
-    { q: "ما برنامج ضبط الجودة للتحاليل؟ وأين سجلاته؟", a: "برنامج ضبط جودة داخلي وخارجي موثق، وتجهيزات معايرة وفق المعايير الوطنية.", ks: ["reg-phi|15"], h: { "reg-phi|15": "تجهيز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها وفق المعايير الوطنية" }, v: "لا يوجد في المختبر برنامج موثق لضبط جودة التحاليل" }] },
+    { q: "هل أجهزة الفحص في المختبر دقيقة ومعترف بها؟ وأين ما يثبت ذلك؟", a: "معدات دقيقة وأجهزة فحص موثوق بدقة نتائجها ومعترف بها من الهيئات المختصة، وفق المعايير الوطنية والعالمية (المرفق 24).", ks: ["reg-phi|15"], h: { "reg-phi|15": "تجهيز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها" }, v: "أجهزة الفحص في المختبر غير دقيقة أو غير معترف بها من الهيئات المختصة" }] },
   { id: "hosp", t: "مستشفى", ic: "🏨", items: [...ASK_GEN,
     { q: "ما الإجراء المتبع مع الحالات الإسعافية الخطرة؟", a: "تقديم العلاج الإسعافي لجميع الحالات الطارئة الخطرة دون مطالبة مالية قبل العلاج.", ks: ["law-phi|16", "reg-phi|16"], v: "يشترط المستشفى الدفع المسبق قبل تقديم العلاج الإسعافي للحالات الطارئة الخطرة" },
     { q: "أين غرف العزل؟ وهل يوجد في الطوارئ غرفة عزل مكتملة؟", a: "غرف عزل سالبة الضغط بالعدد المطلوب، وغرفة عزل مكتملة التجهيزات في قسم الطوارئ.", ks: ["reg-phi|11", "law-phi|11"], h: { "reg-phi|11": "غرفة عزل سالبة الضغط قسم الطوارئ غرفة عزل مكتملة التجهيزات" }, v: "لا تتوفر في المستشفى غرف العزل المطلوبة" },
@@ -3646,7 +3675,7 @@ function askDraw() {
   if (AK.done) return askSummary();
   const tag = (v) => v === "ok" ? `<span class="ask-tag ok">✓ مستوفاة</span>` : v === "no" ? `<span class="ask-tag no">✗ غير مستوفاة</span>` : v === "skip" ? `<span class="ask-tag sk">لا ينطبق</span>` : "";
   $("#ask-body").innerHTML = `<div class="ask-head"><div class="kit-chips" role="tablist">${ASK.map((x, i) => `<button type="button" class="kit-chip${i === AK.t ? " on" : ""}" data-t="${i}">${x.ic} ${esc(x.t)}</button>`).join("")}</div>
-    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${arNum(n)} سؤالاً`} — وجّه السؤال لمسؤول المنشأة وقيّم إجابته</p>
+    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}`} — وجّه السؤال لمسؤول المنشأة وقيّم إجابته</p>
     <div class="ask-bar"><i style="width:${Math.round((nAns / n) * 100)}%"></i></div></div>
     <div class="ask-list">${its.map((it, i) => {
       const st = AK.ans[i]?.v, open = i === AK.cur;
@@ -3799,7 +3828,7 @@ function exFinish() {
   $("#ex-title").textContent = "🎓 نتيجتك"; $("#ex-prog").textContent = "";
   $("#ex-body").innerHTML = `<div class="ex-wrap"><div class="card ex-score"><div class="ex-medal">${pass ? "🏅" : "📘"}</div><b style="color:${col(pct)}">${arNum(pct)}٪</b>
       <strong style="color:${pass ? "#2f8a4c" : "#c0392b"}">${pass ? "ناجح" : "لم يجتز"} — ${arNum(s)} من ${arNum(n)}</strong>
-      <span class="muted">الوقت: ${arNum(Math.max(1, Math.round(used / 60000)))} دقيقة${diff !== null ? ` · ${diff > 0 ? `أفضل من محاولتك السابقة بـ ${arNum(diff)}٪` : diff < 0 ? `أقل من محاولتك السابقة بـ ${arNum(-diff)}٪` : "مثل محاولتك السابقة"}` : ""}</span></div>
+      <span class="muted">الوقت: ${nW(Math.max(1, Math.round(used / 60000)), ["دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة", "دقيقة"], arNum)}${diff !== null ? ` · ${diff > 0 ? `أفضل من محاولتك السابقة بـ ${arNum(diff)}٪` : diff < 0 ? `أقل من محاولتك السابقة بـ ${arNum(-diff)}٪` : "مثل محاولتك السابقة"}` : ""}</span></div>
     <div class="card ex-card"><h4>مستواك في كل نظام</h4>${sys.map(([g, p, v]) => `<div class="ex-sys"><div><span>${esc(g)}</span><b style="color:${col(p)}">${arNum(p)}٪ <small class="muted">(${arNum(v.s)}/${arNum(v.n)})</small></b></div><div class="ex-tb"><i style="width:${p}%;background:${col(p)}"></i></div></div>`).join("")}</div>
     ${weak.length ? `<div class="card ex-tip">💡 <b>ركّز على:</b> ${weak.map(esc).join("، ")}.</div>` : `<div class="card ex-tip">💡 مستواك متوازن في جميع الأنظمة — استمر.</div>`}
     <div class="ex-nav"><button type="button" id="ex-review"${s < n ? "" : " disabled"}>📖 راجع أخطائي (${arNum(n - s)})</button><button type="button" id="ex-new" class="primary">اختبار جديد</button></div></div>`;
@@ -3836,7 +3865,7 @@ $("#exam").addEventListener("click", (e) => {
   if (e.target.id === "ex-next") { EX.i++; return exDraw(); }
   if (e.target.id === "ex-submit") {
     const un = EX.ans.filter((x) => !x).length, fl = EX.flag.size;
-    return askConfirm(un || fl ? `${un ? `لم تُجب عن ${arNum(un)} سؤال. ` : ""}${fl ? `ولديك ${arNum(fl)} سؤال معلَّم. ` : ""}هل تريد التسليم؟` : "تسليم الاختبار وعرض النتيجة؟").then((y) => y && exFinish());
+    return askConfirm(un || fl ? `${un ? `لم تُجب عن ${nW(un, ["سؤال واحد", "سؤالين", "أسئلة", "سؤالاً", "سؤال"], arNum)}. ` : ""}${fl ? `ولديك ${nW(fl, ["سؤال واحد معلَّم", "سؤالان معلَّمان", "أسئلة معلَّمة", "سؤالاً معلَّماً", "سؤال معلَّم"], arNum)}. ` : ""}هل تريد التسليم؟` : "تسليم الاختبار وعرض النتيجة؟").then((y) => y && exFinish());
   }
   if (e.target.id === "ex-review") return exReview();
   if (e.target.id === "ex-back") { $("#ex-title").textContent = "🎓 نتيجتك"; $("#ex-body").innerHTML = EX.html; return; }
