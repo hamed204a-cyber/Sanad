@@ -849,6 +849,10 @@ html.locked body > *:not(#lock):not(script) { visibility: hidden; }
 .chk-art small { font-size: .66rem; opacity: .8; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }
 .chk-q { width: 100%; margin: 0 0 10px; }
 .chk-back { padding: 2px 0; margin: 0 0 4px; }
+.chk-up { flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--ink); font: inherit; font-weight: 700; font-size: .78rem; cursor: pointer; }
+.chk-up:active { transform: scale(.97); }
+#chk .qz-top [hidden] { display: none; }
+#chk .qz-top #chk-prog { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ما الجديد */
 .wn-list { list-style: none; margin: 4px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 10px; text-align: start; }

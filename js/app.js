@@ -2580,6 +2580,7 @@ function chkOpen() {
 function chkDraw() {
   const S = CHK_SEC.find((x) => x.id === CK.sec);
   const total = CHK_SEC.reduce((n, s) => n + s.items.length, 0);
+  $("#chk-up").hidden = !S; $("#chk-ttl").hidden = !!S;
   if (!S) {
     $("#chk-prog").textContent = nW(total, ["بند واحد", "بندان", "بنود", "بنداً", "بند"]);
     $("#chk-body").innerHTML = `<input type="search" id="chk-q" class="chk-q" placeholder="ابحث في كل الأقسام… (مثلاً: عزل، ثلاجة، طفاية)" value="${esc(CK.q)}" autocomplete="off">
@@ -2589,8 +2590,7 @@ function chkDraw() {
   }
   $("#chk-prog").textContent = `${S.ic} ${S.t}`;
   const si = CHK_SEC.indexOf(S);
-  $("#chk-body").innerHTML = `<button type="button" id="chk-back" class="link-btn chk-back">→ كل الأقسام</button>
-    <p class="hint small chk-hint">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])} — اضغط على المادة أمام البند لعرض نصها.</p>
+  $("#chk-body").innerHTML = `<p class="hint small chk-hint">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])} — اضغط على المادة أمام البند لعرض نصها.</p>
     <div class="chk-list">${S.items.map((it, i) => chkItem(it, si, i)).join("")}</div>`;
   $("#chk-body").scrollTop = 0;
 }
@@ -2611,6 +2611,11 @@ function chkRes() {
 }
 $("#chk-open").addEventListener("click", chkOpen);
 $("#chk-close").addEventListener("click", () => $("#chk").close());
+// الرجوع لكل الأقسام: زر ثابت في الشريط العلوي، وزر الرجوع في الجوال (أو Esc) داخل القسم يعود للأقسام بدل إغلاق الدليل
+function chkUp() { const sec = CK.sec; CK.sec = null; ckSave(); chkDraw();
+  const b = sec && $(`#chk-body [data-sec="${sec}"]`); if (b) b.scrollIntoView({ block: "center" }); }
+$("#chk-up").addEventListener("click", chkUp);
+$("#chk").addEventListener("cancel", (e) => { if (CK.sec) { e.preventDefault(); chkUp(); } });
 $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") { CK.q = e.target.value; ckSave(); chkRes(); } });
 $("#chk-body").addEventListener("click", (e) => {
   const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
