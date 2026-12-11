@@ -2126,7 +2126,8 @@ function instSteps(os) {
   } else box.innerHTML = "";
 }
 function openInst() { instSteps(INST.os); if (!$("#inst").open) $("#inst").showModal(); ($("#inst .inst-pick .on") || $("#inst-later")).focus(); }
-document.querySelectorAll("#inst [data-os]").forEach((b) => b.addEventListener("click", () => instSteps(b.dataset.os)));
+// في أندرويد: إذا سمح المتصفح بالتثبيت المباشر، الضغط على «أندرويد» يفتح نافذة التثبيت فوراً
+document.querySelectorAll("#inst [data-os]").forEach((b) => b.addEventListener("click", () => { instSteps(b.dataset.os); if (b.dataset.os === "android" && installEvt) $("#inst-now")?.click(); }));
 $("#inst-later").addEventListener("click", () => $("#inst").close());
 $("#inst").addEventListener("close", () => { if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 300); });
 window.addEventListener("beforeinstallprompt", () => { if ($("#inst").open && $("#inst [data-os='android']").classList.contains("on")) setTimeout(() => instSteps("android"), 0); });
