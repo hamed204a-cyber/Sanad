@@ -1535,3 +1535,14 @@ dialog.full .qz-x { width: 38px; height: 38px; min-height: 0; padding: 0; }
 .ev-th button::before, .ev-th button::after { width: 10px; }
 .pin-x::before, #bk-remind-later::before, .ev-th button::before { transform: translate(-50%, -50%) rotate(45deg); }
 .pin-x::after, #bk-remind-later::after, .ev-th button::after { transform: translate(-50%, -50%) rotate(-45deg); }
+/* شاشة بدء الاختبار مضغوطة: زر «ابدأ الاختبار» يظهر في شاشة الجوال بدون تمرير */
+.ex-wrap { gap: 8px; padding-top: 8px; }
+.ex-hero { padding: 10px 14px; border-radius: 14px; gap: 2px; }
+.ex-hero b { font-size: 1.05rem; } .ex-hero span { font-size: .76rem; line-height: 1.6; }
+#exam .ex-card { padding: 10px 14px; }
+#exam .ex-card h4 { margin-bottom: 6px; }
+#exam .ex-card .hint { margin: 6px 0 0; font-size: .78rem; }
+#exam .ex-ns button { padding: 7px 0; }
+.ex-stat div { padding: 6px 4px; }
+.ex-stat b { font-size: 1.25rem; line-height: 1.3; }
+.ex-rules { font-size: .8rem; line-height: 1.7; }
