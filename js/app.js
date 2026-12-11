@@ -2141,7 +2141,13 @@ function instSteps(os) {
       <p class="hint small">في متصفح سامسونج: القائمة ☰ ← «إضافة صفحة إلى» ← «الشاشة الرئيسية».</p>`;
     const n = $("#inst-now"); if (n) n.onclick = async () => { const e = installEvt; if (!e) return; e.prompt(); const r = await e.userChoice.catch(() => null); installEvt = null; $("#btn-install").hidden = true; if (r?.outcome === "accepted") $("#inst").close(); else instSteps("android"); };
   } else if (os === "ios") {
-    box.innerHTML = `<ol><li>افتح الرابط في متصفح <b>Safari</b> (إذا انفتح داخل تطبيق الكاميرا أو تطبيق آخر، اختر «فتح في Safari»).</li><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> أسفل الشاشة.</li><li>انزل واختر <b>«إضافة إلى الشاشة الرئيسية»</b>، ثم <b>«إضافة»</b>.</li></ol>`;
+    // آبل لا تسمح لأي موقع بتثبيت نفسه، فنعرض خطوات المتصفح المفتوح فعلاً
+    const ua = navigator.userAgent, add = `<li>اختر <b>«إضافة إلى الشاشة الرئيسية»</b>، ثم <b>«إضافة»</b>.</li>`;
+    const note = `<p class="hint small">آبل ما تسمح بالتثبيت التلقائي في الآيفون، لكنها خطوتين فقط:</p>`;
+    if (/CriOS/.test(ua)) box.innerHTML = note + `<ol><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> في شريط العنوان <b>أعلى الشاشة</b>.</li>${add}</ol>`;
+    else if (/FxiOS|EdgiOS/.test(ua)) box.innerHTML = note + `<ol><li>افتح قائمة المتصفح واختر <b>«مشاركة»</b>.</li>${add}</ol><p class="hint small">ما لقيتها؟ افتح الرابط في Safari.</p>`;
+    else if (/FBAN|FBAV|Instagram|Line\/|Snapchat|WhatsApp|GSA\//.test(ua) || !/Safari\//.test(ua)) box.innerHTML = note + `<ol><li>افتح الرابط في <b>Safari</b> (من زر ⋯ أو 🧭 اختر «فتح في Safari»).</li><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b>.</li>${add}</ol>`;
+    else box.innerHTML = note + `<ol><li>اضغط زر المشاركة <b class="inst-share">⬆︎</b> أسفل الشاشة (إذا ما ظهر، اضغط <b>⋯</b> ثم «مشاركة»).</li>${add}</ol>`;
   } else box.innerHTML = "";
 }
 function openInst() { instSteps(INST.os); if (!$("#inst").open) $("#inst").showModal(); ($("#inst .inst-pick .on") || $("#inst-later")).focus(); }
