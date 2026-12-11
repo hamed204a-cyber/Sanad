@@ -292,7 +292,7 @@ async function loadBundled(force = false) {
     const have = await db.getMeta("bundledVersion", 0);
     if (!force && have >= lib.version) return false;
     for (const d of lib.docs || []) {
-      await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", mode: d.mode || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles);
+      await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", mode: d.mode || "", note: d.note || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles);
     }
     await db.setMeta("bundledVersion", lib.version);
     return (lib.docs || []).length;
@@ -318,6 +318,7 @@ function renderLibrary() {
       <div class="doc-item${d.locked ? " is-lock" : d.id.startsWith("annex-") ? " is-annex" : ""}"><div class="doc-info">
         <div class="doc-t"><b>${esc(d.title)}</b>${d.locked ? ' <span class="chip prot">🔒 محمي</span>' : d.source !== "bundled" ? ' <span class="chip">أضفته أنت</span>' : ""}</div>
         ${d.ref ? `<div class="meta doc-ref">${esc(d.ref).replace(/\u2066(.*?)\u2069/g, '<span class="nw" dir="ltr">$1</span>')}</div>` : ""}
+        ${d.note ? `<div class="doc-note">⚠️ ${esc(d.note)}</div>` : ""}
         ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
           : `<div class="meta doc-n">${n}${src}</div></div>
         <div class="acts"><button data-act="view">المواد</button><button data-act="del">حذف</button></div>`}
@@ -1741,7 +1742,7 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   stopListen();
   $("#art-title").textContent = articleLabel(a);
   const d = state.docs.get(a.docId);
-  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "");
+  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "") + (d?.note ? ` — ⚠️ ${d.note}` : "");
   // الشاهد: الفقرة الأقرب للواقعة تُعرض أعلى المادة وتُظلَّل في النص، فلا يحتاج المفتش لقراءة المادة كلها
   const want = hint || (terms || []).join(" "), flat = a.text.replace(/\s+/g, " ").trim();
   let key = want && flat.length > 260 ? qzPickClause(a.text, want).trim() : "";
