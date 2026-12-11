@@ -1499,3 +1499,8 @@ html[data-theme="light"]:not(.night) .tile-fines .tile-ic { background: #f8e1da;
 .inst-steps .primary { width: 100%; margin: 10px 0 2px; }
 .inst-steps .hint { margin: 6px 0 0; }
 .inst-share { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; }
+
+/* راسلنا */
+.contact-mail { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 12px 0 0; font-size: .9rem; color: var(--muted); flex-wrap: wrap; }
+.contact-mail span { user-select: all; }
+html[data-theme="light"]:not(.night) .bk-btns .bk-p { background: linear-gradient(135deg, var(--brand), var(--brand-2, #1d4f8c)) !important; color: #fff !important; }

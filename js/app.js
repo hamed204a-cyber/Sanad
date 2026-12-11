@@ -1881,6 +1881,25 @@ $("#set-font").addEventListener("change", async (e) => {
 });
 $("#set-font-clear").addEventListener("click", async () => { await db.setMeta("fontData", null); toast("أُزيل الخط المحفوظ (يُطبّق بعد إعادة الفتح)"); fontStatus(); });
 
+/* ---------------- راسلنا: بريد التطبيق للملاحظات والبلاغات ---------------- */
+const CONTACT = "sanad.inspector.app@gmail.com";
+function mailInfo() {
+  const ua = navigator.userAgent, os = /iphone|ipad|ipod/i.test(ua) ? "iOS" : /android/i.test(ua) ? "Android" : /windows/i.test(ua) ? "Windows" : /mac/i.test(ua) ? "Mac" : "أخرى";
+  const mode = matchMedia("(display-mode: standalone)").matches || navigator.standalone ? "مثبّت" : "متصفح";
+  return `\n\n———\nالإصدار: ${APP_VERSION} · الجهاز: ${os} · التشغيل: ${mode}`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mail]"); if (!b) return;
+  const bug = b.dataset.mail === "bug";
+  const subject = bug ? "سَنَد — بلاغ عن خطأ" : "سَنَد — ملاحظة";
+  const body = (bug ? "وش صار؟\n\nوين بالضبط (أي شاشة أو بلاطة)؟\n\nوش كنت متوقع يصير؟\n" : "ملاحظتي:\n") + mailInfo();
+  location.href = `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+});
+$("#contact-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(CONTACT); toast("نُسخ البريد"); }
+  catch { const r = document.createRange(); r.selectNodeContents($("#contact-addr")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("حدّد البريد وانسخه"); }
+});
+
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("#btn-install").hidden = false; });
 $("#btn-install").addEventListener("click", async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $("#btn-install").hidden = true; });
@@ -3483,7 +3502,7 @@ function chDo(k, o = CH.last) {
   if (k === "tayyeef") { $("#chat").close(); return toTayyeef(o.a, CH.q); }
 }
 const CH_OPEN = {
-  fines: () => show("fines"), quiz: () => quizStart(), chk: () => chkOpen(), kit: () => kitOpen(),
+  fines: () => show("fines"), contact: () => { show("settings"); setTimeout(() => $("#contact").scrollIntoView({ block: "center", behavior: "smooth" }), 50); }, quiz: () => quizStart(), chk: () => chkOpen(), kit: () => kitOpen(),
   cam: () => { $("#cam").showModal(); camRender(); }, train: () => { trHome(); $("#train").showModal(); },
   library: () => show("library"), tayyeef: () => show("tayyeef"),
   ask: () => askOpen(), exam: () => exOpen(), history: () => show("history"), settings: () => show("settings"),
