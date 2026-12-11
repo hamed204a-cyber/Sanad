@@ -2362,6 +2362,17 @@ $("#qr-share").addEventListener("click", async () => {
   } catch (e) { if (e?.name !== "AbortError") copyText(text, "نُسخ الرابط — الصقه في واتساب أو غيره"); }
 });
 
+$("#apk-share").addEventListener("click", async () => {
+  const text = "سَنَد — المرجع النظامي للمفتش الصحي\nملف تثبيت أندرويد: افتحه على الجوال واضغط «تثبيت».";
+  try {
+    toast("جاري تجهيز الملف...");
+    const r = await fetch("sanad.apk"); if (!r.ok) throw new Error(r.status);
+    const file = new File([await r.blob()], "sanad.apk", { type: "application/vnd.android.package-archive" });
+    if (!IN_CLAUDE && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (await download("sanad.apk", file)) toast("حُفظ ملف APK — أرسله من مدير الملفات", 4500);
+  } catch (e) { if (e?.name !== "AbortError") toast("تعذّر تجهيز الملف — تأكد من الاتصال بالإنترنت", 4000); }
+});
+
 /* ---------------- الجولة التعريفية (تظهر أول مرة، ومتاحة دائماً من الرئيسية والإعدادات) ---------------- */
 const tabIcon = (v) => document.querySelector(`.tabs button[data-view="${v}"] svg`)?.outerHTML || "";
 const emo = (e) => `<span class="tour-emo">${e}</span>`;

@@ -18,6 +18,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // طلبات الذكاء الاصطناعي تمر مباشرة
+  if (url.pathname.endsWith(".apk")) return; // ملف التثبيت لا يُخزن (كبير ويتجدد)
   if (url.pathname.endsWith("/data/library.json")) {
     // الشبكة أولاً لتصل تحديثات المكتبة، ثم النسخة المحفوظة
     // رد غير سليم (خطأ في الخادم أو بوابة شبكة) لا يحل محل النسخة المحفوظة

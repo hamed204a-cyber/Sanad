@@ -1624,3 +1624,5 @@ html[data-theme="light"]:not(.night) .doc-item .acts button { border-color: rgba
 .tpl-prev img { display: block; width: 100%; height: 100%; }
 .tpl-prev i { position: absolute; left: 0; right: 0; border-top: 2px dashed #e0574f; }
 #pdf-stage.tpl, #pdf-stage.tpl .final-doc { background: transparent; }
+.apk-box { margin-top: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; text-align: start; }
+.apk-box .hint { margin: 4px 0 8px; }
