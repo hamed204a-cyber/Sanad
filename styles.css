@@ -487,7 +487,7 @@ button, .btn-like, .tabs button, .qs-chips button,
 .final-doc .fd-sig { display: block; width: auto; min-width: 220px; max-width: 46%; margin: 34px 0 0; margin-inline-start: auto; padding: 0;
   border: 0; background: none; border-radius: 0; text-align: center; line-height: 1.5; }
 .final-doc .fd-sig .sig-title { font-weight: 700; color: #245f3e; font-size: 18px; }
-.final-doc .fd-sig .sig-space { height: 46px; }
+.final-doc .fd-sig .sig-space { height: 16px; }
 .final-doc .fd-sig .sig-name { font-size: 18px; color: #1b2422; }
 .final-doc .fd-credit { text-align: right; }
 .fd-sign-in { display: flex; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
@@ -1609,3 +1609,17 @@ html[data-theme="light"]:not(.night) .doc-item .acts button { border-color: rgba
 @media (max-width: 640px) {
   #fd-paper .final-doc p, #fd-paper .final-doc li { text-align: start; }
 }
+
+/* صفحة التكييف: شريط «قالب تكييف» ثابت وواضح أسفل الشاشة من أول ظهور النتائج */
+#view-tayyeef .sticky-actions { z-index: 6; background: var(--bg); margin-inline: -18px; padding: 10px 12px; border-top: 0;
+  box-shadow: 0 -10px 22px -14px rgba(0,40,45,.45); }
+#view-tayyeef #btn-offline { background: var(--brand); color: #fff; border-color: var(--brand); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--brand) 80%, transparent); }
+#view-tayyeef #btn-offline .ab-txt b { font-size: 1.05rem; }
+#view-tayyeef #btn-offline .ab-txt b, #view-tayyeef #btn-offline .ab-txt small { color: #fff; }
+#view-tayyeef #btn-offline .ab-txt small { opacity: .92; }
+
+/* نموذج المذكرة (ورقة الجهة) في الإعدادات */
+.tpl-prev { position: relative; width: 170px; aspect-ratio: 210 / 297; margin: 12px auto; border: 1px solid var(--line); background: #fff; box-shadow: 0 4px 14px -8px rgba(0,0,0,.35); }
+.tpl-prev img { display: block; width: 100%; height: 100%; }
+.tpl-prev i { position: absolute; left: 0; right: 0; border-top: 2px dashed #e0574f; }
+#pdf-stage.tpl, #pdf-stage.tpl .final-doc { background: transparent; }

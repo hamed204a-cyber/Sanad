@@ -611,10 +611,15 @@ function scopeNote() {
     + (from ? `<div class="muted">النتائج من: ${from}</div>` : "");
 }
 
+// شريط «قالب تكييف» الثابت أسفل الشاشة يبيّن عدد المواد المحددة التي ستُبنى عليها المذكرة
+function offCount(n) {
+  const sm = $("#btn-offline small"); if (sm) sm.textContent = n ? `${nW(n, ["مادة واحدة محددة", "مادتان محددتان", "مواد محددة", "مادة محددة", "مادة محددة"])} · بدون إنترنت` : "حدّد مادة واحدة على الأقل";
+}
 function renderResults() {
   const box = $("#results");
   const sel = state.results.filter((r) => r.on).length;
   $("#results-meta").textContent = `${nW(state.results.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])} · المحدد ${sel}`;
+  offCount(sel);
   scopeNote();
   $("#btn-more").hidden = !state.results.length;
   if (!state.results.length) { box.innerHTML = `<p class="hint">لا توجد مواد مطابقة. جرّب كلمات أخرى أو صياغة أبسط.</p>`; return; }
@@ -639,6 +644,7 @@ $("#results").addEventListener("click", (e) => {
   card.classList.toggle("on", r.on);
   card.querySelector("input").checked = r.on;
   $("#results-meta").textContent = `${nW(state.results.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])} · المحدد ${state.results.filter((x) => x.on).length}`;
+  offCount(state.results.filter((x) => x.on).length);
 });
 
 function selectedRefs() {
@@ -971,6 +977,7 @@ const CREDIT = "مشاعل محمد العنزي";
 const BANNER_URL = "img/letterhead.png";
 let bannerCache = null;
 async function loadBanner() {
+  if (TPL) return TPL.head || null; // نموذج الجهة: ترويسته (أعلى الصفحة حتى بداية النص) هي ترويسة ملف Word
   if (bannerCache) return bannerCache;
   const blob = await (await fetch(BANNER_URL)).blob();
   const dataUrl = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
@@ -1021,7 +1028,7 @@ function finalHtml(model) {
   const meta = Object.fromEntries(model.meta);
   const rest = model.meta.filter(([k, v]) => v && k !== "رقم المذكرة" && k !== "التاريخ");
   return `<div class="final-doc">
-    <img class="fd-banner" src="${BANNER_URL}" alt="">
+    ${TPL ? (TPL.head ? `<img class="fd-banner" src="${TPL.head.dataUrl}" alt="">` : "") : `<img class="fd-banner" src="${BANNER_URL}" alt="">`}
     <div class="fd-refline"><div><b>رقم المذكرة:</b> ${esc(meta["رقم المذكرة"] || "")}</div><div><b>التاريخ:</b> ${esc(meta["التاريخ"] || "")}</div></div>
     <div class="fd-head"><div class="fd-title">${esc(model.title)}</div></div>
     ${rest.length ? `<table class="fd-meta">${rest.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>` : ""}
@@ -1047,24 +1054,63 @@ async function exportWord() {
   } catch (err) { toast("تعذّر إنشاء ملف Word: " + err.message, 4000); }
 }
 
-async function exportPdf() {
-  if (!state.memo) return;
+async function makePdf() {
   const stage = $("#pdf-stage");
+  // نموذج الجهة: الصفحة كاملة خلف كل صفحة من المذكرة، والنص بين هامشيه (بالنقطة)
+  const page = TPL ? { dataUrl: TPL.img, top: TPL.top * 72 / 25.4, bottom: TPL.bottom * 72 / 25.4 } : null;
+  stage.classList.toggle("tpl", !!page);
   stage.innerHTML = finalHtml(buildFinalModel());
   toast("جاري إنشاء ملف PDF...", 8000);
   try {
     const ex = await import("../vendor/export.bundle.js");
     await ensurePdfFont();
     await document.fonts?.ready;
-    const banner = await loadBanner().catch(() => null);
-    const blob = await ex.buildPdf(stage.firstElementChild, { banner, footerName: CREDIT, onProgress: (m) => toast(m, 8000) });
+    const banner = page ? null : await loadBanner().catch(() => null);
+    return await ex.buildPdf(stage.firstElementChild, { banner, page, footerName: CREDIT, onProgress: (m) => toast(m, 8000) });
+  } finally { stage.innerHTML = ""; }
+}
+async function exportPdf() {
+  if (!state.memo) return;
+  try {
+    const blob = await makePdf();
     if (await download(fileBase() + ".pdf", blob)) toast(IN_CLAUDE ? "تم حفظ PDF — افتحه واطبعه من جهازك" : "تم حفظ ملف PDF");
   } catch (err) { toast("تعذّر إنشاء PDF: " + err.message, 4000); }
-  finally { stage.innerHTML = ""; }
+}
+// مشاركة المذكرة ملف PDF (واتساب، البريد…)؛ إن لم يدعم الجهاز مشاركة الملفات يُحفظ الملف بدلاً منها
+async function sharePdf() {
+  if (!state.memo) return;
+  let blob;
+  try { blob = await makePdf(); } catch (err) { return toast("تعذّر إنشاء PDF: " + err.message, 4000); }
+  const file = new File([blob], fileBase() + ".pdf", { type: "application/pdf" });
+  if (!IN_CLAUDE && navigator.canShare?.({ files: [file] })) {
+    const go = () => navigator.share({ files: [file], title: "مذكرة تكييف نظامي" });
+    try { await go(); toast("تمت المشاركة"); return; }
+    catch (e) {
+      if (e?.name === "AbortError") return toast("أُلغيت المشاركة");
+      // إنشاء الملف يأخذ ثواني فتنتهي صلاحية اللمسة عند بعض المتصفحات: لمسة جديدة تكفي
+      if (e?.name === "NotAllowedError") {
+        if (!(await askConfirm("ملف المذكرة جاهز.", { ok: "مشاركة" }))) return;
+        try { await go(); toast("تمت المشاركة"); return; } catch (e2) { if (e2?.name === "AbortError") return toast("أُلغيت المشاركة"); }
+      }
+    }
+  }
+  if (await download(file.name, blob)) toast("المشاركة غير مدعومة هنا — حُفظ ملف PDF لترسله", 4500);
 }
 
+// الطباعة على نموذج الجهة تمر عبر ملف PDF (النموذج صفحة كاملة لا تُطبع خلف صفحات HTML بدقة)
+async function printTplPdf() {
+  let blob; try { blob = await makePdf(); } catch (err) { return toast("تعذّر إنشاء PDF: " + err.message, 4000); }
+  if (!IN_CLAUDE && !/android|iphone|ipad|ipod/i.test(navigator.userAgent)) {
+    const u = URL.createObjectURL(blob), f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+    f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { open(u, "_blank"); } setTimeout(() => { f.remove(); URL.revokeObjectURL(u); }, 60000); };
+    f.src = u; document.body.appendChild(f); return;
+  }
+  if (await download(fileBase() + ".pdf", blob)) toast("حُفظت المذكرة على نموذجك ملف PDF — افتحه واطبعه من جهازك", 5000);
+}
 function printFinal() {
   if (!state.memo) return;
+  if (TPL) return printTplPdf();
   if (IN_CLAUDE) { toast("الطباعة المباشرة غير متاحة هنا — سيُنشأ ملف PDF جاهز للطباعة", 4000); return exportPdf(); }
   $("#print-area").innerHTML = finalHtml(buildFinalModel());
   const old = document.title; document.title = fileBase();
@@ -1096,6 +1142,7 @@ $("#btn-pdf").addEventListener("click", exportPdf);
 $("#fd-print").addEventListener("click", () => { $("#final-dialog").close(); printFinal(); });
 $("#fd-pdf").addEventListener("click", exportPdf);
 $("#fd-word").addEventListener("click", exportWord);
+$("#fd-share").addEventListener("click", sharePdf);
 $("#fd-close").addEventListener("click", () => $("#final-dialog").close());
 
 $("#output").addEventListener("click", (e) => {
@@ -2045,6 +2092,7 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
   window.splashDone?.(); // شاشة البداية لا تنتظر تحميل المكتبة (لها مؤشرها الخاص)
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
+  tplLoad();
   if (rs) { resumeInputs(rs); resumeMemo(rs); }
   if (v0 === "library" || v0 === "history") show(v0);
   if (pv === "tayyeef") $("#facts")?.focus();
@@ -2080,6 +2128,71 @@ function resumeMemo(o) {
 }
 addEventListener("pagehide", resumeSave);
 document.addEventListener("visibilitychange", () => { if (document.hidden) resumeSave(); });
+
+/* ---------------- نموذج المذكرة: ورقة الجهة ---------------- */
+// TPL = { img: صفحة A4 كاملة JPEG، top/bottom: هامشا النص بالملم، name } + head (ترويسته للمعاينة وWord، تُحسب ولا تُخزن)
+let TPL = null;
+const TPL_W = 1190, TPL_H = 1684;
+function tplMargins(c) {
+  const W = c.width, H = c.height, d = c.getContext("2d").getImageData(0, 0, W, H).data, gap = Math.round(H * 6 / 297);
+  const ink = (y) => { let n = 0; for (let x = 0; x < W; x += 3) { const i = (y * W + x) * 4; if (Math.min(d[i], d[i + 1], d[i + 2]) < 225 && ++n > 6) return true; } return false; };
+  // الترويسة: من أعلى الصفحة حتى أول فراغ أبيض (6 ملم) بعد أول حبر، والتذييل كذلك من الأسفل
+  const edge = (from, step, lim) => { let last = -1; for (let y = from; step > 0 ? y < lim : y > lim; y += step) { if (ink(y)) last = y; else if (last >= 0 && Math.abs(y - last) > gap) return last; } return last; };
+  const t = edge(0, 1, Math.round(H * 0.45)), b = edge(H - 1, -1, Math.round(H * 0.6));
+  const mm = (px) => px / H * 297, clamp = (v, lo, hi) => Math.round(Math.min(hi, Math.max(lo, v)));
+  return { top: clamp(t >= 0 ? mm(t) + 6 : 15, 12, 150), bottom: clamp(b >= 0 ? mm(H - b) + 6 : 15, 12, 120) };
+}
+async function tplHead() {
+  if (!TPL) return;
+  TPL.head = null;
+  const px = Math.round((TPL.top - 3) / 297 * TPL_H); if (px < 40) return;
+  const img = new Image(); img.src = TPL.img; await img.decode();
+  const c = document.createElement("canvas"); c.width = TPL_W; c.height = px;
+  c.getContext("2d").drawImage(img, 0, 0, TPL_W, TPL_H);
+  TPL.head = { dataUrl: c.toDataURL("image/png"), width: c.width, height: c.height };
+}
+function tplUi() {
+  const on = !!TPL;
+  $("#tpl-box").hidden = !on; $("#tpl-clear").hidden = !on;
+  $("#tpl-status").textContent = on ? `✓ النموذج المفعّل: ${TPL.name || "ورقة الجهة"} — تُطبع المذكرة عليه.` : "لا يوجد نموذج: تُستخدم الترويسة الافتراضية.";
+  if (!on) return;
+  $("#tpl-img").src = TPL.img; $("#tpl-top").value = TPL.top; $("#tpl-bottom").value = TPL.bottom;
+  $("#tpl-l1").style.top = (TPL.top / 297 * 100) + "%"; $("#tpl-l2").style.bottom = (TPL.bottom / 297 * 100) + "%";
+}
+async function tplSave() {
+  const { head, ...keep } = TPL || {};
+  await db.setMeta("tpl", TPL ? keep : null);
+}
+async function tplLoad() {
+  try { TPL = (await db.getMeta("tpl")) || null; if (TPL) await tplHead(); } catch { TPL = null; }
+  tplUi();
+}
+$("#set-tpl").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  $("#tpl-status").textContent = "جاري تجهيز النموذج...";
+  try {
+    let src;
+    if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) { const ocr = await import("./ocr.js"); src = (await ocr.pdfPagesToCanvases(f, { maxPages: 1, scale: 2.2 })).canvases[0]; }
+    else src = await createImageBitmap(f);
+    if (!src) throw new Error("لم تُقرأ صفحة من الملف");
+    // تُوحَّد الصفحة الأولى على مقاس A4
+    const c = document.createElement("canvas"); c.width = TPL_W; c.height = TPL_H;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, TPL_W, TPL_H); g.drawImage(src, 0, 0, TPL_W, TPL_H);
+    TPL = { img: c.toDataURL("image/jpeg", 0.88), ...tplMargins(c), name: f.name };
+    await tplHead(); await tplSave(); tplUi();
+    toast("✅ فُعّل نموذج الجهة — راجع الخطين في المعاينة", 4000);
+  } catch (err) { $("#tpl-status").textContent = "تعذّر قراءة النموذج: " + (err.message || err); tplUi(); }
+});
+for (const id of ["#tpl-top", "#tpl-bottom"]) $(id).addEventListener("change", async (e) => {
+  if (!TPL) return;
+  const k = id === "#tpl-top" ? "top" : "bottom", v = Math.round(+e.target.value);
+  if (!(v >= 5 && v <= (k === "top" ? 150 : 120))) { e.target.value = TPL[k]; return toast("قيمة غير مناسبة"); }
+  TPL[k] = v; if (k === "top") await tplHead(); await tplSave(); tplUi();
+});
+$("#tpl-clear").addEventListener("click", async () => {
+  if (!(await askConfirm("إزالة نموذج الجهة والرجوع للترويسة الافتراضية؟", { ok: "إزالة" }))) return;
+  TPL = null; await tplSave(); tplUi(); toast("أُزيل النموذج");
+});
 
 /* ---------------- المشاركة ---------------- */
 async function shareText(title, text) {
@@ -3804,7 +3917,7 @@ function chAround(text, f) {
 function chMenu(m, intro) {
   const [k, x, y] = m.split(":");
   if (k === "main") return chAdd("bot", `<p>${esc(greeting())}</p><p>بماذا أخدمك؟ اختر وسأوصلك خطوة بخطوة:</p>`, [
-    { t: "🔎 لديّ سؤال عن مخالفة", m: "q" }, { t: "🧮 أريد معرفة الغرامة", m: "go:fines" }, { t: "⚖️ أريد كتابة مذكرة تكييف", m: "go:tayyeef" },
+    { t: "🔎 لديّ سؤال عن مخالفة", m: "q" }, { t: "🔢 أريد معرفة الغرامة", m: "go:fines" }, { t: "⚖️ أريد كتابة مذكرة تكييف", m: "go:tayyeef" },
     { t: "📋 أريد التجهيز لزيارة", m: "prep" }, { t: "🎯 أريد التدرب واختبار نفسي", m: "learn" }, { t: "📚 أريد البحث في الأنظمة", m: "go:library" },
     { t: "✍️ سأكتب سؤالي بنفسي", m: "type" }]);
   if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب القسم أو المرفق", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
