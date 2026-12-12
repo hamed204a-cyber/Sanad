@@ -1821,3 +1821,10 @@ html:not(.night):not([data-theme=dark]) .qs-hero .qs-go { background: var(--bran
 .home-tiles .tile:not(.tile-quiz) small:only-of-type { grid-column: 2; }
 .home-tiles .tile.tile[hidden] { display: none !important; }
 .ex-priv { text-align: center; margin-top: 8px; }
+
+/* 1.9.46: تنويه البحث أوضح، ومايك التكييف أكبر وداخل الإطار بلا تداخل */
+.guide-note { color: var(--muted) !important; font-size: .86rem; font-weight: 600; opacity: 1; }
+.facts-wrap { position: relative; display: flow-root; }
+.facts-wrap textarea { display: block; margin: 0; padding-bottom: 76px; }
+.facts-mic { width: 54px !important; height: 54px !important; bottom: 12px !important; inset-inline-start: 12px !important; border-width: 1.5px !important; box-shadow: 0 2px 8px -4px rgba(0,0,0,.25) !important; }
+.facts-mic svg { width: 26px !important; height: 26px !important; }

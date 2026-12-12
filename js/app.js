@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.45";
+const APP_VERSION = "1.9.46";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -1709,11 +1709,14 @@ function qsCompute(q0, scope = null, n = 4) {
   return { q, top: quickRank(qx.q, list, n, qx.targets, !!scope) };
 }
 let qsTimer = null;
+// البحث السريع يحتاج خمس كلمات على الأقل
+const qsWords = (t) => String(t || "").trim().split(/[\s،,؟?.!]+/).filter((w) => w.length >= 2 || /\d/.test(w)).length;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   { const ht = document.querySelector(".home-tiles"); if (ht) ht.hidden = $("#qs-home").hidden; }
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
+  if (qsWords(q0) < 5) { box.innerHTML = `<p class="hint">اكتب المخالفة بجملة لا تقل عن خمس كلمات حتى يكون البحث دقيقاً.</p>`; state.qs = []; return; }
   // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
   const scope = QS.get(), { q, top } = qsCompute(q0, scope, 4);
   state.qsQuery = q; state.qs = top;
@@ -1743,7 +1746,7 @@ document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#qs-her
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); addRecent($("#qs-input").value); } });
 $("#qs-input").addEventListener("change", () => { if (state.qs?.length) addRecent($("#qs-input").value); });
 $("#qs-go").addEventListener("click", () => {
-  if ($("#qs-input").value.trim().length < 3) { toast("اكتب المخالفة أو الكلمة أولاً"); $("#qs-input").focus(); return; }
+  if (qsWords($("#qs-input").value) < 5) { toast("اكتب المخالفة بجملة لا تقل عن خمس كلمات"); $("#qs-input").focus(); return; }
   clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick(); addRecent($("#qs-input").value);
 });
 $("#qs-results").addEventListener("click", async (e) => {
@@ -3231,6 +3234,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.46": [
+    ["✨", "تحسينات في البحث والواجهة"],
+    ["📚", "تحسينات في نصوص المكتبة"],
+  ],
   "1.9.45": [
     ["📚", "تحسينات في نصوص المكتبة"],
   ],
