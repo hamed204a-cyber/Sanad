@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.42";
+const APP_VERSION = "1.9.43";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -1725,6 +1725,10 @@ $("#qs-home").addEventListener("click", (e) => {
   $("#qs-input").scrollIntoView({ block: "start", behavior: "smooth" });
 });
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
+// المساعد السريع مطويّ كخانة بحث: يفتح خياراته (النطاق، ابحث، التنبيه) عند النقر، وينطوي بنقرة خارجه إن كانت الخانة فارغة
+const qsOpen = (on) => $("#qs-hero").classList.toggle("open", on);
+$("#qs-input").addEventListener("focus", () => qsOpen(true));
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#qs-hero") && !$("#qs-input").value.trim() && $("#qs-scope-panel").hidden) qsOpen(false); });
 $("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); addRecent($("#qs-input").value); } });
 $("#qs-input").addEventListener("change", () => { if (state.qs?.length) addRecent($("#qs-input").value); });
 $("#qs-go").addEventListener("click", () => {
@@ -3216,6 +3220,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.43": [
+    ["✨", "واجهة أبسط وأخف"],
+    ["📚", "تحسينات في نصوص المكتبة"],
+  ],
   "1.9.42": [
     ["✨", "واجهة أوضح وأسهل", ""],
     ["📚", "تحسينات في نصوص المكتبة", ""],

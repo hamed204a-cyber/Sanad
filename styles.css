@@ -1787,3 +1787,10 @@ html.night .qs-hero, html[data-theme=dark] .qs-hero { background: linear-gradien
   background: var(--card); border: 1px solid var(--line); box-shadow: 0 10px 30px rgb(0 0 0 / .14); }
 #ch-menu[hidden] { display: none; }
 .ch-log:empty::before { content: attr(data-empty); margin: auto; max-width: 280px; text-align: center; font-size: .88rem; opacity: .6; line-height: 1.7; }
+/* المساعد السريع مطويّ: خانة بحث فقط، وتظهر خياراته عند النقر */
+.qs-hero .hh-top { display: none; }
+.qs-hero { padding: 12px !important; }
+.qs-hero:not(.open) .qs-scope, .qs-hero:not(.open) .qs-go, .qs-hero:not(.open) .guide-note { display: none; }
+.qs-hero.open .qs-scope { margin-top: 10px; }
+.qs-hero .qs-in { margin: 0; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
