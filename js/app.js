@@ -8,11 +8,22 @@ import { dialect } from "./dialect.js";
 import { SCENES, TR_GUIDE } from "./train.js";
 import { CHK_SEC } from "./chkdata.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter, intent } from "./chat.js";
+import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.41";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
+// خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
+const VW = { pushed: false };
+function viewStep(view) {
+  if (!DLG.ok) return;
+  const go = () => { try {
+    if (view === "search") { if (VW.pushed && !DLG.depth) { VW.pushed = false; DLG.ignore++; history.back(); } }
+    else if (!VW.pushed && !DLG.depth) { history.pushState({ sanadView: 1 }, ""); VW.pushed = true; }
+  } catch {} };
+  DLG.ignore ? setTimeout(go, 80) : go();
+}
 function dlgSync() {
   if (!DLG.ok) return;
   try {
@@ -31,7 +42,8 @@ function dlgSync() {
   };
   addEventListener("popstate", () => {
     if (DLG.ignore) { DLG.ignore--; return; }
-    if (!DLG.depth) return;
+    // لا نافذة مفتوحة: الرجوع من أي صفحة يعيد للرئيسية، ومن الرئيسية يخرج كالمعتاد
+    if (!DLG.depth) { if (VW.pushed) { VW.pushed = false; show("search", true); } return; }
     DLG.depth--;
     const d = DLG.open[DLG.open.length - 1];
     // نافذة تمنع الإغلاق (مثل الاختبار أثناء الوقت) تبقى، وتُعاد خطوتها في السجل
@@ -66,9 +78,9 @@ const state = {
 /* ---------------- أدوات عامة ---------------- */
 function toast(msg, ms = 2200) {
   const t = $("#toast");
-  // «عنوان — تفصيل» يُعرض سطرين: العنوان بارز والتفصيل تحته
-  const [h, ...rest] = String(msg).split(" — "); t.textContent = "";
-  if (rest.length) { const b = document.createElement("b"), sm = document.createElement("span"); b.textContent = h; sm.textContent = rest.join(" — "); t.append(b, sm); t.classList.add("two"); }
+  // «عنوان، تفصيل» يُعرض سطرين: العنوان بارز والتفصيل تحته
+  const [h, ...rest] = String(msg).split("، "); t.textContent = "";
+  if (rest.length) { const b = document.createElement("b"), sm = document.createElement("span"); b.textContent = h; sm.textContent = rest.join("، "); t.append(b, sm); t.classList.add("two"); }
   else { t.textContent = msg; t.classList.remove("two"); }
   t.classList.add("show");
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
@@ -115,7 +127,7 @@ async function download(name, content, type) {
     try { await dl.save({ filename: name, data: blob }); return true; }
     catch (e) {
       if (e?.code === "declined") toast("تم إلغاء الحفظ");
-      else if (e?.code === "host_unavailable") toast("هذا التطبيق لا يدعم حفظ الملفات هنا — افتح الرابط من المتصفح", 5000);
+      else if (e?.code === "host_unavailable") toast("هذا التطبيق لا يدعم حفظ الملفات هنا، افتح الرابط من المتصفح", 5000);
       else toast("تعذّر الحفظ (" + (e?.code || e?.message || "") + ")", 4000);
       return false;
     }
@@ -131,7 +143,8 @@ function artBy(docId, num) { return state.byKey?.get(docId + "|" + num) || null;
 function shortTitle(t, n = 28) { return t && t.length > n ? t.slice(0, n - 1) + "…" : t || ""; }
 
 /* ---------------- التنقل ---------------- */
-function show(view) {
+function show(view, fromPop) {
+  if (!fromPop) viewStep(view);
   document.querySelectorAll(".tabs button").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("active", on); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   if (view === "library") renderLibrary();
@@ -155,7 +168,7 @@ function updateNet() {
   const n = $("#net"), r = OFF.st;
   const ready = r && r.have === r.total;
   n.textContent = (on ? "متصل" : "بدون إنترنت") + (ready ? " · جاهز ✓" : r && !on ? " · ناقص" : "");
-  n.title = ready ? "التطبيق محفوظ كاملاً على الجهاز ويعمل بدون إنترنت" : r ? `محفوظ ${r.have} من ${r.total} ملف — افتح الإعدادات لإكمال التحميل` : "حالة الاتصال";
+  n.title = ready ? "التطبيق محفوظ كاملاً على الجهاز ويعمل بدون إنترنت" : r ? `محفوظ ${r.have} من ${r.total} ملف، افتح الإعدادات لإكمال التحميل` : "حالة الاتصال";
   n.classList.toggle("off", !on);
   updateAiHint();
   offlineCard();
@@ -189,7 +202,7 @@ async function offlineCard() {
   const sz = $("#off-size"); if (!sz || !navigator.storage?.estimate) return;
   try {
     const [e, p] = await Promise.all([navigator.storage.estimate(), navigator.storage.persisted?.() ?? false]);
-    sz.textContent = `المساحة المستخدمة: ${fmtMB(e.usage || 0)}${e.quota ? ` من ${fmtMB(e.quota)} متاحة للتطبيق` : ""}. ${p ? "البيانات محمية من المسح التلقائي." : "قد يمسح المتصفح البيانات إذا امتلأت مساحة الجهاز — ثبّت التطبيق على الشاشة الرئيسية لحمايتها، واحتفظ بنسخة احتياطية."}`;
+    sz.textContent = `المساحة المستخدمة: ${fmtMB(e.usage || 0)}${e.quota ? ` من ${fmtMB(e.quota)} متاحة للتطبيق` : ""}. ${p ? "البيانات محمية من المسح التلقائي." : "قد يمسح المتصفح البيانات إذا امتلأت مساحة الجهاز، ثبّت التطبيق على الشاشة الرئيسية لحمايتها، واحتفظ بنسخة احتياطية."}`;
   } catch {}
 }
 window.addEventListener("online", updateNet);
@@ -236,11 +249,11 @@ function scopePicker(px, key, onChange) {
   P.label = () => {
     const n = P.set.size, btn = el("btn"), open = !el("panel").hidden;
     const names = [...P.set].map((id) => state.docs.get(id)?.title || id);
-    const txt = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات — بالكلمات فقط" : "البحث في: كل الأنظمة والمرفقات")
+    const txt = !n ? (P.wide ? "البحث في: كل الأنظمة والمرفقات، بالكلمات فقط" : "البحث في: كل الأنظمة والمرفقات")
       : n === 1 ? `البحث في: ${names[0]}`
       : `البحث في ${n} مصادر: ${names.slice(0, 2).join("، ")}${n > 2 ? "…" : ""}`;
     // القائمة مفتوحة: زر «إغلاق» واضح في المكان الذي فُتحت منه
-    btn.innerHTML = `<span class="sc-lbl">${esc(txt)}</span>${open ? '<span class="sc-x">إغلاق ▴</span>' : '<span class="sc-arw">▾</span>'}`;
+    btn.innerHTML = `<span class="sc-lbl">${esc(txt)}</span>${open ? `<span class="sc-x">${ico("x")}إغلاق</span>` : `<span class="sc-arw">${ico("back", "chev")}</span>`}`;
     el("sum").textContent = !n ? (P.wide ? "بالكلمات فقط، بدون تصنيف المخالفة" : "البحث في كل الأنظمة والمرفقات") : `محدد: ${n} ${n === 1 ? "مصدر" : n === 2 ? "مصدران" : n <= 10 ? "مصادر" : "مصدراً"}`;
     btn.classList.toggle("on", n > 0 || P.wide);
     btn.closest(".qs-scope").classList.toggle("open", open);
@@ -367,7 +380,7 @@ $("#docs").addEventListener("click", async (e) => {
     const list = wrap.querySelector(".doc-arts");
     if (!list.hidden) { list.hidden = true; return; }
     const arts = state.articles.filter((a) => a.docId === id);
-    list.innerHTML = arts.map((a) => `<div class="a" data-aid="${esc(a.id)}"><b>${esc(articleLabel(a))}</b> — ${esc(a.text.slice(0, 110))}${a.text.length > 110 ? "…" : ""}</div>`).join("");
+    list.innerHTML = arts.map((a) => `<div class="a" data-aid="${esc(a.id)}"><b>${esc(articleLabel(a))}</b>، ${esc(a.text.slice(0, 110))}${a.text.length > 110 ? "…" : ""}</div>`).join("");
     list.hidden = false;
     return;
   }
@@ -397,7 +410,7 @@ async function nextImport() {
     } else {
       text = await fileToText(file, prog);
       if (file.name.toLowerCase().endsWith(".pdf") && (arabicRatio(text) < 0.3 || text.trim().length < 50 || looksGarbled(text))) {
-        prog("النص داخل الملف مصوّر أو غير سليم — جاري القراءة الضوئية داخل الجهاز...");
+        prog("النص داخل الملف مصوّر أو غير سليم، جاري القراءة الضوئية داخل الجهاز...");
         const r = await ocr.ocrPdf(file, { maxPages: 400, onProgress: prog });
         text = r.text;
       }
@@ -439,7 +452,7 @@ function preparePreview(text, title) {
   $("#imp-summary").innerHTML = chunked
     ? `<span class="hint warn">لم أتعرّف على ترقيم المواد في «${esc(title)}»، فقسّمت النص إلى ${articles.length} مقطعاً. يفضّل أن يبدأ كل سطر مادة بعبارة «المادة ...».</span>`
     : `تم التعرّف على <b>${articles.length}</b> مادة في «${esc(title)}». راجع العناوين ثم احفظ.`;
-  $("#imp-list").innerHTML = articles.map((a) => `<li><b>${esc(articleLabel(a))}</b> — ${esc(a.text.slice(0, 90))}…</li>`).join("");
+  $("#imp-list").innerHTML = articles.map((a) => `<li><b>${esc(articleLabel(a))}</b>، ${esc(a.text.slice(0, 90))}…</li>`).join("");
   $("#imp-preview").hidden = false;
   setImpStatus("");
 }
@@ -567,12 +580,19 @@ $("#btn-search").addEventListener("click", () => {
   const q = $("#facts").value.trim();
   if (!q) return toast("اكتب الواقعة أولاً");
   if (state.loading) return toast("لحظات... جاري تجهيز المكتبة");
-  if (!state.articles.length) return toast("المكتبة فارغة — أضف الأنظمة أولاً");
+  if (!state.articles.length) return toast("المكتبة فارغة، أضف الأنظمة أولاً");
   runSearch(q);
   showClassification(q);
   $("#results-wrap").hidden = false; $("#ty-home").hidden = true;
   $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
 });
+// مسح الواقعة يمسح التكييف ونتائجه فوراً، ولا يبقى محفوظاً للعودة
+function tyReset() {
+  state.results = []; state.category = null; state.sugAnnex = []; state.lastQ = ""; state.forcedCat = null;
+  $("#results").innerHTML = ""; $("#results-wrap").hidden = true; $("#cls").hidden = true; $("#cls").innerHTML = "";
+  $("#ty-home").hidden = false; resumeSave();
+}
+$("#facts").addEventListener("input", () => { if (!$("#facts").value.trim() && (state.results.length || !$("#results-wrap").hidden || !$("#cls").hidden)) tyReset(); });
 $("#ty-home .ty-chips").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   $("#facts").value = b.dataset.q; $("#btn-search").click();
@@ -629,7 +649,7 @@ function renderResults() {
     return `<div class="res ${r.on ? "on" : ""}" data-i="${i}">
       <input type="checkbox" ${r.on ? "checked" : ""} aria-label="اختيار المادة">
       <div class="body">
-        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة — راجِعها</span>' : r.soft ? '<span class="tag">للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
+        <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة، راجِعها</span>' : r.soft ? '<span class="tag">للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
         <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
         <button class="more" type="button">عرض النص كاملاً</button>
       </div></div>`;
@@ -655,14 +675,14 @@ function selectedRefs() {
 function updateAiHint() {
   const h = $("#ai-hint"), b = $("#btn-ai");
   if (!h) return;
-  if (cap.sample) { h.textContent = "عبر حسابك في Claude (مجاني أو مدفوع، ضمن حدود خطتك) — ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
+  if (cap.sample) { h.textContent = "عبر حسابك في Claude (مجاني أو مدفوع، ضمن حدود خطتك)، ستُرسل الواقعة والمواد المحددة فقط (يُطلب إذنك أول مرة)."; b.disabled = false; return; }
   if (!settings.key) {
     b.querySelector("b").textContent = "صياغة مجانية"; b.querySelector("small").textContent = "عبر Claude · مذكرة نظامية";
-    h.textContent = navigator.onLine ? "ينسخ التطبيق الطلب ويفتح Claude: الصقه هناك، ثم انسخ الرد والصقه هنا واضغط «اعتماد الرد»." : "لا يوجد اتصال بالإنترنت — استخدم القالب الآن.";
+    h.textContent = navigator.onLine ? "ينسخ التطبيق الطلب ويفتح Claude: الصقه هناك، ثم انسخ الرد والصقه هنا واضغط «اعتماد الرد»." : "لا يوجد اتصال بالإنترنت، استخدم القالب الآن.";
     b.disabled = !navigator.onLine; return;
   }
   b.querySelector("b").textContent = "صياغة بالذكاء الاصطناعي"; b.querySelector("small").textContent = "مذكرة بصياغة نظامية";
-  if (!navigator.onLine) { h.textContent = "لا يوجد اتصال بالإنترنت — استخدم القالب الآن، وأعد الصياغة عند الاتصال."; b.disabled = true; }
+  if (!navigator.onLine) { h.textContent = "لا يوجد اتصال بالإنترنت، استخدم القالب الآن، وأعد الصياغة عند الاتصال."; b.disabled = true; }
   else { h.textContent = "ستُرسل الواقعة والمواد المحددة فقط."; b.disabled = false; }
 }
 
@@ -674,7 +694,7 @@ function snapshotRefs(refs) {
   });
 }
 function refMapFrom(snap) {
-  return new Map(snap.map((s) => [s.ref, { ...s, title: `${articleLabel(s)} — ${s.docTitle}`, short: `${articleLabel(s).replace("المادة", "م")} · ${shortTitle(s.docTitle, 22)}` }]));
+  return new Map(snap.map((s) => [s.ref, { ...s, title: `${articleLabel(s)}، ${s.docTitle}`, short: `${articleLabel(s).replace("المادة", "م")} · ${shortTitle(s.docTitle, 22)}` }]));
 }
 
 function renderMemo(streaming = false) {
@@ -720,7 +740,7 @@ function startMemo(mode, refs) {
 const fn = { group: "", q: "", open: "", opts: {}, basket: (() => { try { const b = JSON.parse(localStorage.getItem("fnBasket") || "[]"); return Array.isArray(b) ? b : []; } catch { return []; } })() };
 const fnNorm = (t) => (t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
 const fnRange = (r) => r.exact != null ? `${SAR(r.exact)} ريال`
-  : r.max ? (r.min ? `${SAR(r.min)} – ${SAR(r.max)} ريال` : `حتى ${SAR(r.max)} ريال`) : "إجراء — بلا غرامة";
+  : r.max ? (r.min ? `${SAR(r.min)} – ${SAR(r.max)} ريال` : `حتى ${SAR(r.max)} ريال`) : "إجراء، بلا غرامة";
 $("#fn-groups").innerHTML = [`<button data-g="" class="on">الكل</button>`, ...GROUPS.map((g) => `<button data-g="${g.id}">${esc(g.short)}</button>`)].join("");
 $("#fn-groups").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -790,7 +810,7 @@ function renderBasket() {
   $("#fn-basket").hidden = !rs.length;
   $("#fn-to-memo").hidden = !state.memo;
   if (!rs.length) return;
-  $("#fn-basket-items").innerHTML = rs.map((r, i) => `<div class="fn-bi"><span>${esc(r.v.code)} — ${esc(r.v.name)}</span><b>${fnRange(r)}</b><button data-i="${i}" aria-label="حذف">✕</button></div>`).join("");
+  $("#fn-basket-items").innerHTML = rs.map((r, i) => `<div class="fn-bi"><span>${esc(r.v.code)}، ${esc(r.v.name)}</span><b>${fnRange(r)}</b><button data-i="${i}" aria-label="حذف">✕</button></div>`).join("");
   const lo = rs.reduce((a, r) => a + (r.min || 0), 0), hi = rs.reduce((a, r) => a + (r.max || 0), 0);
   $("#fn-total").innerHTML = `<span>الإجمالي</span><b>${lo === hi ? SAR(hi) : `${SAR(lo)} – ${SAR(hi)}`} ريال</b>${rs.some((r) => r.prison) ? "<em>إضافة إلى عقوبة السجن المحتملة (م28)</em>" : ""}${rs.some((r) => r.min === 0 && r.max && r.exact == null) ? "<em>الحد الأدنى صفر حيث لم يحدد النص حداً أدنى</em>" : ""}`;
 }
@@ -866,9 +886,9 @@ $("#btn-stop").addEventListener("click", () => state.abort?.abort());
 // الصياغة المجانية التلقائية عبر حساب Claude للمستخدم (داخل claude.ai)
 const SAMPLE_ERR = {
   not_granted: "لم يُسمح للتطبيق باستخدام Claude. استخدم القالب أو «الصياغة المجانية» اليدوية.",
-  rate_limited: "تم بلوغ حد الاستخدام مؤقتاً — حاول بعد قليل.",
-  session_expired: "انتهت الجلسة — سجّل الدخول إلى Claude مجدداً.",
-  prompt_too_large: "الطلب طويل جداً — قلّل عدد المواد المحددة.",
+  rate_limited: "تم بلوغ حد الاستخدام مؤقتاً، حاول بعد قليل.",
+  session_expired: "انتهت الجلسة، سجّل الدخول إلى Claude مجدداً.",
+  prompt_too_large: "الطلب طويل جداً، قلّل عدد المواد المحددة.",
   refused: "تعذّر إكمال الصياغة لهذا الطلب. أعد صياغة الواقعة أو استخدم القالب.",
   sampling_disabled: "Claude غير متاح لهذا الحساب.",
 };
@@ -896,7 +916,7 @@ async function runSample(refs) {
     if (e?.code === "refused") state.memo.md = "";
     else state.memo.md = e?.text || state.memo.md || "";
     if (e?.code !== "cancelled") {
-      const msg = SAMPLE_ERR[e?.code] || "تعذّر الاتصال بـ Claude — أعد المحاولة.";
+      const msg = SAMPLE_ERR[e?.code] || "تعذّر الاتصال بـ Claude، أعد المحاولة.";
       state.memo.md += (state.memo.md ? "\n\n" : "") + "> " + msg;
       toast(msg, 4500);
       if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled"].includes(e?.code)) { cap.sample = null; }
@@ -1006,7 +1026,7 @@ function buildFinalModel() {
   });
   const annex = order.map((id, i) => {
     const r = m.refs.find((x) => x.ref === id);
-    return { n: i + 1, head: `${articleLabel(r)} — ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: (() => { const c = r.hint && anchorClause(r.text, r.hint); if (c) return c.part ? `… ${c.key} …` : (c.lead ? c.lead + " … " : "") + c.key.replace(/^[-•]\s+/, "");
+    return { n: i + 1, head: `${articleLabel(r)}، ${r.docTitle}${r.docRef ? " (" + r.docRef + ")" : ""}${r.pagesRef ? ` [ص ${r.pagesRef}]` : ""}`, text: (() => { const c = r.hint && anchorClause(r.text, r.hint); if (c) return c.part ? `… ${c.key} …` : (c.lead ? c.lead + " … " : "") + c.key.replace(/^[-•]\s+/, "");
       // مادة العقوبة: البند الذي يُحيل إلى المادة المخالَفة المستشهد بها من النظام نفسه (كما في متن المذكرة)، لا بند يشاركها كلمة
       const cited = m.refs.filter((x) => x !== r && x.docTitle === r.docTitle).map((x) => x.label);
       return (cited.length && penaltyText(r.text, m.facts, cited, true)) || relevantExcerpt(r.text, m.facts, 3); })() };
@@ -1074,7 +1094,7 @@ async function exportPdf() {
   if (!state.memo) return;
   try {
     const blob = await makePdf();
-    if (await download(fileBase() + ".pdf", blob)) toast(IN_CLAUDE ? "تم حفظ PDF — افتحه واطبعه من جهازك" : "تم حفظ ملف PDF");
+    if (await download(fileBase() + ".pdf", blob)) toast(IN_CLAUDE ? "تم حفظ PDF، افتحه واطبعه من جهازك" : "تم حفظ ملف PDF");
   } catch (err) { toast("تعذّر إنشاء PDF: " + err.message, 4000); }
 }
 // مشاركة المذكرة ملف PDF (واتساب، البريد…)؛ إن لم يدعم الجهاز مشاركة الملفات يُحفظ الملف بدلاً منها
@@ -1095,7 +1115,7 @@ async function sharePdf() {
       }
     }
   }
-  if (await download(file.name, blob)) toast("المشاركة غير مدعومة هنا — حُفظ ملف PDF لترسله", 4500);
+  if (await download(file.name, blob)) toast("المشاركة غير مدعومة هنا، حُفظ ملف PDF لترسله", 4500);
 }
 
 // الطباعة على نموذج الجهة تمر عبر ملف PDF (النموذج صفحة كاملة لا تُطبع خلف صفحات HTML بدقة)
@@ -1107,12 +1127,12 @@ async function printTplPdf() {
     f.onload = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch { open(u, "_blank"); } setTimeout(() => { f.remove(); URL.revokeObjectURL(u); }, 60000); };
     f.src = u; document.body.appendChild(f); return;
   }
-  if (await download(fileBase() + ".pdf", blob)) toast("حُفظت المذكرة على نموذجك ملف PDF — افتحه واطبعه من جهازك", 5000);
+  if (await download(fileBase() + ".pdf", blob)) toast("حُفظت المذكرة على نموذجك ملف PDF، افتحه واطبعه من جهازك", 5000);
 }
 function printFinal() {
   if (!state.memo) return;
   if (TPL) return printTplPdf();
-  if (IN_CLAUDE) { toast("الطباعة المباشرة غير متاحة هنا — سيُنشأ ملف PDF جاهز للطباعة", 4000); return exportPdf(); }
+  if (IN_CLAUDE) { toast("الطباعة المباشرة غير متاحة هنا، سيُنشأ ملف PDF جاهز للطباعة", 4000); return exportPdf(); }
   $("#print-area").innerHTML = finalHtml(buildFinalModel());
   const old = document.title; document.title = fileBase();
   window.print();
@@ -1149,7 +1169,7 @@ $("#fd-close").addEventListener("click", () => $("#final-dialog").close());
 $("#output").addEventListener("click", (e) => {
   const chip = e.target.closest("[data-ref]"); if (!chip || !state.memo) return;
   const s = state.memo.refs.find((r) => r.ref === chip.dataset.ref);
-  if (s) openArticle({ label: s.label, chunk: s.chunk, page: s.page, text: s.text }, s.docTitle + (s.docRef ? " — " + s.docRef : ""));
+  if (s) openArticle({ label: s.label, chunk: s.chunk, page: s.page, text: s.text }, s.docTitle + (s.docRef ? "، " + s.docRef : ""));
 });
 
 /* ---------------- الشكاوى الورقية: تصوير / رفع ← قراءة ← تصنيف ---------------- */
@@ -1162,7 +1182,7 @@ async function addIntakeFiles(files) {
       if (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) {
         status.textContent = "تجهيز صفحات الملف...";
         const { canvases } = await ocr.pdfPagesToCanvases(f, { maxPages: 15, onProgress: (m) => (status.textContent = m) });
-        canvases.forEach((c, i) => state.intake.push({ name: `${f.name} — ص${i + 1}`, canvas: c }));
+        canvases.forEach((c, i) => state.intake.push({ name: `${f.name}، ص${i + 1}`, canvas: c }));
       } else {
         const bmp = await createImageBitmap(f);
         const c = document.createElement("canvas");
@@ -1216,7 +1236,7 @@ function showClassification(text) {
     .map((n) => `<button type="button" class="annex${act.includes(n) ? " act" : ""}" data-doc="annex-${n}" title="${short(n)}">المرفق ${n}${act.includes(n) ? " · " + short(n) : ""}</button>`).join("");
   if (!res.length && !act.length) { box.hidden = true; if (!$("#results-wrap").hidden || state.results.length) scopeNote(); return; }
   box.innerHTML = `<div><b>التصنيف المقترح:</b> ${weak ? "— لم يتضح من الواقعة، اختره من القائمة" : res.length ? "" : "—"}${(weak ? [] : res).map((r) => `<span class="cat">${esc(r.name)} <small>${Math.round(r.confidence * 100)}٪</small></span>`).join("")}</div>
-    <div style="margin-top:4px"><select id="cat-pick" aria-label="تغيير التصنيف"><option value="">${res[0]?.forced ? "✓ تصنيف يدوي — تغيير" : "التصنيف غير دقيق؟ اختر الصحيح"}</option>${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__auto">↺ الرجوع للتصنيف الآلي</option></select></div>
+    <div style="margin-top:4px"><select id="cat-pick" aria-label="تغيير التصنيف"><option value="">${res[0]?.forced ? "✓ تصنيف يدوي، تغيير" : "التصنيف غير دقيق؟ اختر الصحيح"}</option>${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}<option value="__auto">↺ الرجوع للتصنيف الآلي</option></select></div>
     <div style="margin-top:4px"><b>ابحث في:</b> <button type="button" class="annex" data-doc="">كل الأنظمة والمرفقات</button><button type="button" class="annex" data-doc="__wide">بالكلمات فقط</button>${annexBtns ? " أو مرفق محدد: " + annexBtns : ""}</div>`;
   box.hidden = false;
   if (state.results.length) scopeNote();
@@ -1402,7 +1422,7 @@ function quickRank(q, list, n = 5, targets = null, scoped = false) {
 function quickLabel(o) {
   const d = state.docs.get(o.a.docId), t = d?.title || "";
   const c = o.clause;
-  if (c?.item) return (`البند (${c.item}) من `) + (c.art ? `المادة (${c.art}) من ${t}` : c.head ? `«${c.head}» — ${t}` : `${articleLabel(o.a)} من ${t}`);
+  if (c?.item) return (`البند (${c.item}) من `) + (c.art ? `المادة (${c.art}) من ${t}` : c.head ? `«${c.head}»، ${t}` : `${articleLabel(o.a)} من ${t}`);
   return `${articleLabel(o.a)} من ${t}`;
 }
 // معانٍ لا تُفهم من الألفاظ وحدها: «يعمل في عيادتين» = العمل في مؤسسة صحية أخرى غير المرخَّص عليها (الندب)
@@ -1681,6 +1701,7 @@ let qsTimer = null;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
+  { const ht = document.querySelector(".home-tiles"); if (ht) ht.hidden = $("#qs-home").hidden; }
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
   // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
   const scope = QS.get(), { q, top } = qsCompute(q0, scope, 4);
@@ -1695,8 +1716,8 @@ function runQuick() {
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
       <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
-  }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`} — جرّب كلمات أخرى أو وسّع النطاق.</p>`
-    : `<p class="hint">لا توجد مادة مطابقة — جرّب كلمات أخرى.</p>`);
+  }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`}، جرّب كلمات أخرى أو وسّع النطاق.</p>`
+    : `<p class="hint">لا توجد مادة مطابقة، جرّب كلمات أخرى.</p>`);
 }
 $("#qs-home").addEventListener("click", (e) => {
   const b = e.target.closest(".qs-chips button"); if (!b) return;
@@ -1720,12 +1741,12 @@ $("#qs-results").addEventListener("click", async (e) => {
   if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms, o.sent?.x || o.clause?.text);
   if (b.dataset.act === "cite") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
-    return copyText(citation(quickLabel(o), ex), "تم نسخ الاستشهاد — الصقه في المذكرة");
+    return copyText(citation(quickLabel(o), ex), "تم نسخ الاستشهاد، الصقه في المذكرة");
   }
   if (b.dataset.act === "share") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
     const d = state.docs.get(o.a.docId);
-    return shareText(quickLabel(o), `${quickLabel(o)}${d ? " — " + d.title : ""}\n«${ex}»\n\n— عبر تطبيق سَنَد`);
+    return shareText(quickLabel(o), `${quickLabel(o)}${d ? "، " + d.title : ""}\n«${ex}»\n\n— عبر تطبيق سَنَد`);
   }
   if (b.dataset.act === "copy") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 600);
@@ -1742,7 +1763,7 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   stopListen();
   $("#art-title").textContent = articleLabel(a);
   const d = state.docs.get(a.docId);
-  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? " — " + d.ref : "") : "")) + (a.pagesRef ? ` — ص ${a.pagesRef}` : "") + (d?.note ? ` — ⚠️ ${d.note}` : "");
+  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? "، " + d.ref : "") : "")) + (a.pagesRef ? `، ص ${a.pagesRef}` : "") + (d?.note ? `، ⚠️ ${d.note}` : "");
   // الشاهد: الفقرة الأقرب للواقعة تُعرض أعلى المادة وتُظلَّل في النص، فلا يحتاج المفتش لقراءة المادة كلها
   const want = hint || (terms || []).join(" "), flat = a.text.replace(/\s+/g, " ").trim();
   let key = want && flat.length > 260 ? qzPickClause(a.text, want).trim() : "";
@@ -1765,12 +1786,12 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   $("#art-text").innerHTML = ap ? ap.html : key ? sheetParas(a.text, "", key, want) : highlight(esc(a.text), terms || []);
   $("#art-text").classList.toggle("paras", !!key);
   $("#art-doc").classList.remove("open");
-  $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد — الصقه في المذكرة");
+  $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد، الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
-  $("#art-copy").onclick = () => copyText(`${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}`);
+  $("#art-copy").onclick = () => copyText(`${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}`);
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
-  $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)} — ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
+  $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
   $("#art-sheet").hidden = !(a.docId && a.num);
   $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx, want);
   $("#art-dialog").showModal();
@@ -1800,16 +1821,16 @@ function sheetPenalty(a, ctx) {
         "مع إغلاق المؤسسة والحرمان من الترخيص مدة لا تقل عن ستة أشهر ولا تزيد على سنتين");
     }
     return P("phi21", "10 – 100 ألف ريال", "غرامة مالية", "أو إغلاق المؤسسة حتى ستين يوماً، أو سحب الترخيص (عقوبة أو أكثر)",
-      n === 19 ? "التشغيل بعد انتهاء الترخيص دون تجديد قد تكيّفه اللجنة تشغيلاً دون ترخيص فتطبّق م20 — والتقدير لها" : "");
+      n === 19 ? "التشغيل بعد انتهاء الترخيص دون تجديد قد تكيّفه اللجنة تشغيلاً دون ترخيص فتطبّق م20، والتقدير لها" : "");
   }
   if (/^(law|reg)-hp$/.test(a.docId)) {
     if ([1, 4, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44].includes(n)) return null;
     const p28 = (lbl, ...x) => P("hp28", "حتى 100 ألف ريال", lbl, "و/أو السجن مدة لا تتجاوز ستة أشهر", ...x);
     if (n === 2) return p28("مزاولة المهنة دون ترخيص (م28/1)");
-    if (n === 7) return p28("الفقرة (ب) — م28/7", "وباقي فقراتها: م30 غرامة حتى 20 ألف ريال", DISC);
-    if (n === 27) return p28("الفقرة (3) — م28/7", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
-    if (n === 14) return p28("الفقرتان (أ، و) — م28/7", "والفقرات (ب، ج، د، هـ): م29 غرامة حتى 50 ألف ريال", DISC);
-    if ([9, 11, 19, 20, 22, 23, 24].includes(n)) return p28("غرامة مالية — م28/7", DISC);
+    if (n === 7) return p28("الفقرة (ب)، م28/7", "وباقي فقراتها: م30 غرامة حتى 20 ألف ريال", DISC);
+    if (n === 27) return p28("الفقرة (3)، م28/7", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
+    if (n === 14) return p28("الفقرتان (أ، و)، م28/7", "والفقرات (ب، ج، د، هـ): م29 غرامة حتى 50 ألف ريال", DISC);
+    if ([9, 11, 19, 20, 22, 23, 24].includes(n)) return p28("غرامة مالية، م28/7", DISC);
     if ([10, 12, 13].includes(n)) return P("hp29", "حتى 50 ألف ريال", "غرامة مالية", DISC);
     if (n === 26) return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
     return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "لعدم ورود نص عقوبة خاص بها", n >= 5 && n <= 27 ? DISC : "");
@@ -1865,11 +1886,11 @@ function openSheet(a, terms, hint, ctx0, want) {
       <div class="sh-num"><b>${arNum(a.num)}</b><small>${a.page ? "الصفحة" : a.chunk ? "المقطع" : esc(a.unit || "المادة")}</small></div></div>
     <div class="sh-title"><h3>${esc(articleLabel(a))}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
     <div class="sh-body">${sheetBody(a.text, ctx, hint, want)}</div>
-    ${pen ? `<div class="sh-sep">العقوبة — ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
+    ${pen ? `<div class="sh-sep">العقوبة، ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
       <div class="sh-pen"><div class="sh-row"><span>${esc(pen.lbl)}</span><b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<div class="sh-sub">${esc(x)}</div>`).join("")}</div>` : ""}
     ${ctx ? `<div class="sh-case"><b>الواقعة:</b> ${esc(ctx.length > 160 ? ctx.slice(0, 160) + "…" : ctx)}</div>` : ""}
-    <div class="sh-foot">صادرة من «سَنَد» — ${esc(hijri)}<br>للاسترشاد — يُرجع للنص الرسمي</div>`;
-  const plain = () => `${articleLabel(a)} — ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.notes.length ? "\n- " + pen.notes.join("\n- ") : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
+    <div class="sh-foot">صادرة من «سَنَد»، ${esc(hijri)}<br>للاسترشاد، يُرجع للنص الرسمي</div>`;
+  const plain = () => `${articleLabel(a)}، ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.notes.length ? "\n- " + pen.notes.join("\n- ") : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
   $("#sheet-copy").onclick = () => copyText(plain());
   $("#sheet-memo").onclick = () => { $("#sheet-dialog").close(); $("#art-dialog").close(); toTayyeef(a, ctx); };
   $("#sheet-img").onclick = async () => {
@@ -1939,7 +1960,7 @@ $("#history").addEventListener("click", async (e) => {
     $("#results-wrap").hidden = true; $("#output-wrap").hidden = false;
     renderMemo(); showVerify(); setEditing(true);
     $("#output-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
-    toast("نُسخت كمذكرة جديدة — عدّل بيانات المنشأة والواقعة ثم احفظ", 5000);
+    toast("نُسخت كمذكرة جديدة، عدّل بيانات المنشأة والواقعة ثم احفظ", 5000);
     return;
   }
   state.memo = h;
@@ -1963,7 +1984,7 @@ $("#set-save2").addEventListener("click", () => {
   localStorage.setItem("author", $("#set-author").value.trim());
   localStorage.setItem("org", $("#set-org").value.trim());
   localStorage.setItem("sigTitle", $("#set-sigtitle").value.trim());
-  toast("تم حفظ بيانات المفتش — تُضاف تلقائياً في كل مذكرة");
+  toast("تم حفظ بيانات المفتش، تُضاف تلقائياً في كل مذكرة");
 });
 $("#set-save").addEventListener("click", () => {
   localStorage.setItem("apiKey", $("#set-key").value.trim());
@@ -2038,7 +2059,7 @@ function mailInfo() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-mail]"); if (!b) return;
   const bug = b.dataset.mail === "bug";
-  const subject = bug ? "سَنَد — بلاغ عن خطأ" : "سَنَد — ملاحظة";
+  const subject = bug ? "سَنَد، بلاغ عن خطأ" : "سَنَد، ملاحظة";
   const body = (bug ? "ماذا حدث؟\n\nأين بالتحديد (أي شاشة أو بلاطة)؟\n\nما الذي كنت تتوقع حدوثه؟\n" : "ملاحظتي:\n") + mailInfo();
   location.href = `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
@@ -2070,8 +2091,8 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
     $("#off-refill").addEventListener("click", async () => {
       if (OFF.busy) return; OFF.busy = true; offlineCard();
       const r = await swAsk("offline-refill"); OFF.busy = false;
-      if (r) { OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات — التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف — حاول مرة أخرى`, 4000); }
-      else toast("تعذّر الوصول لملف الخدمة — أعد فتح التطبيق وحاول مرة أخرى", 4000);
+      if (r) { OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات، التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف، حاول مرة أخرى`, 4000); }
+      else toast("تعذّر الوصول لملف الخدمة، أعد فتح التطبيق وحاول مرة أخرى", 4000);
       updateNet();
     });
   } else { const c = $("#off-card"); if (c) c.hidden = true; }
@@ -2091,9 +2112,10 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   if (pv && $("#view-" + pv)) { v0 = pv; y0 = 0; try { history.replaceState(null, "", location.pathname); } catch {} }
   if (v0 && v0 !== "search" && $("#view-" + v0)) show(v0);
   addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
+  watchIcons();
   window.splashDone?.(); // شاشة البداية لا تنتظر تحميل المكتبة (لها مؤشرها الخاص)
   try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
-  tplLoad();
+  tplLoad(); homeDaily();
   if (rs) { resumeInputs(rs); resumeMemo(rs); }
   if (v0 === "library" || v0 === "history") show(v0);
   if (pv === "tayyeef") $("#facts")?.focus();
@@ -2155,7 +2177,7 @@ async function tplHead() {
 function tplUi() {
   const on = !!TPL;
   $("#tpl-box").hidden = !on; $("#tpl-clear").hidden = !on;
-  $("#tpl-status").textContent = on ? `✓ النموذج المفعّل: ${TPL.name || "ورقة الجهة"} — تُطبع المذكرة عليه.` : "لا يوجد نموذج: تُستخدم الترويسة الافتراضية.";
+  $("#tpl-status").textContent = on ? `✓ النموذج المفعّل: ${TPL.name || "ورقة الجهة"}، تُطبع المذكرة عليه.` : "لا يوجد نموذج: تُستخدم الترويسة الافتراضية.";
   if (!on) return;
   $("#tpl-img").src = TPL.img; $("#tpl-top").value = TPL.top; $("#tpl-bottom").value = TPL.bottom;
   $("#tpl-l1").style.top = (TPL.top / 297 * 100) + "%"; $("#tpl-l2").style.bottom = (TPL.bottom / 297 * 100) + "%";
@@ -2181,7 +2203,7 @@ $("#set-tpl").addEventListener("change", async (e) => {
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, TPL_W, TPL_H); g.drawImage(src, 0, 0, TPL_W, TPL_H);
     TPL = { img: c.toDataURL("image/jpeg", 0.88), ...tplMargins(c), name: f.name };
     await tplHead(); await tplSave(); tplUi();
-    toast("✅ فُعّل نموذج الجهة — راجع الخطين في المعاينة", 4000);
+    toast("✅ فُعّل نموذج الجهة، راجع الخطين في المعاينة", 4000);
   } catch (err) { $("#tpl-status").textContent = "تعذّر قراءة النموذج: " + (err.message || err); tplUi(); }
 });
 for (const id of ["#tpl-top", "#tpl-bottom"]) $(id).addEventListener("change", async (e) => {
@@ -2200,7 +2222,7 @@ async function shareText(title, text) {
   if (navigator.share) {
     try { await navigator.share({ title, text }); return; } catch (e) { if (e && e.name === "AbortError") return; }
   }
-  await copyText(text, "المشاركة غير مدعومة هنا — نُسخ النص لتلصقه");
+  await copyText(text, "المشاركة غير مدعومة هنا، نُسخ النص لتلصقه");
 }
 
 /* ---------------- المظهر وحجم الخط ---------------- */
@@ -2314,7 +2336,7 @@ function micFor(mic, inp, { append = false, onText = null, onDone = null, listen
     base = append ? inp.value.replace(/\s+$/, "") : "";
     mic.classList.add("on"); inp.placeholder = listening;
     rec.onresult = (e) => { let t = ""; for (const r of e.results) t += r[0].transcript; inp.value = (base ? base + (/[.!؟?]$/.test(base) ? " " : " ") : "") + t.trim(); inp.dispatchEvent(new Event("input", { bubbles: true })); onText?.(); };
-    rec.onerror = (e) => toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "اسمح للتطبيق باستخدام المايكروفون من إعدادات الجوال" : e.error === "no-speech" ? "لم أسمع شيئاً — حاول مرة أخرى" : "تعذّر التعرّف على الصوت", 3500);
+    rec.onerror = (e) => toast(e.error === "not-allowed" || e.error === "service-not-allowed" ? "اسمح للتطبيق باستخدام المايكروفون من إعدادات الجوال" : e.error === "no-speech" ? "لم أسمع شيئاً، حاول مرة أخرى" : "تعذّر التعرّف على الصوت", 3500);
     rec.onend = () => { mic.classList.remove("on"); inp.placeholder = PH; rec = null; onDone?.(inp.value.trim()); };
     try { rec.start(); } catch { mic.classList.remove("on"); inp.placeholder = PH; rec = null; toast("تعذّر تشغيل المايكروفون"); }
   });
@@ -2348,30 +2370,30 @@ async function qrPng() {
   g.fillStyle = "#0f3d3a"; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(pad + k * cell, pad + r * cell, cell, cell);
   await document.fonts?.ready;
   g.textAlign = "center"; g.direction = "rtl"; g.fillStyle = "#00817a"; g.font = 'bold 36px "Majalla", system-ui, sans-serif';
-  g.fillText("سَنَد — المرجع النظامي للمفتش الصحي", W / 2, W + 40);
+  g.fillText("سَنَد، المرجع النظامي للمفتش الصحي", W / 2, W + 40);
   g.fillStyle = "#555"; g.font = '30px "Majalla", system-ui, sans-serif'; g.fillText("امسح الرمز بكاميرا الجوال لفتح التطبيق", W / 2, W + 88);
   g.direction = "ltr"; g.font = "22px system-ui, sans-serif"; g.fillStyle = "#777"; g.fillText(appUrl(), W / 2, W + 128);
   return new Promise((ok) => c.toBlob(ok, "image/png"));
 }
 $("#qr-share").addEventListener("click", async () => {
-  const url = appUrl(), text = `سَنَد — المرجع النظامي للمفتش الصحي\nافتح الرابط وثبّته من المتصفح:\n${url}`;
+  const url = appUrl(), text = `سَنَد، المرجع النظامي للمفتش الصحي\nافتح الرابط وثبّته من المتصفح:\n${url}`;
   try {
     const file = new File([await qrPng()], "sanad-qr.png", { type: "image/png" });
     if (!IN_CLAUDE && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
     if (!IN_CLAUDE && navigator.share) { await navigator.share({ title: "سَنَد", text, url }); return; }
-    await copyText(text, "نُسخ الرابط — الصقه في واتساب أو غيره");
-  } catch (e) { if (e?.name !== "AbortError") copyText(text, "نُسخ الرابط — الصقه في واتساب أو غيره"); }
+    await copyText(text, "نُسخ الرابط، الصقه في واتساب أو غيره");
+  } catch (e) { if (e?.name !== "AbortError") copyText(text, "نُسخ الرابط، الصقه في واتساب أو غيره"); }
 });
 
 $("#apk-share").addEventListener("click", async () => {
-  const text = "سَنَد — المرجع النظامي للمفتش الصحي\nملف تثبيت أندرويد: افتحه على الجوال واضغط «تثبيت».";
+  const text = "سَنَد، المرجع النظامي للمفتش الصحي\nملف تثبيت أندرويد: افتحه على الجوال واضغط «تثبيت».";
   try {
     toast("جاري تجهيز الملف...");
     const r = await fetch("sanad.apk"); if (!r.ok) throw new Error(r.status);
     const file = new File([await r.blob()], "sanad.apk", { type: "application/vnd.android.package-archive" });
     if (!IN_CLAUDE && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
-    if (await download("sanad.apk", file)) toast("حُفظ ملف APK — أرسله من مدير الملفات", 4500);
-  } catch (e) { if (e?.name !== "AbortError") toast("تعذّر تجهيز الملف — تأكد من الاتصال بالإنترنت", 4000); }
+    if (await download("sanad.apk", file)) toast("حُفظ ملف APK، أرسله من مدير الملفات", 4500);
+  } catch (e) { if (e?.name !== "AbortError") toast("تعذّر تجهيز الملف، تأكد من الاتصال بالإنترنت", 4000); }
 });
 
 /* ---------------- الجولة التعريفية (تظهر أول مرة، ومتاحة دائماً من الرئيسية والإعدادات) ---------------- */
@@ -2445,7 +2467,7 @@ else if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
 /* ---------------- الاستشهاد والنسخ ---------------- */
 function citation(label, text) { return `استناداً إلى ${label}، والتي تنص على: «${text.replace(/\s+/g, " ").trim()}».`; }
 // النسخ: واجهة الحافظة، ثم الطريقة القديمة (بعض جوالات شاومي والإطارات المضمّنة ترفض الأولى)،
-// وإن تعذّر الاثنان يُعرض النص محدداً في نافذة لينسخه المستخدم بنفسه — لا يضيع الزر أبداً
+// وإن تعذّر الاثنان يُعرض النص محدداً في نافذة لينسخه المستخدم بنفسه، لا يضيع الزر أبداً
 async function clip(t) {
   try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true; } } catch {}
   try {
@@ -2456,7 +2478,7 @@ async function clip(t) {
 }
 function copyManual(t) {
   const d = document.createElement("dialog"); d.className = "confirm-dialog copy-dialog";
-  d.innerHTML = `<p>تعذّر النسخ التلقائي على هذا الجهاز — النص محدد، اضغط عليه مطوّلاً واختر «نسخ»:</p><textarea readonly rows="7"></textarea><div class="row"><button class="primary" data-v="1">تم</button></div>`;
+  d.innerHTML = `<p>تعذّر النسخ التلقائي على هذا الجهاز، النص محدد، اضغط عليه مطوّلاً واختر «نسخ»:</p><textarea readonly rows="7"></textarea><div class="row"><button class="primary" data-v="1">تم</button></div>`;
   const ta = d.querySelector("textarea"); ta.value = t;
   d.addEventListener("click", (e) => { if (e.target.closest("button")) d.close(); });
   d.addEventListener("close", () => d.remove());
@@ -2472,7 +2494,7 @@ function stopListen() { if (TTS && (ttsOn || TTS.speaking)) TTS.cancel(); ttsOn 
 function toggleListen(text) {
   if (!TTS) return;
   if (ttsOn) return stopListen();
-  if (!arVoice()) toast("قد لا يتوفر صوت عربي على هذا الجهاز — فعّله من إعدادات «تحويل النص إلى كلام»", 4000);
+  if (!arVoice()) toast("قد لا يتوفر صوت عربي على هذا الجهاز، فعّله من إعدادات «تحويل النص إلى كلام»", 4000);
   // المقاطع القصيرة أثبت على الجوالات
   const parts = text.replace(/\s+/g, " ").match(/[^.!؟?:\n]{1,220}[.!؟?:]?/g) || [text];
   ttsOn = true; const b = $("#art-listen"); b.textContent = "⏹ إيقاف"; b.classList.add("on");
@@ -2514,7 +2536,7 @@ function lockUi() {
   $("#lock-status").classList.toggle("on", on);
   $("#lock-on").hidden = on; $("#lock-change").hidden = !on; $("#lock-off").hidden = !on; $("#lock-rec").hidden = !on;
   const r = recHas(); $("#lock-rec-status").hidden = !on;
-  $("#lock-rec-status").innerHTML = r.code && r.q ? "✓ رمز الاسترجاع وسؤال الأمان مضبوطان — يمكنك استرجاع الرمز إن نسيته." : r.code || r.q ? "⚠ طريقة استرجاع واحدة فقط مضبوطة — يُفضّل ضبط الاثنتين." : "⚠ لم تضبط طريقة لاسترجاع الرمز — إن نسيته فستُحذف مذكراتك.";
+  $("#lock-rec-status").innerHTML = r.code && r.q ? "✓ رمز الاسترجاع وسؤال الأمان مضبوطان، يمكنك استرجاع الرمز إن نسيته." : r.code || r.q ? "⚠ طريقة استرجاع واحدة فقط مضبوطة، يُفضّل ضبط الاثنتين." : "⚠ لم تضبط طريقة لاسترجاع الرمز، إن نسيته فستُحذف مذكراتك.";
   $("#lock-rec-status").classList.toggle("warn", !(r.code && r.q));
 }
 function lockOpen(mode) {
@@ -2543,8 +2565,8 @@ async function lockDigit(k) {
   const pin = LOCK.buf; await new Promise((r) => setTimeout(r, 120));
   const ok = async () => (await pinHash(pin)) === localStorage.getItem("sanad-pin");
   if (LOCK.mode === "unlock") {
-    const w = pinWait(); if (w) { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = `محاولات كثيرة — انتظر ${nW(w, ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}`; return; }
-    if (await ok()) { localStorage.removeItem("sanad-pin-try"); lockClose(); } else { pinFail(); LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = pinWait() ? `محاولات كثيرة — انتظر ${nW(pinWait(), ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}` : "الرمز غير صحيح"; }
+    const w = pinWait(); if (w) { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = `محاولات كثيرة، انتظر ${nW(w, ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}`; return; }
+    if (await ok()) { localStorage.removeItem("sanad-pin-try"); lockClose(); } else { pinFail(); LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = pinWait() ? `محاولات كثيرة، انتظر ${nW(pinWait(), ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}` : "الرمز غير صحيح"; }
     return;
   }
   if (LOCK.mode === "recverify") { if (await ok()) recSetup(true); else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
@@ -2552,7 +2574,7 @@ async function lockDigit(k) {
   if (LOCK.mode === "change") { if (await ok()) { LOCK.mode = "set"; LOCK.buf = ""; $("#lock-title").textContent = "اختر الرمز الجديد"; $("#lock-sub").textContent = ""; lockDots(); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
   if (LOCK.mode === "set") {
     if (!LOCK.first) { LOCK.first = pin; LOCK.buf = ""; $("#lock-title").textContent = "أعد إدخال الرمز للتأكيد"; $("#lock-sub").textContent = ""; return lockDots(); }
-    if (pin !== LOCK.first) { LOCK.first = ""; LOCK.buf = ""; lockDots(true); $("#lock-title").textContent = "اختر رمزاً من ٤ أرقام"; $("#lock-sub").textContent = "الرمزان غير متطابقين — حاول مرة أخرى"; return; }
+    if (pin !== LOCK.first) { LOCK.first = ""; LOCK.buf = ""; lockDots(true); $("#lock-title").textContent = "اختر رمزاً من ٤ أرقام"; $("#lock-sub").textContent = "الرمزان غير متطابقين، حاول مرة أخرى"; return; }
     localStorage.setItem("sanad-pin", await pinHash(pin)); lockUi();
     if (LOCK.reset) { LOCK.reset = false; lockClose(); toast("تم تعيين الرمز الجديد ✓", 3000); return; }
     const r = recHas(); if (!r.code || !r.q) return recSetup(false);
@@ -2580,7 +2602,7 @@ function recSetup(fromSettings) {
   const code = recNewCode(), oldQ = localStorage.getItem("sanad-sq") || "";
   const isPreset = !oldQ || REC_QS.includes(oldQ);
   recShow(`<div class="lk-ic">🛟</div><h2>طريقة استرجاع الرمز</h2><p class="lock-sub">إن نسيت الرمز، يمكنك استرجاعه بإحدى الطريقتين دون أن تفقد مذكراتك.</p>
-    <div class="lk-card"><b>١. رمز الاسترجاع</b><small>اكتبه في ورقة أو صوّره واحفظه في مكان آمن — لن يُعرض مرة أخرى.</small>
+    <div class="lk-card"><b>١. رمز الاسترجاع</b><small>اكتبه في ورقة أو صوّره واحفظه في مكان آمن، لن يُعرض مرة أخرى.</small>
       <div class="lk-code" dir="ltr">${code}</div><button type="button" class="lk-mini" id="rec-copy">نسخ الرمز</button></div>
     <div class="lk-card"><b>٢. سؤال الأمان</b>
       <select id="rec-q">${REC_QS.map((q) => `<option ${q === oldQ ? "selected" : ""}>${esc(q)}</option>`).join("")}<option value="__own" ${!isPreset ? "selected" : ""}>سؤال من اختياري…</option></select>
@@ -2624,7 +2646,7 @@ function recForgot(tab) {
   const inp = $("#rec-in"); inp?.focus();
   inp?.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#rec-go").click(); });
   if ($("#rec-go")) $("#rec-go").onclick = async () => {
-    const w = recWait(); if (w) return ($("#rec-err").textContent = `محاولات كثيرة — انتظر ${nW(w, ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}`);
+    const w = recWait(); if (w) return ($("#rec-err").textContent = `محاولات كثيرة، انتظر ${nW(w, ["ثانية واحدة", "ثانيتين", "ثوانٍ", "ثانية", "ثانية"])}`);
     const good = tab === "code" ? (await recHash("rec", recNormCode(inp.value))) === localStorage.getItem("sanad-rec")
       : (await recHash("ans", recNormAns(inp.value))) === localStorage.getItem("sanad-sa");
     if (!good) { recFail(); $("#rec-err").textContent = tab === "code" ? "رمز الاسترجاع غير صحيح" : "الجواب غير صحيح"; return; }
@@ -2745,7 +2767,15 @@ const QZ_GROUP = { "law-hp|2": "lic", "law-phi|4": "lic", "law-phi|8": "lic", "r
   "law-hp|28": "penalty", "law-hp|29": "penalty", "law-hp|30": "penalty", "law-pharm|37": "penalty" };
 const QZ = { list: [], i: 0, score: 0 };
 const qzArt = (k) => artBy(...String(k).split("|"));
-const qzLabel = (a) => `${articleLabel(a)} — ${state.docs.get(a.docId)?.title || ""}`;
+const qzLabel = (a) => `${articleLabel(a)}، ${state.docs.get(a.docId)?.title || ""}`;
+// اسم مختصر للمادة ونظامها (بلا تكرار العنوان الطويل)
+const qzShort = (a) => `${articleLabel(a)} · ${KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 30)}`;
+// الإجابة الصحيحة مباشرة: المادة والفقرة المنطبقة ثم نصها فقط. إن كان للواقعة عبارة شاهد (h) فهي التي تحدد الفقرة لا تشابه الكلمات
+function qzAnswer(c, k, q, hint) {
+  const cl = qzPickClause(c.text, hint || q, qzGroups(k).includes("penalty")), m = cl.match(/^(\d+\/\d+)\s/);
+  return `<div class="tr-v ok"><span>✓</span><div><button type="button" class="link-btn ans-link" data-k="${esc(k)}">${esc(qzShort(c))}${m ? `، الفقرة ${m[1]}` : ""}</button>
+    <p class="ex-cl">«${esc(qsTidy(qzFit(m ? cl.slice(m[0].length) : cl, hint || q, 240), 260))}»</p></div></div>`;
+}
 function shuffle(x) { x = x.slice(); for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; }
 // الإعدادات والسجل: المستوى، وعدد الأسئلة، ونتائج الجولات، والأسئلة التي أخطأت فيها
 const qzStore = () => Object.assign({ lv: "all", n: 10, rounds: [], miss: {} }, LS.get("sanad-qz", {}));
@@ -2768,13 +2798,13 @@ function quizStart() {
   const weak = Object.entries(byK).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([k]) => qzArt(k));
   $("#qz-prog").textContent = "";
   $("#qz-body").innerHTML = `<div class="qz-setup">
-    <p class="qz-lead">وقائع من جولات التفتيش على المنشآت الصحية الخاصة والصيدليات — اختر لكل واقعة المادة المنطبقة.</p>
+    <p class="qz-lead">وقائع من جولات التفتيش على المنشآت الصحية الخاصة والصيدليات، اختر لكل واقعة المادة المنطبقة.</p>
     <div class="qz-opt"><b>المستوى</b><div class="seg" data-g="lv">${lvs.map(([v, t]) => `<button type="button" data-v="${v}" class="${st.lv === v ? "on" : ""}">${t}</button>`).join("")}</div></div>
     <div class="qz-opt"><b>عدد الأسئلة</b><div class="seg" data-g="n">${ns.map((v) => `<button type="button" data-v="${v}" class="${+st.n === v ? "on" : ""}">${v || "الكل"}</button>`).join("")}</div></div>
     <p class="hint small" id="qz-avail"></p>
     <button type="button" id="qz-go" class="primary qz-go">ابدأ التدريب</button>
     ${R.length ? `<div class="qz-stats"><h4>سجلك</h4><div class="qz-st"><div><b>${R.length}</b><small>جولة</small></div><div><b>${last.s}/${last.n}</b><small>آخر نتيجة</small></div><div><b>${best}%</b><small>أفضل نتيجة</small></div><div><b>${avg}%</b><small>المتوسط</small></div></div>
-      ${weak.length ? `<p class="qz-weak-h">أكثر ما تخطئ فيه:</p><ul class="qz-weak">${weak.map(([k, c]) => `<li>${esc(qzLabel(qzArt(k)))} <span class="muted small">(${c})</span></li>`).join("")}</ul>` : ""}
+      ${weak.length ? `<p class="qz-weak-h">أكثر ما تخطئ فيه:</p><ul class="qz-weak">${weak.map(([k, c]) => `<li>${esc(qzShort(qzArt(k)))} <span class="muted small">(${c})</span></li>`).join("")}</ul>` : ""}
       <button type="button" id="qz-reset" class="link-btn">مسح السجل</button></div>` : ""}
   </div>`;
   qzAvail();
@@ -2782,7 +2812,7 @@ function quizStart() {
 }
 function qzAvail() {
   const st = qzStore(), n = qzPool(st.lv, st).length, want = +st.n || n;
-  $("#qz-avail").textContent = `المتاح في هذا المستوى: ${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"])}` + (want > n ? ` — ستكون الجولة ${nW(n, ["سؤالاً واحداً", "سؤالين", "أسئلة", "سؤالاً", "سؤال"])}` : "");
+  $("#qz-avail").textContent = `المتاح في هذا المستوى: ${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"])}` + (want > n ? `، ستكون الجولة ${nW(n, ["سؤالاً واحداً", "سؤالين", "أسئلة", "سؤالاً", "سؤال"])}` : "");
 }
 function quizBegin() {
   const st = qzStore(), pool = qzPool(st.lv, st);
@@ -2858,13 +2888,13 @@ function quizDraw() {
   $("#qz-prog").textContent = `سؤال ${QZ.i + 1} من ${QZ.list.length}`;
   $("#qz-body").innerHTML = `<div class="qz-case"><small>الواقعة</small><p>${esc(it.q)}</p></div>
     <p class="qz-ask">${isPen ? "اختر مادة العقوبة:" : "ما المادة المنطبقة؟"}</p>
-    <div class="qz-opts">${opts.map((k) => `<button type="button" data-k="${esc(k)}">${esc(qzLabel(qzArt(k)))}</button>`).join("")}</div>
+    <div class="qz-opts">${opts.map((k) => `<button type="button" data-k="${esc(k)}">${esc(qzShort(qzArt(k)))}</button>`).join("")}</div>
     <div id="qz-fb"></div>`;
 }
 function quizEnd() {
   const n = QZ.list.length, s = QZ.score;
   const st = qzStore(); st.rounds = [...st.rounds, { d: Date.now(), s, n, lv: QZ.lv }].slice(-50); qzSave(st);
-  const msg = s === n ? "ممتاز! إجابات كاملة 🎉" : s >= n * 0.75 ? "أحسنت! مستوى ممتاز" : s >= n / 2 ? "جيد — راجع المواد التي أخطأت فيها" : "يحتاج مراجعة — جرّب مرة أخرى";
+  const msg = s === n ? "ممتاز! إجابات كاملة 🎉" : s >= n * 0.75 ? "أحسنت! مستوى ممتاز" : s >= n / 2 ? "جيد، راجع المواد التي أخطأت فيها" : "يحتاج مراجعة، جرّب مرة أخرى";
   $("#qz-prog").textContent = "النتيجة";
   $("#qz-body").innerHTML = `<div class="qz-end"><div class="qz-score">${s}<small>/${n}</small></div><p>${msg}</p>
     <div class="bk-btns"><button type="button" class="bk-p" id="qz-again">جولة جديدة</button><button type="button" class="bk-s" id="qz-redo">نفس الإعدادات</button><button type="button" class="bk-t" id="qz-done">إغلاق</button></div></div>`;
@@ -2886,7 +2916,7 @@ $("#qz-body").addEventListener("click", (e) => {
   { const st = qzStore(); if (right) { if (st.miss[it.q] > 1) st.miss[it.q]--; else delete st.miss[it.q]; } else st.miss[it.q] = (st.miss[it.q] || 0) + 1; qzSave(st); }
   b.closest(".qz-opts").classList.add("done");
   b.closest(".qz-opts").querySelectorAll("button").forEach((x) => { if (x.dataset.k === it.k) x.classList.add("ok"); else if (x === b) x.classList.add("bad"); });
-  $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(qzLabel(a))}</b>
+  $("#qz-fb").innerHTML = `<div class="qz-fb ${right ? "ok" : "bad"}"><b>${right ? "✓ إجابة صحيحة" : "✗ الإجابة الصحيحة: " + esc(qzShort(a))}</b>
     <p>«${esc(qsTidy(qzFit(qzPickClause(a.text, it.q, qzGroups(it.k).includes("penalty")), it.q, 260), 280))}»</p></div>
     <button type="button" id="qz-next" class="primary qz-next">${QZ.i + 1 < QZ.list.length ? "السؤال التالي" : "عرض النتيجة"}</button>`;
   $("#qz-next").scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -2912,7 +2942,7 @@ const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `الم
 function chkItem(it, si, i, tag) {
   const [r, k, f] = it, a = chkArt(k, f);
   const lbl = a ? (/^\d+$/.test(String(a.num)) ? artNo(a) : articleLabel(a)) : "";
-  const full = a ? `${articleLabel(a)} — ${state.docs.get(a.docId)?.title || ""}` : "";
+  const full = a ? `${articleLabel(a)}، ${state.docs.get(a.docId)?.title || ""}` : "";
   return `<div class="chk-it">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
 }
 function chkOpen() {
@@ -2932,7 +2962,7 @@ function chkDraw() {
   $("#chk-prog").textContent = `${S.ic} ${S.t}`;
   const si = CHK_SEC.indexOf(S);
   $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="🔎 ابحث في ${esc(S.t)}…" autocomplete="off"></div>
-    <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])} — اضغط على المادة أمام البند لعرض نصها.</p>
+    <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.</p>
     <div class="chk-list">${S.items.map((it, i) => chkItem(it, si, i)).join("")}</div>`;
   $("#chk-body").scrollTop = 0;
   // البحث يثبت تحت الشريط العلوي أثناء التمرير
@@ -2945,7 +2975,7 @@ function chkSecFilter(q) {
   let n = 0;
   $("#chk-body").querySelectorAll(".chk-list .chk-it").forEach((el) => { const ok = !ws.length || ws.every((w) => ckNorm(el.textContent).includes(w)); el.hidden = !ok; if (ok) n++; });
   $("#chk-sn").textContent = ws.length ? (n ? nW(n, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"]) : "لم أجد بنداً بهذه الكلمات في هذا القسم.")
-    : `${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])} — اضغط على المادة أمام البند لعرض نصها.`;
+    : `${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.`;
 }
 // شبكة الأقسام، أو نتائج البحث في كل البنود إذا كُتب شيء
 function chkRes() {
@@ -3024,7 +3054,7 @@ $("#ev-input")?.addEventListener("change", async (e) => {
   for (const f of files.slice(0, 8)) { try { state.memo.evidence.push(await imgToJpeg(f)); } catch { toast("تعذّرت قراءة صورة"); } }
   renderEvidence();
   if (state.memo.saved) await db.put("history", { ...state.memo });
-  toast(state.memo.saved ? "أُضيفت الصورة وحُفظت" : "أُضيفت الصورة — اضغط «حفظ» لحفظها مع المذكرة", 3500);
+  toast(state.memo.saved ? "أُضيفت الصورة وحُفظت" : "أُضيفت الصورة، اضغط «حفظ» لحفظها مع المذكرة", 3500);
 });
 $("#ev-thumbs")?.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-ev]"); if (!b || !state.memo) return;
@@ -3049,7 +3079,7 @@ async function facNote() {
   if (!hits.length) { box.innerHTML = ""; return; }
   box.innerHTML = `<div class="fac-hit"><b>⚠ لهذه المنشأة ${hits.length === 1 ? "مذكرة سابقة" : hits.length + " مذكرات سابقة"} في سجلك</b>
     <span>راعِ أحكام تكرار المخالفة عند تقدير العقوبة.</span>
-    <ul>${hits.slice(0, 3).map((h) => `<li><button type="button" class="link-btn" data-hist="${esc(h.id)}">${new Date(h.createdAt).toLocaleDateString("ar-SA")} — ${esc(shortTitle(h.category || h.facts.replace(/\s+/g, " "), 60))}</button></li>`).join("")}</ul></div>`;
+    <ul>${hits.slice(0, 3).map((h) => `<li><button type="button" class="link-btn" data-hist="${esc(h.id)}">${new Date(h.createdAt).toLocaleDateString("ar-SA")}، ${esc(shortTitle(h.category || h.facts.replace(/\s+/g, " "), 60))}</button></li>`).join("")}</ul></div>`;
 }
 $("#ty-fac-note").addEventListener("click", async (e) => {
   const b = e.target.closest("[data-hist]"); if (!b) return;
@@ -3082,7 +3112,7 @@ function facMeta(m) {
   if (!f) return [["المنشأة", m.fac || ""]];
   const v = f.visit ? new Date(f.visit) : null;
   return [["المنشأة", [f.name, f.type && `(${f.type})`].filter(Boolean).join(" ")],
-    ["رقم الترخيص", f.lic ? f.lic + (f.exp ? ` — ينتهي في ${fmtGreg(f.exp)}` : "") : ""],
+    ["رقم الترخيص", f.lic ? f.lic + (f.exp ? `، ينتهي في ${fmtGreg(f.exp)}` : "") : ""],
     ["الموقع", f.city], ["المشرف الفني / المدير المسؤول", f.sup],
     ["تاريخ الزيارة", v && !isNaN(v) ? `${dateLine(v.getTime())}، الساعة ${v.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" })}` : ""]
   ].filter(([k, x]) => x || k === "المنشأة");
@@ -3095,7 +3125,7 @@ function facUi() {
   if (f.name || f.lic) {
     $("#fac-sum").textContent = f.name || "منشأة بدون اسم";
     $("#fac-sub").textContent = expired ? "⚠ الترخيص منتهٍ وقت الزيارة" : (facLine(f) || "اضغط لإكمال البيانات");
-  } else { $("#fac-sum").textContent = "بيانات المنشأة"; $("#fac-sub").textContent = "اختياري — تظهر في المذكرة وتُحفظ لزياراتك القادمة"; }
+  } else { $("#fac-sum").textContent = "بيانات المنشأة"; $("#fac-sub").textContent = "اختياري، تظهر في المذكرة وتُحفظ لزياراتك القادمة"; }
   card.classList.toggle("filled", !!(f.name || f.lic)); card.classList.toggle("warn", expired);
   const w = $("#fac-warn");
   if (expired) {
@@ -3112,7 +3142,7 @@ async function facStore(f, quiet) {
   if (i >= 0) FACS.splice(i, 1);
   FACS.unshift(rec);
   await db.setMeta("facilities", FACS); await facLoad();
-  if (!quiet) toast(i >= 0 ? "حُدّثت بيانات المنشأة المحفوظة" : "حُفظت المنشأة — ستظهر لك بمجرد كتابة اسمها مرة أخرى", 4000);
+  if (!quiet) toast(i >= 0 ? "حُدّثت بيانات المنشأة المحفوظة" : "حُفظت المنشأة، ستظهر لك بمجرد كتابة اسمها مرة أخرى", 4000);
 }
 function facPick(id) {
   const r = FACS.find((x) => x.id === id); if (!r) return;
@@ -3174,7 +3204,7 @@ function bkRemindUi() {
   const snooze = +LS.get("sanad-bk-snooze", 0);
   const due = every && Date.now() - (last || +LS.get("sanad-bk-since", Date.now())) >= every * 864e5 && Date.now() > snooze;
   $("#bk-remind").hidden = !due;
-  if (due) $("#bk-remind-sub").textContent = last ? `آخر نسخة قبل ${nW(Math.floor((Date.now() - last) / 864e5), ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} — صدّر نسخة جديدة` : "لم تُصدِّر نسخة بعد — احفظ نسخة من محفوظاتك";
+  if (due) $("#bk-remind-sub").textContent = last ? `آخر نسخة قبل ${nW(Math.floor((Date.now() - last) / 864e5), ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])}، صدّر نسخة جديدة` : "لم تُصدِّر نسخة بعد، احفظ نسخة من محفوظاتك";
 }
 $("#bk-every").addEventListener("change", (e) => {
   LS.set("sanad-bk-every", +e.target.value); LS.set("sanad-bk-since", Date.now()); bkRemindUi();
@@ -3354,7 +3384,7 @@ function renderPending() {
   if (!$("#ev-pending")) return;
   const ev = state.evidence || [];
   $("#ev-pending").innerHTML = ev.length ? ev.map((a, i) => `<div class="ev-th"><img src="${esc(safeImg(a.dataUrl))}" alt="${esc(a.name)}"><button type="button" data-evp="${i}" aria-label="إزالة الصورة">×</button></div>`).join("")
-    + `<p class="hint small ev-pend-note">${ev.length === 1 ? "صورة واحدة جاهزة" : ev.length + " صور جاهزة"} — تُرفق بالمذكرة عند إنشائها.</p>` : "";
+    + `<p class="hint small ev-pend-note">${ev.length === 1 ? "صورة واحدة جاهزة" : ev.length + " صور جاهزة"}، تُرفق بالمذكرة عند إنشائها.</p>` : "";
   document.querySelectorAll("[data-ev-count]").forEach((n) => { n.hidden = !ev.length; n.textContent = ev.length; });
 }
 document.addEventListener("change", async (e) => {
@@ -3363,7 +3393,7 @@ document.addEventListener("change", async (e) => {
   let n = 0;
   for (const f of files.slice(0, 10)) { try { const im = await imgToJpeg(f); im.at = Date.now(); state.evidence.push(im); if (state.memo && !state.memo.saved && !$("#output-wrap").hidden) (state.memo.evidence = state.memo.evidence || []).push(im); n++; } catch { toast("تعذّرت قراءة صورة"); } }
   evPendingSave(); renderEvidence();
-  if (n) toast(inp.closest(".ev-cam-home") ? "حُفظت الصورة — تُرفق بالمذكرة القادمة من صفحة «تكييف»" : "حُفظت الصورة — تُرفق بالمذكرة عند إنشائها", 3500);
+  if (n) toast(inp.closest(".ev-cam-home") ? "حُفظت الصورة، تُرفق بالمذكرة القادمة من صفحة «تكييف»" : "حُفظت الصورة، تُرفق بالمذكرة عند إنشائها", 3500);
 });
 $("#ev-pending")?.addEventListener("click", (e) => {
   const b = e.target.closest("[data-evp]"); if (!b) return;
@@ -3373,7 +3403,7 @@ $("#ev-pending")?.addEventListener("click", (e) => {
 });
 db.getMeta("pendingEvidence", []).then((v) => { state.evidence = Array.isArray(v) ? v : []; renderPending(); }).catch(() => {});
 
-/* ---------------- حقيبة المفتش: مواقف الجولة الشائعة وصلاحياته والعقوبات — بموادها جاهزة ---------------- */
+/* ---------------- حقيبة المفتش: مواقف الجولة الشائعة وصلاحياته والعقوبات، بموادها جاهزة ---------------- */
 const KIT = [
   { h: "مواقف شائعة في الجولة", ic: "⭐", s: "الأكثر تكراراً", items: [
     { ic: "🚫", t: "منشأة تعمل دون ترخيص", d: "تحقق من الترخيص وتاريخ انتهائه، وأن النشاط والموقع مطابقان له.", ks: ["law-phi|4", "reg-phi|19", "law-phi|20"], f: "أثناء الجولة التفتيشية تبيّن أن المنشأة تعمل وتستقبل المرضى دون ترخيص ساري المفعول." },
@@ -3511,7 +3541,7 @@ function kitDraw() {
         <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.d || it.f || it.t)}" data-c="${esc(it.f || "")}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
         ${it.f ? `<div class="kit-acts"><button type="button" class="kit-go primary" data-s="${si}" data-i="${ii}">✍️ كيّف هذه الحالة</button><button type="button" class="kit-cp" data-s="${si}" data-i="${ii}">📋 نسخ الواقعة</button></div>` : ""}</div></details>`; }).join("")}</div>`;
   }).join("");
-  $("#kit-list-wrap").innerHTML = html || `<p class="hint kit-empty">لا توجد نتائج — جرّب كلمة أخرى، أو اسأل «حاورني».</p>`;
+  $("#kit-list-wrap").innerHTML = html || `<p class="hint kit-empty">لا توجد نتائج، جرّب كلمة أخرى، أو اسأل «حاورني».</p>`;
   $("#kit-count").textContent = nq ? `${arNum(total)} نتيجة` : "";
 }
 function kitOpen() {
@@ -3675,7 +3705,7 @@ function trSummary() {
   const wrongOk = n.filter((p) => !p.bad && !TR.st[spots.indexOf(p)].ok).length;
   const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "توجد مخالفات" : "ممتثل"}</b>، ${vOk ? "صحيح، وحصلت على 10 نقاط" : `خطأ، والمكان ${truth ? "<b>توجد فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
   return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات، استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل، في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
-    ${miss.length ? `<div class="tr-q">راجع هذه المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>لم يفتك شيء — عمل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} بأنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
+    ${miss.length ? `<div class="tr-q">راجع هذه المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>لم يفتك شيء، عمل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} بأنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
     ${trGuide(trGroup(TR.sc.id), true)}
     <div class="tr-nav"><button type="button" id="tr-again">أعد الجولة</button><button type="button" id="tr-other">نسخة أخرى</button><button type="button" class="primary" id="tr-home">مكان آخر</button></div></div>`;
 }
@@ -3742,17 +3772,17 @@ function camRender() {
   const v = $("#cam-date").value.trim(), box = $("#cam-res");
   if (!v) { box.innerHTML = ""; return; }
   const p = parseDate(v);
-  if (!p) { box.innerHTML = `<div class="cam-st warn">لم أفهم التاريخ — اكتبه بالشكل 1447/05/20</div>`; return; }
+  if (!p) { box.innerHTML = `<div class="cam-st warn">لم أفهم التاريخ، اكتبه بالشكل 1447/05/20</div>`; return; }
   if (p.cal !== CAM.cal) { CAM.cal = p.cal; for (const b of document.querySelectorAll("#cam-cal button")) b.classList.toggle("on", b.dataset.v === CAM.cal); }
   const left = daysLeft(p), sfx = p.cal === "h" ? "هـ" : "م", date = `${p.y}/${String(p.mo).padStart(2, "0")}/${String(p.d).padStart(2, "0")}${sfx}`;
-  const st = left < 0 ? { c: "bad", t: "منتهٍ", s: `انتهى في ${date} — منذ ${nW(-left, ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} تقريباً` }
-    : left <= 90 ? { c: "warn", t: "سارٍ — قارب الانتهاء", s: `ينتهي في ${date} — المتبقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
-    : { c: "ok", t: "سارٍ", s: `ينتهي في ${date} — المتبقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}` };
+  const st = left < 0 ? { c: "bad", t: "منتهٍ", s: `انتهى في ${date}، منذ ${nW(-left, ["يوم واحد", "يومين", "أيام", "يوماً", "يوم"])} تقريباً` }
+    : left <= 90 ? { c: "warn", t: "سارٍ، قارب الانتهاء", s: `ينتهي في ${date}، المتبقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}${CAM.kind === "fac" ? "، ويجب التقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل (اللائحة م19)" : ""}` }
+    : { c: "ok", t: "سارٍ", s: `ينتهي في ${date}، المتبقي ${nW(left, ["يوم واحد", "يومان", "أيام", "يوماً", "يوم"])}` };
   const arts = CAM_ARTS[CAM.kind].map((k) => qzArt(k)).filter(Boolean);
   box.innerHTML = `<div class="cam-st ${st.c}"><b>${st.t}</b><span>${esc(st.s)}</span>${$("#cam-no").value.trim() ? `<small>رقم الترخيص: ${esc($("#cam-no").value.trim())}</small>` : ""}</div>
-    ${left < 0 || left <= 90 ? `<div class="cam-arts">${arts.map((a) => `<button type="button" class="cam-art" data-k="${a.docId}|${a.num}">${esc(articleLabel(a))} — ${esc(shortTitle(state.docs.get(a.docId)?.title || ""))}</button>`).join("")}</div>` : ""}
+    ${left < 0 || left <= 90 ? `<div class="cam-arts">${arts.map((a) => `<button type="button" class="cam-art" data-k="${a.docId}|${a.num}">${esc(articleLabel(a))}، ${esc(shortTitle(state.docs.get(a.docId)?.title || ""))}</button>`).join("")}</div>` : ""}
     ${left < 0 ? `<button type="button" id="cam-go" class="primary cam-go">أضف للتكييف كمخالفة</button>` : ""}
-    <p class="hint">التحقق النهائي من سريان الترخيص يكون من الأنظمة الرسمية للوزارة — هذه قراءة مساعدة من الصورة.</p>`;
+    <p class="hint">التحقق النهائي من سريان الترخيص يكون من الأنظمة الرسمية للوزارة، هذه قراءة مساعدة من الصورة.</p>`;
 }
 async function camRead(file) {
   if (!file) return;
@@ -3765,8 +3795,8 @@ async function camRead(file) {
     if (r.kind) CAM.kind = r.kind;
     if (r.no) $("#cam-no").value = r.no;
     if (r.exp) { $("#cam-date").value = `${r.exp.y}/${String(r.exp.mo).padStart(2, "0")}/${String(r.exp.d).padStart(2, "0")}`; CAM.cal = r.exp.cal; }
-    pg.textContent = r.exp ? "تمت القراءة — راجع البيانات في الأسفل وصحّحها إن لزم" : "تعذّرت قراءة تاريخ الانتهاء — اكتبه يدوياً في الأسفل";
-  } catch (e) { pg.textContent = "تعذّرت قراءة الصورة: " + (e?.message || e) + " — اكتب التاريخ يدوياً"; }
+    pg.textContent = r.exp ? "تمت القراءة، راجع البيانات في الأسفل وصحّحها إن لزم" : "تعذّرت قراءة تاريخ الانتهاء، اكتبه يدوياً في الأسفل";
+  } catch (e) { pg.textContent = "تعذّرت قراءة الصورة: " + (e?.message || e) + "، اكتب التاريخ يدوياً"; }
   camRender();
 }
 $("#cam-open").addEventListener("click", () => { $("#cam").showModal(); camRender(); });
@@ -3800,7 +3830,7 @@ $("#kit-body").addEventListener("click", (e) => {
   const fac = $("#ty-fac").value.trim();
   $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
   $("#kit").close(); show("tayyeef"); $("#btn-search").click();
-  selectOnly(it.ks, it.h); toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
+  selectOnly(it.ks, it.h); toast("✅ حدّدت لك مواد الحالة، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
 });
 
 /* ---------------- «حاورني»: محادثة بدون إنترنت ---------------- */
@@ -3819,7 +3849,7 @@ function chAdd(who, html, chips) {
   return el;
 }
 const chText = (t) => esc(t).replace(/\n/g, "<br>");
-// جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة — وأزرار المتابعة
+// جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة، وأزرار المتابعة
 function chArticle(o, intro, nav) {
   const a = o.a, d = state.docs.get(a.docId), t = d?.title || "", pen = sheetPenalty(a, CH.q);
   // مقتطف مُتحقَّق (من القائمة الموجّهة) يُعرض كما هو مع الكلمات الإنجليزية لأسماء الأجهزة
@@ -3850,10 +3880,10 @@ function chDo(k, o = CH.last) {
     const pen = sheetPenalty(o.a, CH.q);
     if (!pen && o.a.docId.startsWith("annex")) {
       const ph = /صيدل/.test(CH.q);
-      return chAdd("bot", `<p>${esc(articleLabel(o.a))} من ${esc(state.docs.get(o.a.docId)?.title || "المرفقات")} — والمرفقات أدلة واشتراطات ليس فيها عقوبة بنصّها.</p><p>ومخالفتها تُكيَّف غالباً على ${ph ? "<b>نظام المنشآت الصيدلانية (م37)</b>: غرامة حتى 100 ألف ريال، أو الإنذار، أو الإغلاق حتى 60 يوماً" : "<b>نظام المؤسسات الصحية الخاصة (م21)</b>: غرامة 10 – 100 ألف ريال، أو الإغلاق حتى 60 يوماً، أو سحب الترخيص"}.</p><p class="ch-note">للاسترشاد — التكييف والتقدير للجنة المختصة.</p>`, ["احسب الغرامة"]);
+      return chAdd("bot", `<p>${esc(articleLabel(o.a))} من ${esc(state.docs.get(o.a.docId)?.title || "المرفقات")}، والمرفقات أدلة واشتراطات ليس فيها عقوبة بنصّها.</p><p>ومخالفتها تُكيَّف غالباً على ${ph ? "<b>نظام المنشآت الصيدلانية (م37)</b>: غرامة حتى 100 ألف ريال، أو الإنذار، أو الإغلاق حتى 60 يوماً" : "<b>نظام المؤسسات الصحية الخاصة (م21)</b>: غرامة 10 – 100 ألف ريال، أو الإغلاق حتى 60 يوماً، أو سحب الترخيص"}.</p><p class="ch-note">للاسترشاد، التكييف والتقدير للجنة المختصة.</p>`, ["احسب الغرامة"]);
     }
     if (!pen) return chAdd("bot", `${esc(articleLabel(o.a))} ليس لها عقوبة مباشرة (تعريفات أو إجراءات أو أحكام عامة). جرّب السؤال عن المخالفة نفسها.`);
-    return chAdd("bot", `<p><b>عقوبة مخالفة ${esc(articleLabel(o.a))}</b> — ${esc(pen.v.src)}</p><div class="ch-pen">${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<p class="ch-note">• ${esc(x)}</p>`).join("")}<p class="ch-note">للاسترشاد — التقدير للجنة المختصة.</p>`, ["احسب الغرامة", "ورقة المادة"]);
+    return chAdd("bot", `<p><b>عقوبة مخالفة ${esc(articleLabel(o.a))}</b>، ${esc(pen.v.src)}</p><div class="ch-pen">${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<p class="ch-note">• ${esc(x)}</p>`).join("")}<p class="ch-note">للاسترشاد، التقدير للجنة المختصة.</p>`, ["احسب الغرامة", "ورقة المادة"]);
   }
   if (k === "next") {
     if (CH.idx + 1 >= CH.list.length) return chAdd("bot", "هذه أقرب المواد التي وجدتها 🤔 صِف الواقعة بتفصيل أكثر وأبحث لك من جديد.");
@@ -4011,7 +4041,7 @@ function chMenu(m, intro) {
     const fac = $("#ty-fac").value.trim();
     $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
     $("#chat").close(); show("tayyeef"); $("#btn-search").click();
-    selectOnly(it.ks, it.h); return toast("✅ حدّدت لك مواد الحالة — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
+    selectOnly(it.ks, it.h); return toast("✅ حدّدت لك مواد الحالة، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
   if (k === "prep") return chAdd("bot", "ماذا تريد أن تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
   if (k === "learn") return chAdd("bot", "كيف تريد أن تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني بسؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
@@ -4028,6 +4058,15 @@ $("#chat-open").addEventListener("click", () => {
   $("#chat").showModal();
 });
 $("#ch-close").addEventListener("click", () => $("#chat").close());
+// أسئلة جاهزة ثابتة فوق خانة الكتابة: نقرة واحدة تكفي بدل الكتابة
+const CH_QUICK = [["القائمة", "m:main"], ["ممارس بلا ترخيص", "ممارس صحي يعمل بدون ترخيص مهني"], ["صرف دواء بلا وصفة", "صيدلية تصرف دواءً دون وصفة طبية"],
+  ["عقوبة فتح عيادة بلا ترخيص", "ما عقوبة فتح عيادة دون ترخيص؟"], ["النفايات الطبية", "النفايات الطبية لا تُفرز ولا يوجد عقد نقل"], ["التعقيم", "جهاز التعقيم معطّل"],
+  ["إغلاق المنشأة", "هل يحق لي أن أغلق المنشأة؟"], ["أدوية منتهية", "أدوية منتهية الصلاحية في العيادة"], ["الأسعار غير معلنة", "أسعار الخدمات غير معلنة"],
+  ["رفض حالة إسعافية", "رفضت المنشأة استقبال حالة إسعافية"], ["مكافحة العدوى", "لا يوجد برنامج لمكافحة العدوى"], ["الغرامة", "m:go:fines"]];
+$("#ch-quick").innerHTML = CH_QUICK.map(([t, q]) => `<button type="button" data-${q.startsWith("m:") ? "m" : "q"}="${esc(q.replace(/^m:/, ""))}">${esc(t)}</button>`).join("");
+$("#ch-quick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.q) return chSend(b.dataset.q);
+  chMenu(b.dataset.m); });
 $("#ch-form").addEventListener("submit", (e) => { e.preventDefault(); chSend($("#ch-input").value); });
 $("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button[data-q]"); if (b) chSend(b.dataset.q); });
 $("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chMenu("main"); });
@@ -4095,7 +4134,7 @@ function askDraw() {
   if (AK.done) return askSummary();
   const tag = (v) => v === "ok" ? `<span class="ask-tag ok">✓ مستوفاة</span>` : v === "no" ? `<span class="ask-tag no">✗ غير مستوفاة</span>` : v === "skip" ? `<span class="ask-tag sk">لا ينطبق</span>` : "";
   $("#ask-body").innerHTML = `<div class="ask-head"><div class="kit-chips" role="tablist">${ASK.map((x, i) => `<button type="button" class="kit-chip${i === AK.t ? " on" : ""}" data-t="${i}">${x.ic} ${esc(x.t)}</button>`).join("")}</div>
-    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}`} — وجّه السؤال لمسؤول المنشأة وقيّم إجابته</p>
+    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}`}، وجّه السؤال لمسؤول المنشأة وقيّم إجابته</p>
     <div class="ask-bar"><i style="width:${Math.round((nAns / n) * 100)}%"></i></div></div>
     <div class="ask-list">${its.map((it, i) => {
       const st = AK.ans[i]?.v, open = i === AK.cur;
@@ -4115,17 +4154,17 @@ function askSummary() {
   const T = ASK[AK.t], its = T.items, A = AK.ans;
   const ok = Object.values(A).filter((x) => x.v === "ok").length, no = Object.entries(A).filter(([, x]) => x.v === "no");
   $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(no.length)}</b><small>غير مستوفاة</small></div><div><b>${arNum(its.length)}</b><small>سؤال</small></div></div>
-    ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة — ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
+    ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة، ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
       return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
       <button type="button" id="ask-tay" class="primary">✍️ أضفها للتكييف كمخالفات</button>
       <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>`
-    : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة — لا توجد ملاحظات.</p>`}
+    : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة، لا توجد ملاحظات.</p>`}
     <div class="ask-row"><button type="button" id="ask-back">→ الرجوع للأسئلة</button><button type="button" id="ask-reset">بدء من جديد</button></div>`;
 }
 function askText() {
   const T = ASK[AK.t], its = T.items;
   const no = Object.entries(AK.ans).filter(([, x]) => x.v === "no");
-  return `ملاحظات الزيارة — ${T.t}\n` + no.map(([i, x], j) => `${j + 1}. ${its[i].v}${x.note ? ` (${x.note})` : ""} — ${its[i].ks.map(qzArt).filter(Boolean).map((a) => `${articleLabel(a)} من ${state.docs.get(a.docId)?.title || ""}`).slice(0, 2).join("، ")}`).join("\n");
+  return `ملاحظات الزيارة، ${T.t}\n` + no.map(([i, x], j) => `${j + 1}. ${its[i].v}${x.note ? ` (${x.note})` : ""}، ${its[i].ks.map(qzArt).filter(Boolean).map((a) => `${articleLabel(a)} من ${state.docs.get(a.docId)?.title || ""}`).slice(0, 2).join("، ")}`).join("\n");
 }
 $("#ask-open").addEventListener("click", askOpen);
 $("#ask-close").addEventListener("click", () => $("#ask").close());
@@ -4156,8 +4195,28 @@ $("#ask-body").addEventListener("click", (e) => {
     $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + "أثناء الجولة التفتيشية وبسؤال مسؤول المنشأة تبيّن ما يلي: " + no.map(([i, x], j) => `${j + 1}) ${its[i].v}${x.note ? ` (${x.note})` : ""}.`).join(" ");
     $("#ask").close(); show("tayyeef"); $("#btn-search").click();
     selectOnly([...new Set(no.flatMap(([i]) => its[i].ks.filter((k) => !k.startsWith("annex"))))]);
-    toast("✅ حدّدت لك مواد الملاحظات — راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
+    toast("✅ حدّدت لك مواد الملاحظات، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
+});
+
+/* ---------------- الرئيسية: تحية بحسب الوقت، والتاريخ الهجري، وواقعة اليوم من بنك التدريب ---------------- */
+function homeGreet() {
+  const h = new Date().getHours();
+  $("#hh-greet").textContent = h < 12 ? "صباح الخير" : h < 18 ? "مساء الخير" : "مساء النور";
+  try { $("#hh-date").textContent = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long" }).format(new Date()); } catch {}
+}
+homeGreet();
+function homeDaily() {
+  const pool = QUIZ.filter((x) => qzArt(x.k)), box = $("#daily"); if (!pool.length || !box) return;
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), it = pool[day % pool.length], a = qzArt(it.k);
+  box.innerHTML = `<div class="dl-h"><span class="dl-badge">${ico("bulb")}واقعة اليوم</span><span class="muted small">ما المادة المنطبقة؟</span></div>
+    <p class="dl-q">${esc(it.q)}</p><div class="dl-ans" hidden>${qzAnswer(a, it.k, it.q)}</div>
+    <button type="button" class="dl-go">${ico("eye")}اكشف الإجابة</button>`;
+  box.hidden = false;
+}
+$("#daily").addEventListener("click", (e) => {
+  if (e.target.closest(".dl-go")) { $("#daily .dl-ans").hidden = false; e.target.closest(".dl-go").remove(); return; }
+  const l = e.target.closest(".ans-link"); if (l) openArticle(qzArt(l.dataset.k));
 });
 
 /* ---------------- اختبار الكفاءة المهنية: أسئلة بوقت محدد، بلا إجابات حتى التسليم، ونتيجة في كل نظام ---------------- */
@@ -4170,7 +4229,7 @@ const EX_SYS = (k) => { const d = k.split("|")[0]; return /-phi$/.test(d) ? "ا�
 function exBank() {
   const seen = new Set(), out = [];
   for (const x of QUIZ) if (qzArt(x.k) && !seen.has(x.q)) { seen.add(x.q); out.push({ q: x.q, k: x.k, ks: [x.k], lv: x.lv || 1 }); }
-  for (const sec of KIT) for (const it of sec.items) if (it.f && it.ks?.length && qzArt(it.ks[0]) && !it.ks[0].startsWith("annex") && !seen.has(it.f)) { seen.add(it.f); out.push({ q: it.f, k: it.ks[0], ks: it.ks, lv: 2 }); }
+  for (const sec of KIT) for (const it of sec.items) if (it.f && it.ks?.length && qzArt(it.ks[0]) && !it.ks[0].startsWith("annex") && !seen.has(it.f)) { seen.add(it.f); out.push({ q: it.f, k: it.ks[0], ks: it.ks, lv: 2, hint: it.h?.[it.ks[0]] }); }
   return out;
 }
 function exOptions(it, bank) {
@@ -4192,7 +4251,7 @@ function exOpen() {
   $("#ex-title").textContent = "🎓 اختبار الكفاءة المهنية"; $("#ex-prog").textContent = "";
   const ns = [10, 20, 30, 40, 50].filter((v) => v <= bank.length);
   const mins = (n) => { const m = (n * EX_SEC) / 60; return m % 1 ? `${Math.floor(m)} دقيقة ونصف` : `${m} دقيقة`; };
-  $("#ex-body").innerHTML = `<div class="ex-wrap"><div class="ex-hero"><b>التقييم الذاتي للمفتش الصحي</b><span>وقائع مركّبة ومواد متقاربة من أنظمة المؤسسات الصحية الخاصة والمهن الصحية والصيدلة — اختر المادة الحاكمة لكل واقعة.</span></div>
+  $("#ex-body").innerHTML = `<div class="ex-wrap"><div class="ex-hero"><b>التقييم الذاتي للمفتش الصحي</b><span>وقائع مركّبة ومواد متقاربة من أنظمة المؤسسات الصحية الخاصة والمهن الصحية والصيدلة، اختر المادة الحاكمة لكل واقعة.</span></div>
     <div class="card ex-card"><h4>عدد الأسئلة</h4><div class="ex-ns">${ns.map((v) => `<button type="button" data-n="${v}" class="${v === EX.n ? "on" : ""}">${arNum(v)}</button>`).join("")}</div>
       <p class="hint">⏱️ الوقت يتغيّر مع العدد: دقيقة وربع لكل سؤال</p></div>
     <div class="ex-stat"><div><b id="ex-sn">${arNum(EX.n)}</b><small>سؤال</small></div><div><b id="ex-sm">${arNum(Math.round((EX.n * EX_SEC) / 60))}</b><small>دقيقة</small></div><div><b>${arNum(70)}٪</b><small>للنجاح</small></div></div>
@@ -4216,7 +4275,7 @@ function exBegin() {
 const exClock = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
 function exTick() {
   const left = EX.end - Date.now(), el = $("#ex-clock");
-  if (left <= 0) { toast("انتهى الوقت — سُلِّم الاختبار", 4000); return exFinish(); }
+  if (left <= 0) { toast("انتهى الوقت، سُلِّم الاختبار", 4000); return exFinish(); }
   if (el) { el.textContent = exClock(left); el.classList.toggle("low", left < 60000); $("#ex-tbar").style.width = `${(left / (EX.list.length * EX_SEC * 1000)) * 100}%`; }
 }
 function exDraw() {
@@ -4227,7 +4286,7 @@ function exDraw() {
     <div class="ex-tb"><i id="ex-tbar"></i></div>
     <div class="ex-dots">${EX.list.map((_, j) => `<button type="button" data-j="${j}" class="${j === EX.i ? "c" : EX.flag.has(j) ? "f" : EX.ans[j] ? "d" : ""}" aria-label="السؤال ${j + 1}"></button>`).join("")}</div>
     <div class="card ex-case"><div class="ex-ch"><span class="muted">${it.ks.length > 1 ? "واقعة مركّبة" : "واقعة"}</span>${it.lv === 2 ? `<span class="ex-hard">متقدم</span>` : ""}</div><p>${esc(it.q)}</p><b class="ex-ask">${qzGroups(it.k).includes("penalty") ? "ما مادة العقوبة؟" : "ما المادة الحاكمة للواقعة؟"}</b></div>
-    <div class="ex-opts">${it.opts.map((k, j) => `<button type="button" data-k="${esc(k)}" class="${chosen === k ? "sel" : ""}"><span>${"أبجد"[j]}</span>${esc(qzLabel(qzArt(k)))}</button>`).join("")}</div>
+    <div class="ex-opts">${it.opts.map((k, j) => `<button type="button" data-k="${esc(k)}" class="${chosen === k ? "sel" : ""}"><span>${"أبجد"[j]}</span>${esc(qzShort(qzArt(k)))}</button>`).join("")}</div>
     <div class="ex-nav"><button type="button" id="ex-prev"${EX.i ? "" : " disabled"}>→ السابق</button>${EX.i + 1 < n ? `<button type="button" id="ex-next" class="primary">التالي ←</button>` : `<button type="button" id="ex-submit" class="primary">تسليم الاختبار</button>`}</div>
     ${EX.i + 1 < n ? `<button type="button" id="ex-submit" class="link-btn ex-sub2">تسليم الآن</button>` : ""}</div>`;
   exTick();
@@ -4247,10 +4306,10 @@ function exFinish() {
   EX.res = res;
   $("#ex-title").textContent = "🎓 نتيجتك"; $("#ex-prog").textContent = "";
   $("#ex-body").innerHTML = `<div class="ex-wrap"><div class="card ex-score"><div class="ex-medal">${pass ? "🏅" : "📘"}</div><b style="color:${col(pct)}">${arNum(pct)}٪</b>
-      <strong style="color:${pass ? "#2f8a4c" : "#c0392b"}">${pass ? "ناجح" : "لم يجتز"} — ${arNum(s)} من ${arNum(n)}</strong>
+      <strong style="color:${pass ? "#2f8a4c" : "#c0392b"}">${pass ? "ناجح" : "لم يجتز"}، ${arNum(s)} من ${arNum(n)}</strong>
       <span class="muted">الوقت: ${nW(Math.max(1, Math.round(used / 60000)), ["دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة", "دقيقة"], arNum)}${diff !== null ? ` · ${diff > 0 ? `أفضل من محاولتك السابقة بـ ${arNum(diff)}٪` : diff < 0 ? `أقل من محاولتك السابقة بـ ${arNum(-diff)}٪` : "مثل محاولتك السابقة"}` : ""}</span></div>
     <div class="card ex-card"><h4>مستواك في كل نظام</h4>${sys.map(([g, p, v]) => `<div class="ex-sys"><div><span>${esc(g)}</span><b style="color:${col(p)}">${arNum(p)}٪ <small class="muted">(${arNum(v.s)}/${arNum(v.n)})</small></b></div><div class="ex-tb"><i style="width:${p}%;background:${col(p)}"></i></div></div>`).join("")}</div>
-    ${weak.length ? `<div class="card ex-tip">💡 <b>ركّز على:</b> ${weak.map(esc).join("، ")}.</div>` : `<div class="card ex-tip">💡 مستواك متوازن في جميع الأنظمة — استمر.</div>`}
+    ${weak.length ? `<div class="card ex-tip">💡 <b>ركّز على:</b> ${weak.map(esc).join("، ")}.</div>` : `<div class="card ex-tip">💡 مستواك متوازن في جميع الأنظمة، استمر.</div>`}
     <div class="ex-nav"><button type="button" id="ex-review"${s < n ? "" : " disabled"}>📖 راجع أخطائي (${arNum(n - s)})</button><button type="button" id="ex-new" class="primary">اختبار جديد</button></div></div>`;
   EX.html = $("#ex-body").innerHTML; $("#exam").scrollTop = 0;
 }
@@ -4259,9 +4318,8 @@ function exReview() {
   $("#ex-title").textContent = `🎓 مراجعة الأخطاء (${arNum(bad.length)})`;
   $("#ex-body").innerHTML = `<div class="ex-wrap">${bad.map(({ it, a }) => { const c = qzArt(it.k);
     return `<div class="card ex-rv"><p class="ex-rq">${esc(it.q)}</p>
-      <div class="tr-v no"><span>✗</span><div>إجابتك: ${a ? esc(qzLabel(qzArt(a))) : "لم تُجب"}</div></div>
-      <div class="tr-v ok"><span>✓</span><div>الصحيحة: <button type="button" class="link-btn" data-k="${esc(it.k)}">${esc(qzLabel(c))}</button></div></div>
-      <p class="ex-cl">«${esc(qsTidy(qzFit(qzPickClause(c.text, it.q, qzGroups(it.k).includes("penalty")), it.q, 240), 260))}»</p></div>`; }).join("")}
+      <div class="tr-v no"><span>✗</span><div>إجابتك: ${a ? esc(qzShort(qzArt(a))) : "لم تُجب"}</div></div>
+      ${qzAnswer(c, it.k, it.q, it.hint)}</div>`; }).join("")}
     <div class="ex-nav"><button type="button" id="ex-back">→ النتيجة</button><button type="button" id="ex-new" class="primary">اختبار جديد</button></div></div>`;
   $("#exam").scrollTop = 0;
 }
@@ -4291,3 +4349,11 @@ $("#exam").addEventListener("click", (e) => {
   if (e.target.id === "ex-back") { $("#ex-title").textContent = "🎓 نتيجتك"; $("#ex-body").innerHTML = EX.html; return; }
   const l = e.target.closest(".ex-rv .link-btn"); if (l) return openArticle(qzArt(l.dataset.k));
 });
+
+/* سحب الحافة للرجوع في آيفون وآيباد (أندرويد يتولاه النظام بإيماءة الرجوع فيصل زر الرجوع نفسه) */
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
+  let sx = 0, sy = 0, ok = false;
+  addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; ok = e.touches.length === 1 && (sx < 28 || sx > innerWidth - 28); }, { passive: true });
+  addEventListener("touchend", (e) => { if (!ok) return; ok = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy);
+    if (Math.abs(dx) > 70 && dy < 50 && ((sx < 28 && dx > 0) || (sx > innerWidth - 28 && dx < 0)) && (DLG.depth || VW.pushed)) history.back(); }, { passive: true });
+}

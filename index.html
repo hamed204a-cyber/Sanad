@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script>try{if(localStorage.getItem("sanad-pin"))document.documentElement.classList.add("locked")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>سَنَد — المرجع النظامي الصحي</title>
+<title>سَنَد، المرجع النظامي الصحي</title>
 <meta name="claude:search" content="تكييف نظامي لشكاوى ومواضيع صحية وفق لوائح وزارة الصحة السعودية مع إحالات المواد وتصدير Word وPDF">
 <meta name="theme-color" content="#00817a">
 <meta name="description" content="المرجع النظامي للمفتش الصحي: نصوص المواد والتكييف والغرامات، يعمل على كل الأجهزة وبدون إنترنت">
@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="fonts/majalla.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="styles.css">
-<script>/* المظهر المحفوظ يُطبَّق قبل أول رسم للصفحة (لا ومضة بالمظهر الافتراضي عند التحديث) — نفس منطق AP.applyTheme */
+<script>/* المظهر المحفوظ يُطبَّق قبل أول رسم للصفحة (لا ومضة بالمظهر الافتراضي عند التحديث)، نفس منطق AP.applyTheme */
 try{var L=localStorage,th=L.getItem("sanad-theme")||"auto",fs=L.getItem("sanad-fs"),nt={};try{nt=JSON.parse(L.getItem("sanad-night")||"{}")}catch(e){}
 var ng=th==="night";if(!ng&&nt.auto){var m=function(s){var a=String(s).split(":");return(+a[0]||0)*60+(+a[1]||0)},d=new Date(),n=d.getHours()*60+d.getMinutes(),f=m(nt.from||"19:00"),t=m(nt.to||"05:00");ng=f===t?false:f<t?n>=f&&n<t:n>=f||n<t}
 var T=ng?"dark":th,h=document.documentElement;h.classList.toggle("night",ng);
@@ -65,7 +65,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 
   <!-- ========== حاسبة الغرامات ========== -->
   <section id="view-fines" class="view">
-    <button type="button" class="link-btn fn-home" data-home>→ الرئيسية</button>
+    <button type="button" class="fn-home" data-home aria-label="رجوع إلى الرئيسية"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg><span>الرئيسية</span></button>
     <div class="card qs-card">
       <label for="fn-q" class="lbl qs-title">حاسبة الغرامات<small>كل الغرامات والعقوبات المنصوص عليها في الأنظمة المدمجة، مع الحساب والسند والجهة المختصة</small></label>
       <input id="fn-q" type="search" placeholder="ابحث عن المخالفة… مثل: نفايات، بدون ترخيص، إعلان" autocomplete="off">
@@ -96,22 +96,12 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
   <!-- ========== التكييف ========== -->
   <!-- ========== البحث (الصفحة الافتتاحية) ========== -->
   <section id="view-search" class="view active">
-      <div class="home-tiles">
-        <button type="button" id="quiz-open" class="tile tile-quiz"><svg class="tile-art" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M48 14c-15 0-26 11-26 25 0 9 4 15 9 20 3 3 5 7 5 11v4h24v-4c0-4 2-8 5-11 5-5 9-11 9-20 0-14-11-25-26-25z" fill="rgba(255,255,255,.16)"/><path d="M38 80h20M41 87h14"/><path d="M48 24v40M48 34c-4-5-12-4-13 2-5 0-7 6-4 9-3 3-1 9 4 9 1 5 8 6 13 2M48 34c4-5 12-4 13 2 5 0 7 6 4 9 3 3 1 9-4 9-1 5-8 6-13 2" stroke-width="2.4"/><path d="M12 30l-6-3M10 44H3M84 30l6-3M86 44h7M20 14l-4-5M76 14l4-5" stroke-width="2.6"/></svg><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
-        <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>أكثر من 1000 بند فحص بموادها</small></button>
-        <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
-        <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>اختبار بوقت محدد ونتيجة في كل نظام</small></button>
-        <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
-        <button type="button" id="chat-open" class="tile tile-chat"><span class="tile-ic">💬</span><b>حاورني</b><small>اسألني عن أي مخالفة — بدون إنترنت</small></button>
-        <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
-        <button type="button" id="ask-open" class="tile tile-ask"><span class="tile-ic">🗣️</span><b>أسئلة مساعدة</b><small>أسئلة توجّهها لمسؤول المنشأة وتقيّم إجابته</small></button>
-        <button type="button" id="fn-open" class="tile tile-fines"><span class="tile-ic"><svg class="ic-calc" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3" fill="#5b6b7a"/><rect x="6.5" y="4.5" width="11" height="4.5" rx="1" fill="#d8f3e6"/><g fill="#eef2f5"><rect x="6.5" y="11" width="3" height="2.4" rx=".6"/><rect x="10.5" y="11" width="3" height="2.4" rx=".6"/><rect x="6.5" y="14.5" width="3" height="2.4" rx=".6"/><rect x="10.5" y="14.5" width="3" height="2.4" rx=".6"/><rect x="6.5" y="18" width="3" height="2.2" rx=".6"/><rect x="10.5" y="18" width="3" height="2.2" rx=".6"/></g><rect x="14.5" y="11" width="3" height="5.9" rx=".6" fill="#f29a5c"/><rect x="14.5" y="18" width="3" height="2.2" rx=".6" fill="#f29a5c"/></svg></span><b>حاسبة الغرامات</b><small>الغرامة وسندها والجهة المختصة</small></button>
-      </div>
-    <div class="card qs-card">
-      <label for="qs-input" class="lbl qs-title">المساعد السريع<small>اكتب سؤالك كجملة كاملة، ويطلع لك نص المادة مباشرة</small></label>
+    <div class="card qs-card qs-hero">
+      <div class="hh-top"><span id="hh-greet">أهلاً بك</span><span id="hh-date"></span></div>
+      <label for="qs-input" class="lbl qs-title">المساعد السريع<small>اكتب المخالفة كجملة، ويظهر لك نص المادة مباشرة</small></label>
       <div class="qs-in"><input id="qs-input" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث… مثلاً: ممرضة تعمل بدون ترخيص"><button type="button" id="qs-mic" class="qs-mic" aria-label="البحث بالصوت" title="البحث بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
       <div class="qs-scope">
-        <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
+        <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات</button>
         <div id="qs-scope-panel" class="qs-scope-panel" hidden>
           <div class="sc-top">
           <input id="qs-scope-find" type="search" autocomplete="off" placeholder="ابحث عن نظام أو مرفق… مثل: النفايات">
@@ -126,9 +116,22 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         </div>
       </div>
       <button type="button" id="qs-go" class="primary qs-go">ابحث</button>
+      <p class="guide-note"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>أداة استرشادية وليست مرجعاً رسمياً؛ المعتمد هو النص الرسمي الصادر من الجهة المختصة.</p>
       <div id="qs-results"></div>
     </div>
+      <div class="home-tiles">
+        <button type="button" id="quiz-open" class="tile tile-quiz"><svg class="tile-art" viewBox="0 0 96 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M48 14c-15 0-26 11-26 25 0 9 4 15 9 20 3 3 5 7 5 11v4h24v-4c0-4 2-8 5-11 5-5 9-11 9-20 0-14-11-25-26-25z" fill="rgba(255,255,255,.16)"/><path d="M38 80h20M41 87h14"/><path d="M48 24v40M48 34c-4-5-12-4-13 2-5 0-7 6-4 9-3 3-1 9 4 9 1 5 8 6 13 2M48 34c4-5 12-4 13 2 5 0 7 6 4 9 3 3 1 9-4 9-1 5-8 6-13 2" stroke-width="2.4"/><path d="M12 30l-6-3M10 44H3M84 30l6-3M86 44h7M20 14l-4-5M76 14l4-5" stroke-width="2.6"/></svg><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
+        <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>أكثر من 1000 بند فحص بموادها</small></button>
+        <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
+        <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>اختبار بوقت محدد ونتيجة في كل نظام</small></button>
+        <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
+        <button type="button" id="chat-open" class="tile tile-chat"><span class="tile-ic">💬</span><b>حاورني</b><small>اسألني عن أي مخالفة، بدون إنترنت</small></button>
+        <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
+        <button type="button" id="ask-open" class="tile tile-ask"><span class="tile-ic">🗣️</span><b>أسئلة مساعدة</b><small>أسئلة توجّهها لمسؤول المنشأة وتقيّم إجابته</small></button>
+        <button type="button" id="fn-open" class="tile tile-fines"><span class="tile-ic">🧮</span><b>حاسبة الغرامات</b><small>الغرامة وسندها والجهة المختصة</small></button>
+      </div>
     <div id="qs-home">
+      <div class="card home-card daily" id="daily" hidden></div>
       <div id="bk-remind" class="bk-remind" hidden><span class="bkr-ic">💾</span><div class="bkr-t"><b>تذكير بالنسخة الاحتياطية</b><small id="bk-remind-sub">احفظ نسخة من محفوظاتك على جهازك</small></div><div class="bkr-acts"><button type="button" id="bk-remind-go">صدّر</button><button type="button" id="bk-remind-later" aria-label="لاحقاً" title="لاحقاً">×</button></div></div>
       <div class="card home-card" id="qs-pins-card" hidden>
         <h3>المواد المثبّتة</h3>
@@ -183,7 +186,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         <p id="cmp-status" class="hint"></p>
       </div>
       <div class="fac-card" id="fac-card">
-        <button type="button" id="fac-head" class="fac-head" aria-expanded="false" aria-controls="fac-body"><span class="fac-ic" id="fac-ic" aria-hidden="true">🏥</span><span class="fac-sum"><b id="fac-sum">بيانات المنشأة</b><small id="fac-sub">اختياري — تظهر في المذكرة وتُحفظ لزياراتك القادمة</small></span><span class="fac-arr" aria-hidden="true">▾</span></button>
+        <button type="button" id="fac-head" class="fac-head" aria-expanded="false" aria-controls="fac-body"><span class="fac-ic" id="fac-ic" aria-hidden="true">🏥</span><span class="fac-sum"><b id="fac-sum">بيانات المنشأة</b><small id="fac-sub">اختياري، تظهر في المذكرة وتُحفظ لزياراتك القادمة</small></span><span class="fac-arr" aria-hidden="true"><svg class="sv chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>
         <div id="fac-body" class="fac-body" hidden>
           <label class="fac-f fac-name">اسم المنشأة<input id="ty-fac" type="text" autocomplete="off" placeholder="اكتب أول حروف الاسم أو رقم الترخيص"></label>
           <div id="fac-sugg" class="fac-sugg" hidden></div>
@@ -201,9 +204,9 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         </div>
         <div id="ty-fac-note"></div>
       </div>
-      <div class="facts-wrap"><textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea><button type="button" id="facts-mic" class="facts-mic" aria-label="الكتابة بالصوت" title="الكتابة بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>اكتب بالصوت</span></button></div>
+      <div class="facts-wrap"><textarea id="facts" rows="6" placeholder="مثال: ممارس صحي يعمل في منشأة خاصة دون ترخيص مهني ساري المفعول، واكتُشف ذلك أثناء جولة تفتيشية..."></textarea><button type="button" id="facts-mic" class="facts-mic" aria-label="الكتابة بالصوت" title="الكتابة بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
       <div class="qs-scope ds-scope">
-        <button type="button" id="ds-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات ▾</button>
+        <button type="button" id="ds-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات</button>
         <div id="ds-scope-panel" class="qs-scope-panel" hidden>
           <div class="sc-top">
           <input id="ds-scope-find" type="search" autocomplete="off" placeholder="ابحث عن نظام أو مرفق… مثل: مزاولة">
@@ -318,7 +321,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       </div>
       <label class="file">
         <input id="imp-file" type="file" accept=".pdf,.docx,.txt,.md,image/*" multiple>
-        <span>اختر ملف PDF أو Word أو نص أو صورة — يُقسَّم إلى مواد ويُضاف للبحث تلقائياً</span>
+        <span>اختر ملف PDF أو Word أو نص أو صورة، يُقسَّم إلى مواد ويُضاف للبحث تلقائياً</span>
       </label>
       <details><summary>أو الصق النص مباشرة</summary>
         <textarea id="imp-text" rows="8" placeholder="الصق نص النظام كاملاً هنا (كل مادة تبدأ بسطر: المادة الأولى / المادة (1) ...)"></textarea>
@@ -361,7 +364,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
     <div class="card tools-card">
       <h3>أدوات إضافية</h3>
-      <label class="tool-row"><span class="tool-ic">📷</span><span class="tool-txt"><b>الكاميرا الذكية</b><small>صوّر ترخيص المنشأة أو الصيدلية أو الممارس، ويقرأ رقمه وتاريخ انتهائه بدون إنترنت، ويبيّن لك: ساري، أو قارب الانتهاء، أو منتهٍ — مع المواد المنطبقة وزر لإضافتها للتكييف. القراءة مساعدة، والتحقق النهائي من أنظمة الوزارة.</small></span><input type="checkbox" id="tool-cam" class="tool-sw" role="switch" aria-label="إظهار الكاميرا الذكية في الرئيسية"></label>
+      <label class="tool-row"><span class="tool-ic">📷</span><span class="tool-txt"><b>الكاميرا الذكية</b><small>صوّر ترخيص المنشأة أو الصيدلية أو الممارس، ويقرأ رقمه وتاريخ انتهائه بدون إنترنت، ويبيّن لك: ساري، أو قارب الانتهاء، أو منتهٍ، مع المواد المنطبقة وزر لإضافتها للتكييف. القراءة مساعدة، والتحقق النهائي من أنظمة الوزارة.</small></span><input type="checkbox" id="tool-cam" class="tool-sw" role="switch" aria-label="إظهار الكاميرا الذكية في الرئيسية"></label>
     </div>
     <div class="card share-card">
       <h3>شارك سَنَد مع زملائك</h3>
@@ -390,16 +393,16 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <p id="lock-rec-status" class="hint small" hidden></p>
     </div>
     <div class="card ai-off" hidden>
-      <h3>الصياغة التلقائية (اختيارية — يحتاج إنترنت)</h3>
+      <h3>الصياغة التلقائية (اختيارية، يحتاج إنترنت)</h3>
       <p class="hint">التطبيق مجاني بالكامل. هذا الخيار فقط يتطلب مفتاح API بالدفع حسب الاستخدام (ليس اشتراكاً). إن لم ترغب به استخدم «الصياغة المجانية» من شاشة التكييف أو القالب.</p>
       <label>مفتاح Anthropic API
         <input id="set-key" type="password" autocomplete="off" placeholder="sk-ant-...">
       </label>
       <label>النموذج
         <select id="set-model">
-          <option value="claude-opus-5-5">Claude Opus 5.5 — الأدق (موصى به)</option>
-          <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — أسرع وأرخص</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5 — الأرخص</option>
+          <option value="claude-opus-5-5">Claude Opus 5.5، الأدق (موصى به)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5، أسرع وأرخص</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5، الأرخص</option>
         </select>
       </label>
       <label>عدد المواد المرسلة افتراضياً
@@ -490,10 +493,11 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <!-- نافذة عرض المادة -->
 <dialog id="art-dialog" class="full">
   <form method="dialog">
-    <div class="art-top"><h3 id="art-title"></h3><div class="art-zoom" role="group" aria-label="حجم النص"><button type="button" id="art-zm" aria-label="تصغير النص">أ−</button><button type="button" id="art-zp" aria-label="تكبير النص">أ+</button><button value="close" class="art-x" aria-label="إغلاق" title="إغلاق">×</button></div></div>
+    <div class="art-top"><h3 id="art-title"></h3><div class="art-zoom" role="group" aria-label="حجم النص"><button type="button" id="art-zm" aria-label="تصغير النص">أ−</button><button type="button" id="art-zp" aria-label="تكبير النص">أ+</button><button value="close" class="art-x" aria-label="إغلاق" title="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
     <p id="art-doc" class="muted"></p>
     <div id="art-key" class="art-key" hidden><div class="art-key-h">📌 الشاهد للحالة <button type="button" id="art-key-go" class="link-btn">موضعه في النص ↓</button></div><div id="art-key-t"></div></div>
     <div id="art-text" class="art-text"></div>
+    <p class="art-guide">نص استرشادي منقول من المصدر الرسمي؛ المعتمد عند الاختلاف هو النص الرسمي الصادر من الجهة المختصة.</p>
     <div class="row wrap art-acts"><button id="art-listen" type="button" class="art-listen" hidden>🔊 استماع</button><button id="art-cite" type="button">📎 استشهاد</button><button id="art-copy" type="button">📋 نسخ النص</button><button id="art-share" type="button" class="ic-btn" aria-label="مشاركة" title="مشاركة"><svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg></button><button id="art-sheet" type="button">🗂 الورقة</button><button id="art-pin" type="button" class="pin-b">☆ تثبيت</button></div>
   </form>
 </dialog>
@@ -502,7 +506,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <dialog id="sheet-dialog" class="sheet-dialog full">
   <form method="dialog">
     <div class="sheet-scroll"><div id="sheet" class="sheet"></div></div>
-    <div class="sheet-acts"><button id="sheet-img" type="button" class="primary"><svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> مشاركة كصورة</button><button id="sheet-copy" type="button">نسخ النص</button><button id="sheet-memo" type="button">للتكييف</button><button value="close" class="sheet-x" aria-label="إغلاق">×</button></div>
+    <div class="sheet-acts"><button id="sheet-img" type="button" class="primary"><svg class="ic-share" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg> مشاركة كصورة</button><button id="sheet-copy" type="button">نسخ النص</button><button id="sheet-memo" type="button">للتكييف</button><button value="close" class="sheet-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   </form>
 </dialog>
 
@@ -526,33 +530,33 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 
 <!-- التدريب -->
 <dialog id="quiz" class="quiz full" aria-label="نشّط معلوماتك">
-  <div class="qz-top"><b>نشّط معلوماتك</b><span id="qz-prog"></span><button type="button" id="qz-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b>نشّط معلوماتك</b><span id="qz-prog"></span><button type="button" id="qz-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="qz-body"></div>
 </dialog>
 
 <!-- قائمة الزيارة -->
 <dialog id="chk" class="quiz full" aria-label="دليل الجولة">
-  <div class="qz-top"><button type="button" id="chk-up" class="chk-up" hidden>→ الأقسام</button><b id="chk-ttl">دليل الجولة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><button type="button" id="chk-up" class="chk-up" hidden>→ الأقسام</button><b id="chk-ttl">دليل الجولة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="chk-body"></div>
 </dialog>
 
 <!-- حقيبة المفتش -->
 <dialog id="ask" class="quiz full" aria-label="أسئلة مساعدة">
-  <div class="qz-top"><b>🗣️ أسئلة مساعدة</b><span id="ask-prog"></span><button type="button" id="ask-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b>🗣️ أسئلة مساعدة</b><span id="ask-prog"></span><button type="button" id="ask-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="ask-body"></div>
 </dialog>
 <dialog id="exam" class="quiz full" aria-label="اختبار الكفاءة المهنية">
-  <div class="qz-top"><b id="ex-title">🎓 اختبار الكفاءة المهنية</b><span id="ex-prog"></span><button type="button" id="ex-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b id="ex-title">🎓 اختبار الكفاءة المهنية</b><span id="ex-prog"></span><button type="button" id="ex-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="ex-body"></div>
 </dialog>
 <dialog id="kit" class="quiz full" aria-label="حقيبة المفتش">
-  <div class="qz-top"><b>🧰 حقيبة المفتش</b><span></span><button type="button" id="kit-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b>🧰 حقيبة المفتش</b><span></span><button type="button" id="kit-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="kit-body"></div>
 </dialog>
 
 <!-- الكاميرا الذكية: قراءة الترخيص من صورة -->
 <dialog id="cam" class="quiz full" aria-label="الكاميرا الذكية">
-  <div class="qz-top"><b>📷 الكاميرا الذكية</b><span></span><button type="button" id="cam-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b>📷 الكاميرا الذكية</b><span></span><button type="button" id="cam-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="cam-body">
     <p class="hint">صوّر ترخيص المنشأة أو الممارس بوضوح، ويقرأ التطبيق التاريخ ورقم الترخيص داخل جهازك بدون إنترنت. راجع القراءة وصحّحها إذا لزم.</p>
     <div class="cam-btns"><label class="btn-like primary cam-shot">📷 صوّر الترخيص<input type="file" id="cam-file" accept="image/*" capture="environment" hidden></label>
@@ -570,17 +574,18 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 
 <!-- وضع التدريب -->
 <dialog id="train" class="quiz train" aria-label="وضع التدريب">
-  <div class="qz-top"><b id="tr-title">🎯 وضع التدريب</b><span id="tr-score"></span><button type="button" id="tr-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b id="tr-title">🎯 وضع التدريب</b><span id="tr-score"></span><button type="button" id="tr-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="tr-body"></div>
 </dialog>
 
 <dialog id="chat" class="quiz chat full" aria-label="حاورني">
-  <div class="qz-top"><b>💬 حاورني</b><button type="button" id="ch-clear" class="ch-clear" title="محادثة جديدة">محادثة جديدة</button><button type="button" id="ch-close" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div class="qz-top"><b>💬 حاورني</b><button type="button" id="ch-clear" class="ch-clear" title="محادثة جديدة">محادثة جديدة</button><button type="button" id="ch-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="ch-log" class="ch-log" aria-live="polite"></div>
+  <div id="ch-quick" class="ch-quick" aria-label="أسئلة جاهزة"></div>
   <form id="ch-form" class="ch-form" autocomplete="off">
     <input id="ch-input" type="text" placeholder="اكتب سؤالك أو الواقعة…" aria-label="رسالتك" enterkeyhint="send">
-    <button type="button" id="ch-mic" class="mic" hidden aria-label="تحدّث">🎤</button>
-    <button type="submit" class="primary ch-send" aria-label="إرسال">➤</button>
+    <button type="button" id="ch-mic" class="mic" hidden aria-label="تحدّث"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button type="submit" class="primary ch-send" aria-label="إرسال"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg></button>
   </form>
 </dialog>
 
