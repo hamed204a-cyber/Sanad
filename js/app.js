@@ -4000,10 +4000,7 @@ function chAround(text, f) {
 }
 function chMenu(m, intro) {
   const [k, x, y] = m.split(":");
-  if (k === "main") return chAdd("bot", `<p>${esc(greeting())}</p><p>بماذا أخدمك؟ اختر وسأوصلك خطوة بخطوة:</p>`, [
-    { t: "🔎 لديّ سؤال عن مخالفة", m: "q" }, { t: "🔢 أريد معرفة الغرامة", m: "go:fines" }, { t: "⚖️ أريد كتابة مذكرة تكييف", m: "go:tayyeef" },
-    { t: "📋 أريد التجهيز لزيارة", m: "prep" }, { t: "🎯 أريد التدرب واختبار نفسي", m: "learn" }, { t: "📚 أريد البحث في الأنظمة", m: "go:library" },
-    { t: "✍️ سأكتب سؤالي بنفسي", m: "type" }]);
+  if (k === "main") return chTop(true);
   if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب القسم أو المرفق", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
   if (k === "places") return chAdd("bot", "اختر القسم أو المرفق:", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
   if (k === "p") {
@@ -4054,11 +4051,22 @@ function chMenu(m, intro) {
 }
 $("#ch-log").addEventListener("click", (e) => {
   const b = e.target.closest(".ch-chips button[data-m]"); if (!b) return;
-  if (b.dataset.m !== "main" || chBox().children.length > 1) chAdd("me", esc(b.textContent));
+  if (b.dataset.m !== "main") chAdd("me", esc(b.textContent));
   chMenu(b.dataset.m);
 });
+// قائمة «بماذا أخدمك؟» شريط مطويّ أعلى المحادثة: تُفتح بنقرة بدل أن تملأ الشاشة
+const CH_MAIN = [{ t: "🔎 لديّ سؤال عن مخالفة", m: "q" }, { t: "🔢 أريد معرفة الغرامة", m: "go:fines" }, { t: "⚖️ أريد كتابة مذكرة تكييف", m: "go:tayyeef" },
+  { t: "📋 أريد التجهيز لزيارة", m: "prep" }, { t: "🎯 أريد التدرب واختبار نفسي", m: "learn" }, { t: "📚 أريد البحث في الأنظمة", m: "go:library" },
+  { t: "✍️ سأكتب سؤالي بنفسي", m: "type" }];
+$("#ch-menu").innerHTML = CH_MAIN.map((c) => `<button type="button" class="ch-opt" data-m="${esc(c.m)}">${esc(c.t)}</button>`).join("");
+function chTop(open) { $("#ch-menu").hidden = !open; $("#ch-menu-t").setAttribute("aria-expanded", open); }
+$("#ch-menu-t").addEventListener("click", () => chTop($("#ch-menu").hidden));
+// نقرة خارج القائمة أو بدء الكتابة تطويها
+for (const [el, ev] of [["#ch-log", "pointerdown"], ["#ch-input", "focus"]]) $(el).addEventListener(ev, () => chTop(false));
+$("#ch-menu").addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (!b) return;
+  chTop(false); chAdd("me", esc(b.textContent)); chMenu(b.dataset.m); });
 $("#chat-open").addEventListener("click", () => {
-  if (!chBox().children.length) chMenu("main");
+  chTop(false);
   $("#chat").showModal();
 });
 $("#ch-close").addEventListener("click", () => $("#chat").close());
@@ -4073,7 +4081,7 @@ $("#ch-quick").addEventListener("click", (e) => { const b = e.target.closest("bu
   chMenu(b.dataset.m); });
 $("#ch-form").addEventListener("submit", (e) => { e.preventDefault(); chSend($("#ch-input").value); });
 $("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button[data-q]"); if (b) chSend(b.dataset.q); });
-$("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chMenu("main"); });
+$("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chTop(false); });
 micFor($("#ch-mic"), $("#ch-input"), { onDone: (q) => { if (q.length >= 2) chSend(q); } });
 
 /* ---------------- أسئلة مساعدة: أسئلة يوجّهها المفتش لمسؤول المنشأة ويقيّم إجابته ← التكييف ---------------- */

@@ -580,7 +580,9 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 
 <dialog id="chat" class="quiz chat full" aria-label="حاورني">
   <div class="qz-top"><b>💬 حاورني</b><button type="button" id="ch-clear" class="ch-clear" title="محادثة جديدة">محادثة جديدة</button><button type="button" id="ch-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="ch-log" class="ch-log" aria-live="polite"></div>
+  <div class="ch-top"><button type="button" id="ch-menu-t" class="ch-menu-t" aria-expanded="false" aria-controls="ch-menu"><span>بماذا أخدمك؟</span><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    <div id="ch-menu" class="ch-chips ch-menu" hidden></div></div>
+  <div id="ch-log" class="ch-log" aria-live="polite" data-empty="اكتب الواقعة أو سؤالك في الأسفل، أو اختر من «بماذا أخدمك؟» في الأعلى."></div>
   <div id="ch-quick" class="ch-quick" aria-label="أسئلة جاهزة"></div>
   <form id="ch-form" class="ch-form" autocomplete="off">
     <input id="ch-input" type="text" placeholder="اكتب سؤالك أو الواقعة…" aria-label="رسالتك" enterkeyhint="send">
