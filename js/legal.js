@@ -28,7 +28,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 
 export function articleLabel(a) {
   if (a.chunk) return `المقطع (${a.label})`;
-  if (a.page) return `الصفحة (${a.label})`;
+  // الصفحة الطويلة من المرفق تُجزّأ: «60 ج1» = الصفحة 60، الجزء 1
+  if (a.page) { const m = String(a.label).match(/^(\S+) ج(\d+)$/); return m ? `الصفحة (${m[1]}، الجزء ${m[2]})` : `الصفحة (${a.label})`; }
   if (a.unit) return `${a.unit} (${a.label})`;
   return `المادة (${a.label})`;
 }

@@ -1862,7 +1862,7 @@ function openSheet(a, terms, hint, ctx0, want) {
   const hijri = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   $("#sheet").innerHTML = `
     <div class="sh-top"><div class="sh-law">${esc(d?.title || "")}</div><div class="sh-brand">سَنَد</div>
-      <div class="sh-num"><b>${arNum(a.num)}</b><small>المادة</small></div></div>
+      <div class="sh-num"><b>${arNum(a.num)}</b><small>${a.page ? "الصفحة" : a.chunk ? "المقطع" : esc(a.unit || "المادة")}</small></div></div>
     <div class="sh-title"><h3>${esc(articleLabel(a))}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
     <div class="sh-body">${sheetBody(a.text, ctx, hint, want)}</div>
     ${pen ? `<div class="sh-sep">العقوبة — ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
