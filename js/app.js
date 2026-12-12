@@ -10,7 +10,7 @@ import { CHK_SEC } from "./chkdata.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter, intent } from "./chat.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.40";
+const APP_VERSION = "1.9.41";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 function dlgSync() {
@@ -3186,6 +3186,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.41": [
+    ["📚", "تحسينات في نصوص المكتبة", ""],
+  ],
   "1.9.40": [
     ["🧰", "تحسينات في حقيبة المفتش ودليل الجولة", ""],
     ["📚", "تحسينات في نصوص المكتبة", ""],
