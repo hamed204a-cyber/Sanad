@@ -3892,26 +3892,55 @@ function chAdd(who, html, chips) {
 }
 const chText = (t) => esc(t).replace(/\n/g, "<br>");
 // جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة، وأزرار المتابعة
-function chArticle(o, intro, nav) {
-  const a = o.a, d = state.docs.get(a.docId), t = d?.title || "", pen = sheetPenalty(a, CH.q);
+function chBody(o) {
+  const a = o.a, pen = sheetPenalty(a, CH.q);
   // مقتطف مُتحقَّق (من القائمة الموجّهة) يُعرض كما هو مع الكلمات الإنجليزية لأسماء الأجهزة
   let ex = o.sent?.v ? o.sent.x : qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), o.sent ? 340 : 260);
   // جملة قصيرة مبتورة («يلتزم من ارتكبه بالتعويض») لا تكفي وحدها: يُعرض مطلع المادة الذي يحمل الحكم
   if (!o.sent && ex.length < 70 && a.text.length > ex.length) ex = qsTidy(a.text, 260);
+  const annex = /^annex/.test(a.docId), base = a.docId === "annex-3" || a.docId === "annex-4" ? "المادة 3 من لائحة المؤسسات" : null;
+  return { pen, annex, base, html: `<p class="ch-ex">${highlight(esc(ex), tokenize(CH.q).filter((w) => w.length >= 3))}</p>
+    ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
+    <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>` };
+}
+// مواد أخرى تُفتح داخل المربع نفسه: فتح واحدة يطوي المفتوحة قبلها
+function chRelList(items, label) {
+  const short = (a) => state.docs.get(a.docId)?.title.replace(/^المرفق \((\d+)\):.*/, "المرفق $1").replace(/^اللائحة التنفيذية لنظام/, "لائحة").slice(0, 34) || "";
+  return items.length ? `<div class="ch-rel"><small>${label}</small>${items.map(({ x, i }) => `<div class="ch-ri"><button type="button" class="ch-rh" data-i="${i}" aria-expanded="false">${esc(articleLabel(x.a))} <span>${esc(short(x.a))}</span></button><div class="ch-rb" hidden></div></div>`).join("")}</div>` : "";
+}
+function chWire(el, o0) {
+  el.addEventListener("click", (e) => {
+    const act = e.target.closest(".ch-acts button");
+    if (act) { const ri = act.closest(".ch-ri"); return chDo(act.dataset.a, ri ? CH.list[+ri.querySelector(".ch-rh").dataset.i] : o0); }
+    const h = e.target.closest(".ch-rh"); if (!h) return;
+    const ri = h.closest(".ch-ri"), body = ri.querySelector(".ch-rb"), open = h.getAttribute("aria-expanded") === "true";
+    el.querySelectorAll(".ch-rh[aria-expanded=true]").forEach((x) => { x.setAttribute("aria-expanded", "false"); x.closest(".ch-ri").querySelector(".ch-rb").hidden = true; });
+    if (open) { CH.last = o0; return; }
+    const o = CH.list[+h.dataset.i]; if (!o) return;
+    CH.idx = +h.dataset.i; CH.last = o;
+    body.innerHTML = chBody(o).html; body.hidden = false; h.setAttribute("aria-expanded", "true");
+    requestAnimationFrame(() => ri.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  });
+}
+function chArticle(o, intro, nav) {
+  const a = o.a, d = state.docs.get(a.docId), t = d?.title || "";
+  const { pen, annex, base, html } = chBody(o);
   CH.last = o;
   // العنوان: رقم المادة/البند بخط واضح، واسم النظام مرة واحدة تحته
   const lbl = quickLabel(o), head = t && lbl.endsWith(" من " + t) ? lbl.slice(0, -(t.length + 4)) : lbl;
-  const annex = /^annex/.test(a.docId), base = a.docId === "annex-3" || a.docId === "annex-4" ? "المادة 3 من لائحة المؤسسات" : null;
-  // مواد أخرى من نتائج البحث نفسها تُفتح بلمسة (بدل سؤال «فيه مادة ثانية؟»)
+  // مواد أخرى من نتائج البحث نفسها تُفتح بلمسة داخل المربع (بدل سؤال «فيه مادة ثانية؟»)
   const rel = CH.list.map((x, i) => ({ x, i })).filter(({ x, i }) => i !== CH.idx && x.a !== a).slice(0, 3);
   const el = chAdd("bot", `${intro ? `<p class="ch-intro">${esc(intro).replace(/\n/g, "<br>")}</p>` : ""}<div class="ch-art"><b>${esc(head)}</b>${head !== lbl ? `<small>${esc(t)}</small>` : ""}
-    <p class="ch-ex">${highlight(esc(ex), tokenize(CH.q).filter((w) => w.length >= 3))}</p>
-    ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
-    <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>
-    ${rel.length ? `<div class="ch-rel"><small>مواد لها علاقة:</small>${rel.map(({ x, i }) => `<button type="button" data-i="${i}">${esc(articleLabel(x.a))} <span>${esc(state.docs.get(x.a.docId)?.title.replace(/^المرفق \((\d+)\):.*/, "المرفق $1").replace(/^اللائحة التنفيذية لنظام/, "لائحة").slice(0, 34) || "")}</span></button>`).join("")}</div>` : ""}</div>`,
+    ${html}${chRelList(rel, "مواد لها علاقة:")}</div>`,
     [pen ? "ما العقوبة بالتفصيل؟" : annex ? "ما العقوبة؟" : null, base, ...(nav || [])].filter(Boolean));
-  el.querySelector(".ch-acts").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) chDo(b.dataset.a, o); });
-  el.querySelector(".ch-rel")?.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; CH.idx = +b.dataset.i; chArticle(CH.list[CH.idx], "تفضّل:"); });
+  chWire(el, o);
+}
+// بحث بالكلمات لم يصل لمادة يُجزم بانطباقها: لا يُفتى بها، بل تُعرض أقرب المواد ليفتحها المفتش ويتحقق
+function chUnsure(top) {
+  CH.last = null;
+  const el = chAdd("bot", `<p class="ch-intro">لم أجد مادة أجزم أنها تنطبق على هذه الواقعة، ولن أعطيك حكماً غير مؤكد.</p><div class="ch-art ch-unsure">${chRelList(top.slice(0, 3).map((x, i) => ({ x, i })), "أقرب ما وجدت، افتحها وتحقق من انطباقها:")}</div><p class="ch-note">أو صِف الواقعة بتفصيل أكثر: من المخالف؟ ماذا فعل؟ وأين؟</p>`,
+    [{ t: "📂 اختر من أنواع المخالفات", m: "kinds" }]);
+  chWire(el, null);
 }
 function chDo(k, o = CH.last) {
   if (!o && k !== "next") return chAdd("bot", "لا توجد مادة سابقة نتحدث عنها 🙂 اكتب الواقعة أولاً.");
@@ -3943,7 +3972,10 @@ function chSearch(text, intro) {
   const { q, top } = qsCompute(text, null, 4);
   CH.q = q; CH.list = top; CH.idx = 0;
   if (!top.length) return chAdd("bot", "لم أجد مادة مطابقة 🤔 جرّب وصف المخالفة بكلمات أخرى، مثل:", ["ممرضة تعمل بدون ترخيص", "صيدلية بدون صيدلي", "نفايات طبية مع العادية"]);
-  chArticle(top[0], intro || (q !== text.trim() ? `فهمت قصدك: «${q}»\nوهذه المادة المنطبقة:` : "المادة المنطبقة:"));
+  // يُجزم بالمادة إن كانت المادة الحاكمة المربوطة بالواقعة مسبقاً فقط؛ تطابق الألفاظ وحده يخطئ (مدير غير متفرغ ← مكتب علمي لشركة أدوية)، فيُعرض ترشيحاً
+  const o = top[0], sure = o.tb > 0 || o.tag === "البند المنطبق";
+  if (!sure) return chUnsure(top);
+  chArticle(o, intro || (q !== text.trim() ? `فهمت قصدك: «${q}»\nوهذه المادة المنطبقة:` : "المادة المنطبقة:"));
 }
 function chRef(r) {
   const fam = r.hint ? [r.hint] : ["phi", "hp", "pharm"];

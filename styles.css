@@ -1237,6 +1237,14 @@ html[data-theme="light"]:not(.night) .tile-chat .tile-ic { background: #d9f2e9; 
 .ch-rel small { opacity: .7; font-size: .76rem; }
 .ch-rel button { margin: 0; text-align: start; padding: 6px 10px; font-size: .82rem; border-radius: 10px; background: color-mix(in srgb, var(--brand) 7%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 18%, transparent); color: inherit; }
 .ch-rel button span { opacity: .65; font-size: .76rem; }
+.ch-ri { display: flex; flex-direction: column; }
+.ch-rel .ch-rh { position: relative; padding-inline-end: 26px; }
+.ch-rel .ch-rh::after { content: "⌄"; position: absolute; inset-inline-end: 9px; top: 50%; transform: translateY(-60%); opacity: .6; transition: transform .2s; }
+.ch-rel .ch-rh[aria-expanded=true] { background: color-mix(in srgb, var(--brand) 16%, transparent); font-weight: 700; }
+.ch-rel .ch-rh[aria-expanded=true]::after { transform: translateY(-35%) rotate(180deg); }
+.ch-rb { padding: 6px 4px 4px; }
+.ch-unsure { border-style: dashed; }
+.ch-unsure .ch-rel { margin-top: 0; padding-top: 0; border-top: 0; }
 .ch-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; justify-content: flex-end; }
 .ch-chips button { margin: 0; padding: 5px 11px; font-size: .82rem; border-radius: 999px; background: transparent; border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent); color: inherit; }
 .ch-form { display: flex; gap: 6px; padding: 10px; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); align-items: center; }
@@ -1828,3 +1836,8 @@ html:not(.night):not([data-theme=dark]) .qs-hero .qs-go { background: var(--bran
 .facts-wrap textarea { display: block; margin: 0; padding-bottom: 76px; }
 .facts-mic { width: 54px !important; height: 54px !important; bottom: 12px !important; inset-inline-start: 12px !important; border-width: 1.5px !important; box-shadow: 0 2px 8px -4px rgba(0,0,0,.25) !important; }
 .facts-mic svg { width: 26px !important; height: 26px !important; }
+
+/* عناوين بلاطات الرئيسية أوضح: أكبر وأثقل وبلون داكن */
+.home-tiles .tile b { font-size: 1.1rem !important; font-weight: 800; line-height: 1.35; letter-spacing: 0; }
+html:not(.night):not([data-theme=dark]) .home-tiles .tile b { color: color-mix(in srgb, var(--brand) 55%, #0b1f2e); }
+.home-tiles .tile-quiz b { font-size: 1.22rem !important; }
