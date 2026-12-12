@@ -31,7 +31,7 @@ export const CATEGORIES = [
     words: "مخدر مخدره مخدرات ترامادول مورفين امبولات أمبولات فقدان مخزون يبيع مؤثرات عقلية وصفة وصفات صرف دواء ادوية أدوية جرعة مسكنات منتهية صيدلية" },
   { id: "facility", pins: [["law-phi",3],["law-phi",11],["law-phi",21]], docs: ["law-phi", "reg-phi"], name: "المبنى والتجهيزات والمعدات", annexes: [1, 2, 24, 25],
     words: "مبنى درج الإطفاء اطفاء أقفال التكييف تكييف المكيف حار انقطاع انقطعت الكهرباء مولد سقف يتسرب تجهيزات اجهزة أجهزة جهاز معطل معطلة عطل سلامة حريق طفايات مخرج سرير مغسلة مصعد مساحة غرفة عيادة تهوية كهرباء" },
-  { id: "reporting", pins: [["law-hp",11],["law-phi",12],["law-phi",30],["law-phi",21]], docs: ["law-hp", "reg-hp"], name: "التبليغ عن الأمراض المعدية أو المواليد والوفيات", annexes: [20, 16],
+  { id: "reporting", pins: [["law-hp",11],["law-phi",12],["law-phi",30,/وفا[ةه]|توفي|متوفى|مات|جنائ|حادث|اعتداء|طعن|إصابة نارية|اصابة نارية/],["law-phi",21]], docs: ["law-hp", "reg-hp"], name: "التبليغ عن الأمراض المعدية أو المواليد والوفيات", annexes: [20, 16],
     words: "تبليغ ابلاغ إبلاغ الإبلاغ بلاغ يبلغ يبلغوا بلغ يسجل المولود مولود سل حصبة مرض معدي معدية امراض كورونا مؤكدة جنائي جنائية مشتبه مواليد وفيات شهادة ميلاد" },
   { id: "lab", name: "المختبرات والأشعة والعينات", annexes: [24, 25, 48, 53],
     words: "مختبر تحليل تحاليل عينة عينات نتيجة نتائج اشعة أشعة رنين مقطعية خاطئة" },
@@ -140,11 +140,12 @@ export function classify(text) {
 
 // المواد الأساسية المثبّتة: لفئة الشكوى الأرجح، ولما يساويها في الدرجة (مثل: طوارئ + مطالبة مالية)،
 // ولفئة ثانية قريبة إن لم يكن للأولى مواد مثبّتة
-export function pinsFor(cats) {
+// المادة المثبّتة قد يصحبها شرط (تعبير نمطي): لا تُثبّت إلا إذا ورد في الواقعة ما يطابقه
+export function pinsFor(cats, q = "") {
   if (!cats.length) return [];
   const top = cats[0].score;
   const use = cats.filter((c, i) => i < 2 && ((c.score === top && (top >= 4 || cats[0].clear)) || (i === 1 && !cats[0].pins.length && c.score >= top / 2)));
   const seen = new Set(), out = [];
-  for (const c of use) for (const p of c.pins) { const k = p.join(":"); if (!seen.has(k)) { seen.add(k); out.push(p); } }
+  for (const c of use) for (const [doc, num, need] of c.pins) { const k = doc + ":" + num; if (need && !need.test(q)) continue; if (!seen.has(k)) { seen.add(k); out.push([doc, num]); } }
   return out.slice(0, 8);
 }

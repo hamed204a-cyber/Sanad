@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.43";
+const APP_VERSION = "1.9.44";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -508,7 +508,7 @@ function runSearch(q, append = false, limit = 30) {
   const qx0 = append ? null : qsExpand(q), byId = (id) => artBy(...id.split(":"));
   const exact = qx0 ? [...qx0.targets].map(byId) : [];
   const softArts = qx0 ? [...qx0.soft].map(byId).filter((a) => a && inF(a.docId)) : [];
-  const pinned = [...exact, ...pinsFor(cats).filter(([doc, num]) => !qx0?.drop.has(doc + ":" + num))
+  const pinned = [...exact, ...pinsFor(cats, q).filter(([doc, num]) => !qx0?.drop.has(doc + ":" + num))
     .map(([doc, num]) => artBy(doc, num))]
     .filter((a, i, arr) => a && inF(a.docId) && arr.indexOf(a) === i);
   // أقرب مادة من كل مرفق مختص بالنشاط (حتى لو لم تتصدر الترتيب العام)
@@ -1285,7 +1285,7 @@ function quickResults(q, n = 12, scope = null) {
   // المواد المثبّتة تُعرض إذا كان التصنيف واضحاً (أو ظهرت أصلاً في نتائج البحث)
   // الأقرب نصاً للبحث أولاً، ومواد العقوبة بعد مواد الحظر
   const rank = new Map(found.map((r, k) => [r.article.id, k]));
-  const pins = pinsFor(cats).slice(0, 5).map(([doc, num]) => artBy(doc, num))
+  const pins = pinsFor(cats, q).slice(0, 5).map(([doc, num]) => artBy(doc, num))
     .filter((a) => a && (cats[0]?.clear || hitIds.has(a.id)))
     .map((a) => ({ a, pen: PENALTY_TAG.test(a.text) }))
     .sort((A, B) => A.pen - B.pen || (rank.get(A.a.id) ?? 99) - (rank.get(B.a.id) ?? 99));
@@ -3231,6 +3231,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.44": [
+    ["✨", "واجهة أوضح وأخف"],
+    ["⚖️", "تحسينات في التكييف"],
+    ["📚", "تحسينات في نصوص المكتبة"],
+  ],
   "1.9.43": [
     ["✨", "واجهة أبسط وأخف"],
     ["📚", "تحسينات في نصوص المكتبة"],
