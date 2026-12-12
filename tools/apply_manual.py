@@ -1,6 +1,6 @@
 # يستبدل نص صفحات مرفقات منسوخة يدوياً من صور PDF الرسمية: ملفات <docId>_<page>.txt في مجلد
 import json, os, sys, time, glob, re
-LIB = '/home/user/sanad/data/library.json'
+LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','data','library.json')
 L = json.load(open(LIB)); D = {d['id']: d for d in L['docs']}
 n = 0
 for f in sorted(glob.glob(os.path.join(sys.argv[1], '*.txt'))):

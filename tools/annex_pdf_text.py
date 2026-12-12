@@ -1,6 +1,6 @@
 # استخراج نص مرفقات الوزارة من ملفات PDF النصية (Word) بدقة: يصلح انقلاب حروف الربط مع «ل»، وترتيب الأرقام والتشكيل، والمسافات داخل الكلمات، ويقرأ الجداول خليةً خلية.
 # الاستخدام: python3 tools/annex_pdf_text.py <ملف.pdf> <رقم الصفحة>   (يحتاج: pip install pymupdf)
-import pymupdf,sys,re,unicodedata
+import pymupdf,sys,re,unicodedata,os
 AR=re.compile(r'[ء-يٮ-ۓ]')
 DIA=re.compile(r'[ً-ْٰ]')
 LTR=re.compile(r'[0-9A-Za-z٠-٩]')
@@ -44,7 +44,7 @@ def vocab():
     if VOC is None:
         from collections import Counter
         VOC=Counter()
-        d=json.load(open('/home/user/sanad/data/library.json'))
+        d=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','data','library.json')))
         for x in d['docs']:
             for a in x['articles']: VOC.update(re.findall(r'[\u0621-\u064A]+',a['text']))
     return VOC
