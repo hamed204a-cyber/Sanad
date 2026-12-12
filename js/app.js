@@ -4062,7 +4062,7 @@ $("#ch-menu").innerHTML = CH_MAIN.map((c) => `<button type="button" class="ch-op
 function chTop(open) { $("#ch-menu").hidden = !open; $("#ch-menu-t").setAttribute("aria-expanded", open); }
 $("#ch-menu-t").addEventListener("click", () => chTop($("#ch-menu").hidden));
 // نقرة خارج القائمة أو بدء الكتابة تطويها
-for (const [el, ev] of [["#ch-log", "pointerdown"], ["#ch-input", "focus"]]) $(el).addEventListener(ev, () => chTop(false));
+for (const [el, ev] of [["#ch-log", "pointerdown"], ["#ch-quick", "pointerdown"], ["#ch-input", "focus"]]) $(el).addEventListener(ev, () => chTop(false));
 $("#ch-menu").addEventListener("click", (e) => { const b = e.target.closest("button[data-m]"); if (!b) return;
   chTop(false); chAdd("me", esc(b.textContent)); chMenu(b.dataset.m); });
 $("#chat-open").addEventListener("click", () => {
