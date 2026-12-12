@@ -581,18 +581,29 @@ $("#btn-search").addEventListener("click", () => {
   if (!q) return toast("اكتب الواقعة أولاً");
   if (state.loading) return toast("لحظات... جاري تجهيز المكتبة");
   if (!state.articles.length) return toast("المكتبة فارغة، أضف الأنظمة أولاً");
+  const bad = factsCheck(q); if (bad) { toast(bad, 4500); $("#facts").focus(); return; }
   runSearch(q);
   showClassification(q);
   $("#results-wrap").hidden = false; $("#ty-home").hidden = true;
   $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-// مسح الواقعة يمسح التكييف ونتائجه فوراً، ولا يبقى محفوظاً للعودة
+// الواقعة جملة مفهومة لا تقل عن خمس كلمات، وأغلب كلماتها معروفة في المكتبة، حتى يكون التكييف صحيحاً
+function factsCheck(q) {
+  const words = q.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 2);
+  if (words.length < 5) return "صِف الواقعة بجملة واضحة لا تقل عن خمس كلمات: من؟ ماذا حدث؟ وأين؟";
+  const d = dialect(q), kn = (t) => t.filter((x) => state.index.df(x) > 0).length;
+  const raw = tokenize(d), fixed = tokenize(state.index.correct(d)), k1 = kn(raw), k2 = kn(fixed);
+  if (!((k1 >= 3 && k1 >= raw.length * 0.6) || (k2 >= 3 && k2 >= fixed.length * 0.85))) return "لم تُفهم الواقعة. اكتبها بكلمات واضحة، مثل: صيدلية تصرف مضادات حيوية دون وصفة طبية";
+  return "";
+}
+// مسح الواقعة يمسح التكييف ونتائجه والمذكرة فوراً، ولا يبقى محفوظاً للعودة (المذكرات المحفوظة تبقى في المحفوظات)
 function tyReset() {
   state.results = []; state.category = null; state.sugAnnex = []; state.lastQ = ""; state.forcedCat = null;
+  if (!$("#output-wrap").hidden) { state.memo = null; setEditing(false); $("#output").innerHTML = ""; $("#output-wrap").hidden = true; }
   $("#results").innerHTML = ""; $("#results-wrap").hidden = true; $("#cls").hidden = true; $("#cls").innerHTML = "";
   $("#ty-home").hidden = false; resumeSave();
 }
-$("#facts").addEventListener("input", () => { if (!$("#facts").value.trim() && (state.results.length || !$("#results-wrap").hidden || !$("#cls").hidden)) tyReset(); });
+$("#facts").addEventListener("input", () => { if (!$("#facts").value.trim() && (state.results.length || !$("#results-wrap").hidden || !$("#cls").hidden || !$("#output-wrap").hidden)) tyReset(); });
 $("#ty-home .ty-chips").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   $("#facts").value = b.dataset.q; $("#btn-search").click();
@@ -4275,7 +4286,7 @@ function exOpen() {
     <div class="card ex-card"><h4>عدد الأسئلة</h4><div class="ex-ns">${ns.map((v) => `<button type="button" data-n="${v}" class="${v === EX.n ? "on" : ""}">${arNum(v)}</button>`).join("")}</div>
       <p class="hint">⏱️ الوقت يتغيّر مع العدد: دقيقة وربع لكل سؤال</p></div>
     <div class="ex-stat"><div><b id="ex-sn">${arNum(EX.n)}</b><small>سؤال</small></div><div><b id="ex-sm">${arNum(Math.round((EX.n * EX_SEC) / 60))}</b><small>دقيقة</small></div><div><b>${arNum(70)}٪</b><small>للنجاح</small></div></div>
-    <div class="card ex-card"><h4>قبل أن تبدأ</h4><ul class="ex-rules"><li>⏱️ الوقت لا يتوقف، وعند انتهائه يُسلَّم الاختبار تلقائياً</li><li>🚩 يمكنك تعليم السؤال والرجوع إليه قبل التسليم</li><li>🙈 لا تظهر الإجابات الصحيحة إلا بعد التسليم</li><li>📊 نتيجتك في كل نظام بعد التسليم</li></ul></div>
+    <div class="card ex-card"><h4>قبل أن تبدأ</h4><ul class="ex-rules"><li>⏱️ الوقت لا يتوقف، وعند انتهائه يُسلَّم الاختبار تلقائياً</li><li>🚩 يمكنك تعليم السؤال والرجوع إليه قبل التسليم</li><li>🙈 لا تظهر الإجابات الصحيحة إلا بعد التسليم</li><li>📊 نتيجتك في كل نظام بعد التسليم</li><li>🔒 الاختبار خاص بك وحدك: نتيجتك ومحاولاتك تُحفظ على جهازك فقط، ولا تُرسل لأي أحد ولا لأي جهة</li></ul></div>
     ${last ? `<div class="card ex-last"><span class="muted">آخر محاولة</span><b class="${last.s / last.n >= EX_PASS ? "g" : "r"}">${arNum(Math.round((last.s / last.n) * 100))}٪ ${last.s / last.n >= EX_PASS ? "✓ ناجح" : "✗ لم يجتز"}</b></div>` : ""}
     <button type="button" id="ex-go" class="primary ex-go">ابدأ الاختبار</button>
     ${T.length ? `<button type="button" id="ex-clear" class="link-btn">مسح سجل المحاولات (${arNum(T.length)})</button>` : ""}</div>`;
@@ -4330,7 +4341,8 @@ function exFinish() {
       <span class="muted">الوقت: ${nW(Math.max(1, Math.round(used / 60000)), ["دقيقة واحدة", "دقيقتان", "دقائق", "دقيقة", "دقيقة"], arNum)}${diff !== null ? ` · ${diff > 0 ? `أفضل من محاولتك السابقة بـ ${arNum(diff)}٪` : diff < 0 ? `أقل من محاولتك السابقة بـ ${arNum(-diff)}٪` : "مثل محاولتك السابقة"}` : ""}</span></div>
     <div class="card ex-card"><h4>مستواك في كل نظام</h4>${sys.map(([g, p, v]) => `<div class="ex-sys"><div><span>${esc(g)}</span><b style="color:${col(p)}">${arNum(p)}٪ <small class="muted">(${arNum(v.s)}/${arNum(v.n)})</small></b></div><div class="ex-tb"><i style="width:${p}%;background:${col(p)}"></i></div></div>`).join("")}</div>
     ${weak.length ? `<div class="card ex-tip">💡 <b>ركّز على:</b> ${weak.map(esc).join("، ")}.</div>` : `<div class="card ex-tip">💡 مستواك متوازن في جميع الأنظمة، استمر.</div>`}
-    <div class="ex-nav"><button type="button" id="ex-review"${s < n ? "" : " disabled"}>📖 راجع أخطائي (${arNum(n - s)})</button><button type="button" id="ex-new" class="primary">اختبار جديد</button></div></div>`;
+    <div class="ex-nav"><button type="button" id="ex-review"${s < n ? "" : " disabled"}>📖 راجع أخطائي (${arNum(n - s)})</button><button type="button" id="ex-new" class="primary">اختبار جديد</button></div>
+    <p class="hint small ex-priv">🔒 هذه النتيجة خاصة بك وتبقى على جهازك فقط، ولا تُرسل لأحد.</p></div>`;
   EX.html = $("#ex-body").innerHTML; $("#exam").scrollTop = 0;
 }
 function exReview() {
