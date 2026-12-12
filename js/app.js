@@ -3524,7 +3524,7 @@ const trArt = (o) => { o = trRef(o); if (!o?.k) return null; if (!o.f) return qz
 const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)}، ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
 const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
 // المشاهد مجمّعة بالمكان: المتدرب يختار المكان، والتطبيق يختار النسخة عشوائياً (ممتثلة أو فيها مخالفات) والعنوان محايد
-const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"], ["lab", "🧪", "المختبر"], ["er", "🚑", "الطوارئ"], ["store", "📦", "مستودع الأدوية"], ["cos", "💉", "عيادة التجميل"], ["xray", "☢️", "غرفة الأشعة"], ["ward", "🛏️", "غرفة التنويم"]];
+const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"], ["lab", "🧪", "المختبر"], ["er", "🚑", "الطوارئ"], ["store", "📦", "مستودع الأدوية"], ["cos", "💉", "عيادة التجميل"], ["xray", "☢️", "غرفة الأشعة"], ["ward", "🛏️", "غرفة التنويم"], ["obs", "🤱", "جناح الولادة"], ["records", "🗂️", "السجلات الطبية"], ["env", "🌿", "صحة البيئة"]];
 const trGroup = (id) => id.split("-")[0];
 const trPlace = (id) => TR_PLACES.find((g) => g[0] === trGroup(id));
 function trHome() {
