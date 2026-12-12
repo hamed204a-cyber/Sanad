@@ -17,7 +17,10 @@ for f in sorted(glob.glob(os.path.join(sys.argv[1], '*.txt'))):
     doc, page = re.match(r'(.+)_(\d+)\.txt$', os.path.basename(f)).groups()
     arts = D[doc]['articles']
     idx = [i for i, a in enumerate(arts) if str(a['num']).split()[0] == page]
-    assert idx and idx == list(range(idx[0], idx[-1] + 1)), (doc, page, idx)
+    if not idx:  # صفحة ساقطة من المكتبة: تُدرج في موضعها بحسب رقمها
+        at = sum(1 for a in arts if int(str(a['num']).split()[0]) < int(page))
+        arts.insert(at, {'num': int(page), 'label': page, 'text': '', 'page': True}); idx = [at]
+    assert idx == list(range(idx[0], idx[-1] + 1)), (doc, page, idx)
     ps = split(open(f).read().strip())
     base = arts[idx[0]]
     new = [dict(base, label=page if len(ps) == 1 else f'{page} ج{k+1}', text=p) for k, p in enumerate(ps)]
