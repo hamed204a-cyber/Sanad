@@ -1117,7 +1117,8 @@ button:focus-visible, .btn-like:focus-visible, a:focus-visible, summary:focus-vi
 :root.night .tile .tile-ic, :root.night .tile-art { filter: sepia(.6) saturate(1.2) brightness(.85); }
 :root.night button.primary, :root.night .seg button.on { color: #1a130c; }
 :root.night mark { background: #5a4214; color: #f5e6c8; }
-:root.night img:not(.lock-logo):not([src^="icons/"]) { filter: brightness(.85); }
+:root.night img:not(.lock-logo):not([src^="icons/"]):not(.fd-banner):not(.final-doc img) { filter: brightness(.85); }
+@media print { :root.night img, :root.night .final-doc img { filter: none !important; } }
 .nt-row { align-items: center; }
 .nt-auto { display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
 .nt-auto input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
@@ -1627,3 +1628,9 @@ html[data-theme="light"]:not(.night) .doc-item .acts button { border-color: rgba
 #pdf-stage.tpl, #pdf-stage.tpl .final-doc { background: transparent; }
 .apk-box { margin-top: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; text-align: start; }
 .apk-box .hint { margin: 4px 0 8px; }
+/* الجولة التفتيشية: النقطة الحالية واضحة فوراً (حلقة صفراء نابضة) — 1.9.40 */
+.tr-hs.cur { z-index: 5; opacity: 1; outline: 3px solid #ffd23f; outline-offset: 2px; box-shadow: 0 0 0 6px rgba(255,210,63,.45), 0 0 14px 4px rgba(0,0,0,.5); animation: trcur 1s ease-in-out infinite; }
+.tr-hs.cur::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid #ffd23f; animation: trring 1.4s ease-out infinite; pointer-events: none; }
+@keyframes trcur { 50% { transform: translate(-50%, -50%) scale(1.35); } }
+@keyframes trring { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+.tr-card .tr-here { display: inline-block; margin-bottom: 6px; padding: 2px 10px; border-radius: 99px; background: #ffd23f; color: #3a2c00; font-size: .8rem; font-weight: 700; }

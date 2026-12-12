@@ -3186,6 +3186,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.40": [
+    ["🧰", "تحسينات في حقيبة المفتش ودليل الجولة", ""],
+    ["📚", "تحسينات في نصوص المكتبة", ""],
+    ["🎯", "تحسينات في وضع التدريب والمذكرة", ""],
+  ],
   "1.9.39": [
     ["📄", "نموذج جهتك", "من الإعدادات ارفع ورقة جهتك (PDF أو صورة) فتُطبع المذكرة عليها تلقائياً بترويستها وتذييلها، مع زر «مشاركة» للمذكرة."],
     ["📲", "شارك التطبيق", "مشاركة رمز QR صورةً عبر واتساب وغيره، ونسخة أندرويد APK جاهزة للتحميل والمشاركة من الإعدادات."],
@@ -3331,7 +3336,7 @@ function whatsNew(force) {
   const list = WHATS_NEW[APP_VERSION];
   if (!list || (!force && (!seen || seen === APP_VERSION))) return;
   $("#wn-body").innerHTML = `<div class="tour-ic"><span class="tour-emo">✨</span></div><h3>الجديد في الإصدار ${APP_VERSION}</h3>
-    <ul class="wn-list">${list.map(([i, t, p]) => `<li><span>${i}</span><div><b>${esc(t)}</b><small>${esc(p)}</small></div></li>`).join("")}</ul>`;
+    <ul class="wn-list">${list.map(([i, t, p]) => `<li><span>${i}</span><div><b>${esc(t)}</b>${p ? `<small>${esc(p)}</small>` : ""}</div></li>`).join("")}</ul>`;
   setTimeout(() => { if (!$("#tour").open && !document.documentElement.classList.contains("locked")) $("#whatsnew").showModal(); }, 700);
 }
 $("#wn-ok").addEventListener("click", () => $("#whatsnew").close());
@@ -3578,7 +3583,7 @@ function trOpenSpot(i) {
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];
   if (s) return trResult(i);
-  $("#tr-card").innerHTML = `<div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">ما حكمك؟</div>
+  $("#tr-card").innerHTML = `<span class="tr-here">● النقطة المضيئة في الصورة</span><div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">ما حكمك؟</div>
     <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>`;
 }
 function trJudge(bad) {
@@ -3684,7 +3689,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
   const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trArt(r); return a && openArticle(a, null, [], r.f); }
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, null, true); }
-  if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) return trOpenSpot(nx); return trDraw(); }
+  if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
   if (t.closest("#tr-other")) return trStart(trPickScene(trGroup(TR.sc.id)));
   if (t.closest("#tr-home")) return trHome();
