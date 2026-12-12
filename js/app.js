@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.46";
+const APP_VERSION = "1.9.47";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3234,6 +3234,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.47": [
+    ["✨", "تحسينات في المحادثة"],
+    ["📚", "تحسينات في نصوص المكتبة"],
+  ],
   "1.9.46": [
     ["✨", "تحسينات في البحث والواجهة"],
     ["📚", "تحسينات في نصوص المكتبة"],
@@ -3954,7 +3958,7 @@ function chRef(r) {
   chArticle({ a: hits[0] }, "تفضّل:");
   return true;
 }
-function chSend(raw) {
+function chSend(raw, chip = false) {
   const text = String(raw || "").trim(); if (!text) return;
   chAdd("me", chText(text)); $("#ch-input").value = "";
   if (!state.articles.length) return chAdd("bot", "لم تكتمل تهيئة المكتبة بعد، لحظات وأعود إليك ⏳");
@@ -3976,6 +3980,7 @@ function chSend(raw) {
   const fx = CH_FIX[text.replace(/[ًٌٍَُِّْـ]/g, "")]; if (fx) return chMenu(fx);
   if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وسأبيّنها لك 🙂");
   if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة، وسأعرض لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
+  if (!chip && qsWords(text) < 5) return chAdd("bot", "اكتب الواقعة بجملة لا تقل عن خمس كلمات حتى أكون دقيقاً ✍️ مثل:", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
   chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
 }
 /* قائمة «حاورني» بالاختيارات: من التحية إلى المادة بضغطات، بدون كتابة.
@@ -4111,10 +4116,10 @@ const CH_QUICK = [["القائمة", "m:main"], ["ممارس بلا ترخيص",
   ["رفض حالة إسعافية", "رفضت المنشأة استقبال حالة إسعافية"], ["مكافحة العدوى", "لا يوجد برنامج لمكافحة العدوى"], ["الغرامة", "m:go:fines"]];
 $("#ch-quick").innerHTML = CH_QUICK.map(([t, q]) => `<button type="button" data-${q.startsWith("m:") ? "m" : "q"}="${esc(q.replace(/^m:/, ""))}">${esc(t)}</button>`).join("");
 $("#ch-quick").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.q) return chSend(b.dataset.q);
+  if (b.dataset.q) return chSend(b.dataset.q, true);
   chMenu(b.dataset.m); });
 $("#ch-form").addEventListener("submit", (e) => { e.preventDefault(); chSend($("#ch-input").value); });
-$("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button[data-q]"); if (b) chSend(b.dataset.q); });
+$("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button[data-q]"); if (b) chSend(b.dataset.q, true); });
 $("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chTop(false); });
 micFor($("#ch-mic"), $("#ch-input"), { onDone: (q) => { if (q.length >= 2) chSend(q); } });
 
