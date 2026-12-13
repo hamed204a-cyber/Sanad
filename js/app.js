@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.63";
+const APP_VERSION = "1.9.64";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3316,6 +3316,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.64": [
+    ["🏛️", "أصل الجزاءات البلدية", "جدول (9) مخالفات المنشآت الصحية صار له زر «الأصل» من موقع وزارة البلديات والإسكان (الجدول المعدّل 4)، ومطابق له في المخالفات والغرامات."],
+  ],
   "1.9.63": [
     ["⚖️", "الأصل على صفحة المادة", "زر «الأصل» في نظام مزاولة المهن الصحية ولائحته يفتح على صفحة المادة نفسها، ودليل إجراءات الهيئات الصحية الشرعية صار له أصل رسمي، مع حذف أرقام صفحات علقت داخل نص اللائحة."],
   ],
