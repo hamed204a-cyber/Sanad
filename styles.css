@@ -2057,7 +2057,8 @@ html.night .ml-unsure { background: #3a3018; color: #f1dfa6; }
 .ml-fix input:focus, .ml-fix textarea:focus, .ml-fix select:focus { outline: none; border-bottom-color: var(--brand) !important; background: color-mix(in srgb, var(--brand) 6%, #fff) !important; }
 .ml-fix ::placeholder { color: #a9b4b2; font-weight: 400; }
 .ml-to { display: flex; align-items: flex-end; gap: 6px; margin-bottom: 10px; }
-.ml-to select { flex: none; -webkit-appearance: none; appearance: none; width: auto; max-width: 34%; padding-inline: 2px; text-align: center; cursor: pointer; }
+.ml-to select { flex: none; -webkit-appearance: none; appearance: none; width: auto; max-width: 40%; padding-inline: 2px !important; text-align: center; cursor: pointer; }
+.ml-to select option { font-size: 1rem; font-weight: 400; }
 .ml-to textarea { flex: 1; min-width: 0; resize: none; overflow: hidden; }
 .ml-line { display: flex; align-items: center; gap: 4px; margin: 0 0 10px; }
 .ml-line input { flex: 1; min-width: 0; text-align: center; }

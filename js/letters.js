@@ -631,12 +631,20 @@ function edHtml(l) {
   </div>`;
 }
 function grow(t) { if (!t) return; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
+// قائمتا اللقب و«المحترم» بعرض الكلمة المختارة فقط، لتتسع خانة الجهة
+function fitSel(sel) {
+  if (!sel) return; const m = document.createElement("span"), cs = getComputedStyle(sel);
+  m.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font:${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  m.textContent = sel.options[sel.selectedIndex]?.text || ""; document.body.appendChild(m);
+  sel.style.width = Math.ceil(m.getBoundingClientRect().width + 10) + "px"; m.remove();
+}
 function openEditor(l) {
   M.cur = l; setTop("edit");
   $("#ml-body").innerHTML = edHtml(l);
   $("#ml-body").scrollTop = 0; $("#ml").scrollTop = 0;
   const top = $("#ml .qz-top"); $("#ml").style.setProperty("--ml-top", (top?.offsetHeight || 60) + "px");
-  grow($("#ml-toname"));
+  grow($("#ml-toname")); fitSel($("#ml-hon")); fitSel($("#ml-tail"));
+  document.fonts?.ready.then(() => { if (M.cur === l) { fitSel($("#ml-hon")); fitSel($("#ml-tail")); grow($("#ml-toname")); } });
   if (!l.title && l.src === "new") setTimeout(() => $("#ml-title")?.focus(), 50);
 }
 function queueSave(msg = "حُفظ") {
@@ -861,12 +869,12 @@ function bind() {
     if (t.id === "ml-fontfile") { const f = t.files[0]; t.value = ""; if (!f) return; const v = await addFont(f); if (!v) return; openEditorKeep(l); $("#ml-font").value = v; setFont(v); return; }
     if (t.id === "ml-font") { if (t.value === "+") { t.value = l.font; return $("#ml-fontfile").click(); } return setFont(t.value); }
     if (t.id === "ml-size") return setSize(+t.value);
-    if (t.id === "ml-hon" || t.id === "ml-tail") { l.to = { ...l.to, [t.id === "ml-hon" ? "hon" : "tail"]: t.value }; return queueSave(); }
+    if (t.id === "ml-hon" || t.id === "ml-tail") { fitSel(t); grow($("#ml-toname")); l.to = { ...l.to, [t.id === "ml-hon" ? "hon" : "tail"]: t.value }; return queueSave(); }
     if (t.id === "ml-toname") return autoFolder(l);
     if (t.id === "ml-to") {
       const r = M.recips?.[+t.value]; t.value = ""; if (!r) return;
       l.to = { ...r.to }; $("#ml-hon").innerHTML = optsHtml(HONS, l.to.hon, "دون لقب"); $("#ml-tail").innerHTML = optsHtml(TAILS, l.to.tail, "دون");
-      const n = $("#ml-toname"); n.value = l.to.name; grow(n);
+      const n = $("#ml-toname"); n.value = l.to.name; fitSel($("#ml-hon")); fitSel($("#ml-tail")); grow(n);
       if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; $("#ml-folder").value = r.folder; }
       queueSave(); return C.toast("وُضعت الجهة في رأس الخطاب، ونُقل الخطاب إلى مجلدها.");
     }
