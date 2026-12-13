@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.77";
+const APP_VERSION = "1.9.78";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3133,11 +3133,13 @@ const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[�
 const artNo = (a) => a.page ? `ص ${a.num}` : a.unit ? `${a.unit} ${a.num}` : `م ${a.num}`;
 const CK_DOC = { "law-hiv": "نظام الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
 const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
+// البنود اللي فُتحت مادتها في هذه الجلسة تبقى مميزة عند الرجوع، وتُنسى عند تحديث الصفحة
+const CK_SEEN = new Set();
 function chkItem(it, si, i, tag) {
   const [r, k, f] = it, a = chkArt(k, f);
   const lbl = a ? (/^\d+$/.test(String(a.num)) ? artNo(a) : articleLabel(a)) : "";
   const full = a ? `${articleLabel(a)}، ${state.docs.get(a.docId)?.title || ""}` : "";
-  return `<div class="chk-it">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
+  return `<div class="chk-it${CK_SEEN.has(si + "|" + i) ? " seen" : ""}">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
 }
 function chkOpen() {
   if (!CK.sec && !CK.q && FAC_CHK[$("#fac-type").value]) { CK.sec = FAC_CHK[$("#fac-type").value]; ckSave(); }
@@ -3197,7 +3199,7 @@ $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") {
 $("#chk-body").addEventListener("click", (e) => {
   const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
   if (e.target.closest("#chk-back")) { CK.sec = null; ckSave(); return chkDraw(); }
-  const ar = e.target.closest(".chk-art"); if (ar) { const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || ""); return chkMark(f); }
+  const ar = e.target.closest(".chk-art"); if (ar) { CK_SEEN.add(ar.dataset.s + "|" + ar.dataset.i); ar.closest(".chk-it").classList.add("seen"); const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || ""); return chkMark(f); }
 });
 // إن لم يُظلَّل شاهد (المرفقات تُعرض صفحتها كاملة) تُظلَّل عبارة البند الحرفية ويُمرَّر إليها
 function chkMark(f) {
@@ -3410,6 +3412,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.78": [
+    ["📄", "الأصل على صفحة القسم", "زر «الأصل» في متطلبات النقل والتخزين للأجهزة والمستلزمات الطبية صار يفتح ملف الهيئة على صفحة القسم نفسه بدل الصفحة الأولى."],
+    ["📋", "تعرف وين وقفت في دليل الجولة", "البند اللي فتحت مادته يتميّز بإطار ولون عند رجوعك للقائمة، ويرجع طبيعي إذا حدّثت الصفحة."],
+  ],
   "1.9.77": [
     ["📋", "دليل الجولة أوضح", "زر الرجوع إلى الأقسام صار زراً بارزاً بلون التطبيق وسهم في دائرة، واسم القسم أكبر مع أيقونته في أعلى الصفحة."],
   ],
