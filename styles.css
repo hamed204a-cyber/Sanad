@@ -1841,3 +1841,5 @@ html:not(.night):not([data-theme=dark]) .qs-hero .qs-go { background: var(--bran
 .home-tiles .tile b { font-size: 1.1rem !important; font-weight: 800; line-height: 1.35; letter-spacing: 0; }
 html:not(.night):not([data-theme=dark]) .home-tiles .tile b { color: color-mix(in srgb, var(--brand) 55%, #0b1f2e); }
 .home-tiles .tile-quiz b { font-size: 1.22rem !important; }
+/* زرّا الإرسال والمايك في «حاورني»: دائرة متساوية الأبعاد (قاعدة .primary العامة كانت تمطّ الإرسال إلى 42×48) */
+.ch-form .ch-send, .ch-form .mic { width: 48px !important; height: 48px !important; min-width: 48px; min-height: 48px !important; max-height: 48px; aspect-ratio: 1; flex: 0 0 48px; padding: 0 !important; border-radius: 50% !important; }
