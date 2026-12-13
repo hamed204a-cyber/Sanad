@@ -1912,3 +1912,8 @@ input[type=search] { padding-inline-end: 8px; }
 html.night #qs-input::-webkit-search-cancel-button, html.night #qs-scope-find::-webkit-search-cancel-button { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E"); background-color: rgba(95,99,104,.14); }
 @media (prefers-color-scheme: dark) { #qs-input::-webkit-search-cancel-button, #qs-scope-find::-webkit-search-cancel-button { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E"); background-color: rgba(95,99,104,.14); } }
 .qs-in:has(.qs-mic:not([hidden])) #qs-input { padding-inline-end: 64px; }
+
+/* أزرار بطاقة المادة في حاورني: سطر واحد بخط صغير مثل بطاقات البحث (حتى داخل «أقرب ما وجدت») */
+.ch-acts, .ch-rel .ch-acts { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; margin-top: 6px; }
+.ch-acts button, .ch-rel .ch-acts button { flex: 0 0 auto; width: auto; min-width: 0; min-height: 0; height: auto; margin: 0; padding: 2px 8px; font-size: .78rem; line-height: 1.5; font-weight: 600; white-space: nowrap; overflow: visible; text-align: center; border: 0; border-radius: 6px; background: none; box-shadow: none; color: var(--brand); }
+.ch-acts button + button { border-inline-start: 1px solid var(--line); border-radius: 0; }
