@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.61";
+const APP_VERSION = "1.9.62";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -1819,7 +1819,7 @@ $("#qs-results").addEventListener("click", async (e) => {
 function origUrl(a) {
   const d = a && state.docs.get(a.docId), ou = safeUrl(d?.url || "");
   if (!ou) return "";
-  const pg = d.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
+  const pg = a.pdfPage > 0 ? a.pdfPage : d.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
   return ou + (pg > 0 ? `#page=${pg}` : "");
 }
 const openOrig = (a) => { const u = origUrl(a); if (u) window.open(u, "_blank", "noopener"); else toast("لا يتوفر ملف رسمي منشور لهذه الوثيقة"); };
@@ -3316,6 +3316,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.62": [
+    ["🛡️", "أصل دليل الأمن والسلامة", "الدليل التنظيمي لأمن وسلامة المنشآت الصحية صار له زر «الأصل»، يفتح ملف الوزارة على صفحة البند نفسه."],
+  ],
   "1.9.61": [
     ["🔗", "أزرار البطاقة في سطر", "نسخ واستشهاد والمشاركة والنص كاملاً والأصل وللتكييف صارت بخط صغير جنب بعض في سطر واحد."],
   ],
