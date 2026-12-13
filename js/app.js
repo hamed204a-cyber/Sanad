@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.73";
+const APP_VERSION = "1.9.74";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3408,6 +3408,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.74": [
+    ["🧰", "حقيبة المفتش أرتب", "فتح أي موقف يطوي الموقف المفتوح قبله، وزرّا «كيّف هذه الحالة» و«نسخ الواقعة» أصغر."],
+  ],
   "1.9.73": [
     ["📄", "وضوح نص الأصل", "إصلاح ظهور الحروف العربية متقطعة أو مبعثرة في بعض ملفات الجهة داخل العارض (مثل نظام الإيدز)، فصارت الصفحة تظهر كما في الملف الرسمي."],
   ],
@@ -3858,6 +3861,7 @@ function kitDraw() {
         ${it.f ? `<div class="kit-acts"><button type="button" class="kit-go primary" data-s="${si}" data-i="${ii}">✍️ كيّف هذه الحالة</button><button type="button" class="kit-cp" data-s="${si}" data-i="${ii}">📋 نسخ الواقعة</button></div>` : ""}</div></details>`; }).join("")}</div>`;
   }).join("");
   $("#kit-list-wrap").innerHTML = html || `<p class="hint kit-empty">لا توجد نتائج، جرّب كلمة أخرى، أو اسأل «حاورني».</p>`;
+  $("#kit-list-wrap").querySelectorAll("details.kit-it[open]").forEach((d, i) => { if (i) d.open = false; });
   $("#kit-count").textContent = nq ? `${arNum(total)} نتيجة` : "";
 }
 function kitOpen() {
@@ -4138,6 +4142,10 @@ $("#cam-res").addEventListener("click", (e) => {
   }
 });
 $("#kit-close").addEventListener("click", () => $("#kit").close());
+$("#kit-body").addEventListener("toggle", (e) => {
+  const d = e.target; if (!d.matches || !d.matches("details.kit-it") || !d.open) return;
+  $("#kit-body").querySelectorAll("details.kit-it[open]").forEach((o) => { if (o !== d) o.open = false; });
+}, true);
 $("#kit-body").addEventListener("click", (e) => {
   const a = e.target.closest(".kit-art"); if (a) return openArticle(qzArt(a.dataset.k), null, [], a.dataset.h, a.dataset.c || a.dataset.h);
   const c = e.target.closest(".kit-chip");
