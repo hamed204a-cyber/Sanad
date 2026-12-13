@@ -2979,7 +2979,7 @@ function chkDraw() {
     chkRes();
     return;
   }
-  $("#chk-prog").textContent = `${S.ic} ${S.t}`;
+  $("#chk-prog").innerHTML = `${ico(S.ic, "chk-sv")} ${esc(S.t)}`;
   const si = CHK_SEC.indexOf(S);
   $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="🔎 ابحث في ${esc(S.t)}…" autocomplete="off"></div>
     <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.</p>
@@ -3004,11 +3004,11 @@ function chkRes() {
   const ws = ckNorm(CK.q).split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/^(و?ال)(?=.{3})/, "").replace(/(?<=.{3})ه$/, ""));
   if (!ws.length) {
     box.innerHTML = `<p class="qz-lead">اختر القسم وتجيك بنود الفحص جاهزة، وأمام كل بند مادته.</p>
-      <div class="chk-types">${CHK_SEC.map((x) => `<button type="button" data-sec="${x.id}"><span>${x.ic}</span><b>${esc(x.t)}</b><small>${nW(x.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}</small></button>`).join("")}</div>`;
+      <div class="chk-types">${CHK_SEC.map((x) => `<button type="button" data-sec="${x.id}"><span class="chk-ic">${ico(x.ic)}</span><b>${esc(x.t)}</b><small>${nW(x.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}</small></button>`).join("")}</div>`;
     return;
   }
   const hits = [];
-  CHK_SEC.forEach((s, si) => { const st = ckNorm(s.t); s.items.forEach((it, i) => { const t = ckNorm(it[0]) + " " + st; if (ws.every((w) => t.includes(w))) hits.push(chkItem(it, si, i, `${s.ic} ${esc(s.t)}`)); }); });
+  CHK_SEC.forEach((s, si) => { const st = ckNorm(s.t); s.items.forEach((it, i) => { const t = ckNorm(it[0]) + " " + st; if (ws.every((w) => t.includes(w))) hits.push(chkItem(it, si, i, `${ico(s.ic, "chk-sv")} ${esc(s.t)}`)); }); });
   box.innerHTML = hits.length ? `<p class="hint small chk-hint">${nW(hits.length, ["نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة"])}</p><div class="chk-list">${hits.join("")}</div>`
     : `<p class="hint">لم أجد بنداً بهذه الكلمات. جرّب كلمة أخرى أو اسم القسم.</p>`;
 }
