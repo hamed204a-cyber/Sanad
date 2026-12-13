@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.67";
+const APP_VERSION = "1.9.68";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -828,7 +828,7 @@ function renderBasket() {
   if (!rs.length) return;
   $("#fn-basket-items").innerHTML = rs.map((r, i) => `<div class="fn-bi"><span>${esc(r.v.code)}، ${esc(r.v.name)}</span><b>${fnRange(r)}</b><button data-i="${i}" aria-label="حذف">✕</button></div>`).join("");
   const lo = rs.reduce((a, r) => a + (r.min || 0), 0), hi = rs.reduce((a, r) => a + (r.max || 0), 0);
-  $("#fn-total").innerHTML = `<span>الإجمالي</span><b>${lo === hi ? SAR(hi) : `${SAR(lo)} – ${SAR(hi)}`} ريال</b>${rs.some((r) => r.prison) ? "<em>إضافة إلى عقوبة السجن المحتملة (م28)</em>" : ""}${rs.some((r) => r.min === 0 && r.max && r.exact == null) ? "<em>الحد الأدنى صفر حيث لم يحدد النص حداً أدنى</em>" : ""}`;
+  $("#fn-total").innerHTML = `<span>الإجمالي</span><b>${lo === hi ? SAR(hi) : `${SAR(lo)} – ${SAR(hi)}`} ريال</b>${rs.some((r) => r.prison) ? `<em>إضافة إلى عقوبة السجن المحتملة (${esc(rs.filter((r) => r.prison).map((r) => r.v.code).join("، "))})</em>` : ""}${rs.some((r) => r.min === 0 && r.max && r.exact == null) ? "<em>الحد الأدنى صفر حيث لم يحدد النص حداً أدنى</em>" : ""}`;
 }
 $("#fn-basket-items").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-i]"); if (!b) return;
@@ -1934,6 +1934,11 @@ function sheetPenalty(a, ctx) {
     if (n === 26) return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
     return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "لعدم ورود نص عقوبة خاص بها", n >= 5 && n <= 27 ? DISC : "");
   }
+  if (a.docId === "law-hiv") {
+    if ([4, 8, 9, 14].includes(n)) return P("hiv23", "حتى 50 ألف ريال", "غرامة مالية", "تنظرها اللجنة المكونة بقرار من الوزير (م25)");
+    if ([6, 16, 17, 18, 21].includes(n)) return P("hiv24", "حتى 100 ألف ريال، أو السجن حتى خمس سنوات، أو كلتاهما", "غرامة مالية أو السجن", "تحال إلى النيابة العامة وتنظرها المحكمة المختصة (م26)");
+    return null;
+  }
   if (/^(law|reg)-pharm$/.test(a.docId)) {
     if ([1, 34, 35, 37, 38, 39, 40, 41].includes(n)) return null;
     return P("pharm37", "حتى 100 ألف ريال", "غرامة مالية", "أو الإنذار، أو إغلاق المنشأة حتى ستين يوماً، أو إلغاء ترخيصها (عقوبة أو أكثر)");
@@ -3037,7 +3042,7 @@ function chkArt(k, f) {
 const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").toLowerCase();
 // اسم مختصر للمرجع يتسع في زر المادة أمام البند
 const artNo = (a) => a.page ? `ص ${a.num}` : a.unit ? `${a.unit} ${a.num}` : `م ${a.num}`;
-const CK_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
+const CK_DOC = { "law-hiv": "نظام الوقاية من الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
 const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
 function chkItem(it, si, i, tag) {
   const [r, k, f] = it, a = chkArt(k, f);
@@ -3316,6 +3321,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.68": [
+    ["🎗️", "نظام الوقاية من الإيدز ولائحته", "أُضيف نظام الوقاية من متلازمة العوز المناعي المكتسب (الإيدز) وحقوق المصابين وواجباتهم (م/41 لعام 1438هـ) بمواده الـ29 وبنود لائحته التنفيذية تحت كل مادة، من ملف وزارة الصحة، وزر «الأصل» يفتح صفحة المادة."],
+    ["⚖️", "التكييف وحاسبة الغرامات", "فئة جديدة في التكييف لحقوق المصابين بالإيدز: الامتناع عن علاجهم، وإفشاء سرية إصابتهم، وفصلهم أو منعهم من التعليم، وفرض الاختبار في غير حالاته، والتمييز ضدهم؛ مع عقوبتي المادتين (23) و(24) في حاسبة الغرامات والجهة المختصة بكل منهما."],
+  ],
   "1.9.67": [
     ["🛒", "نظام حماية المستهلك", "أُضيف نظام حماية المستهلك الجديد (م/143 لعام 1448هـ) بمواده الـ76 من جريدة أم القرى، ومنها صلاحيات المفتشين ومحضر التفتيش والجزاءات الفورية. يُعمل به نحو 26 مايو 2027م."],
   ],
@@ -3714,7 +3723,7 @@ const KIT = [
     { ic: "💊", t: "مخالفات المنشآت الصيدلية", ks: ["law-pharm|37"] },
   ] },
 ];
-const KIT_DOC = { "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "annex-3": "الدليل الوطني لمكافحة العدوى" };
+const KIT_DOC = { "law-hiv": "نظام الوقاية من الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "annex-3": "الدليل الوطني لمكافحة العدوى" };
 let kitSec = -1;
 function kitDraw() {
   const q = $("#kit-q")?.value || "", nq = qsNorm(q.trim());
