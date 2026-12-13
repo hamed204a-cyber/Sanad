@@ -1823,10 +1823,10 @@ html:not(.night):not([data-theme=dark]) .qs-hero .qs-go { background: var(--bran
 .home-tiles .tile b { font-size: .95rem !important; }
 .home-tiles .tile small { font-size: .72rem !important; line-height: 1.45; }
 
-.home-tiles .tile:not(.tile-quiz) { display: grid !important; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; row-gap: 2px; }
-.home-tiles .tile:not(.tile-quiz) .tile-ic { grid-row: span 2; margin: 0 !important; }
-.home-tiles .tile:not(.tile-quiz) b { align-self: end; } .home-tiles .tile:not(.tile-quiz) small { align-self: start; }
-.home-tiles .tile:not(.tile-quiz) small:only-of-type { grid-column: 2; }
+.home-tiles .tile { display: grid !important; grid-template-columns: auto 1fr; align-items: center; column-gap: 9px; row-gap: 2px; }
+.home-tiles .tile .tile-ic { grid-row: span 2; margin: 0 !important; }
+.home-tiles .tile b { align-self: end; } .home-tiles .tile small { align-self: start; }
+.home-tiles .tile small:only-of-type { grid-column: 2; }
 .home-tiles .tile.tile[hidden] { display: none !important; }
 .ex-priv { text-align: center; margin-top: 8px; }
 
@@ -1843,3 +1843,17 @@ html:not(.night):not([data-theme=dark]) .home-tiles .tile b { color: color-mix(i
 .home-tiles .tile-quiz b { font-size: 1.22rem !important; }
 /* زرّا الإرسال والمايك في «حاورني»: دائرة متساوية الأبعاد (قاعدة .primary العامة كانت تمطّ الإرسال إلى 42×48) */
 .ch-form .ch-send, .ch-form .mic { width: 48px !important; height: 48px !important; min-width: 48px; min-height: 48px !important; max-height: 48px; aspect-ratio: 1; flex: 0 0 48px; padding: 0 !important; border-radius: 50% !important; }
+
+/* 1.9.51: بلاطة «نشّط معلوماتك» بأيقونة بحجم بقية البلاطات، وأيقونات البلاطات واضحة في الوضع الداكن (بيضاء على خلفية شفافة) والليلي (ذهبية) */
+.home-tiles .tile-quiz { padding-inline-end: 12px !important; min-height: 0 !important; }
+html[data-theme="dark"]:not(.night) .home-tiles .tile-ic { color: #fff !important; background: rgba(255,255,255,.2) !important; }
+:root.night .home-tiles .tile-ic { color: #e7b768 !important; background: rgba(231,183,104,.13) !important; filter: none !important; }
+html[data-theme="light"]:not(.night) .tile-quiz .tile-ic { background: #fbeccb; color: #a77a1f; }
+/* الوضع الليلي: مربع البحث في الرئيسية بلون البلاطات البني بدل الأخضر، وحقل البحث داكن لا أبيض ساطع */
+html.night .qs-hero { background: linear-gradient(135deg, #33271a, #241b13) !important; border: 1px solid #3d3020 !important; box-shadow: none !important; }
+html.night .qs-hero::before { background: radial-gradient(circle, rgba(231,183,104,.08), transparent 65%); }
+html.night .qs-hero::after { background: radial-gradient(circle, rgba(231,183,104,.10), transparent 65%); }
+html.night .qs-hero input[type=search] { background-color: #1c1610 !important; color: var(--ink) !important; border: 1px solid #4a3a25 !important; box-shadow: none !important; }
+html.night .qs-hero .qs-in .qs-mic { background: rgba(231,183,104,.14) !important; }
+/* شريط بحث المكتبة بلون البطاقة نفسها في الداكن والليلي (كان أزرق مخضرّاً) */
+html[data-theme=dark] .lib-sqw, html.night .lib-sqw { background: var(--card) !important; }
