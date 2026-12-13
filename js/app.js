@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.74";
+const APP_VERSION = "1.9.75";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3408,6 +3408,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.75": [
+    ["🧰", "أعداد التصنيفات", "عدد المواقف في كل تصنيف بالحقيبة يظهر داخل دائرة صغيرة واضحة، و«الكل» يعرض العدد الإجمالي."],
+  ],
   "1.9.74": [
     ["🧰", "حقيبة المفتش أرتب", "فتح أي موقف يطوي الموقف المفتوح قبله، وزرّا «كيّف هذه الحالة» و«نسخ الواقعة» أصغر."],
   ],
@@ -3846,7 +3849,7 @@ let kitSec = -1;
 function kitDraw() {
   const q = $("#kit-q")?.value || "", nq = qsNorm(q.trim());
   const match = (it) => !nq || qsNorm(it.t + " " + (it.d || "") + " " + (it.f || "")).includes(nq);
-  $("#kit-chips").innerHTML = [`<button type="button" class="kit-chip${kitSec < 0 ? " on" : ""}" data-sec="-1">الكل</button>`,
+  $("#kit-chips").innerHTML = [`<button type="button" class="kit-chip${kitSec < 0 ? " on" : ""}" data-sec="-1">الكل <small>${KIT.reduce((n, x) => n + x.items.length, 0)}</small></button>`,
     ...KIT.map((sec, si) => `<button type="button" class="kit-chip${kitSec === si ? " on" : ""}" data-sec="${si}">${icoOf(sec.ic)} ${esc(sec.s)} <small>${sec.items.length}</small></button>`)].join("");
   let total = 0;
   const html = KIT.map((sec, si) => {

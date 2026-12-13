@@ -971,7 +971,10 @@ html, body { overflow-x: clip; }
 .kit-chips { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 2px; scrollbar-width: none; }
 .kit-chips::-webkit-scrollbar { display: none; }
 #kit .kit-chip { flex: none; margin: 0; min-height: 0; height: 34px; line-height: 1; padding: 0 12px; border-radius: 99px; font-size: .82rem; background: var(--card); }
-.kit-chip small { opacity: .6; font-size: .72rem; }
+.kit-chip small { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: 99px; margin-inline-start: 5px; font-size: .7rem; font-weight: 700; line-height: 1; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+#kit .kit-chip.on small { background: rgba(255,255,255,.25); color: #fff; }
+html.night .kit-chip small { background: color-mix(in srgb, var(--gold, #c9a45c) 20%, transparent); color: var(--gold, #c9a45c); }
+html.night #kit .kit-chip.on small { background: rgba(0,0,0,.2); color: inherit; }
 #kit .kit-chip.on { background: var(--brand) !important; color: #fff !important; border-color: transparent !important; }
 #kit .kit-it summary { color: var(--ink); }
 .kit-h { margin: 16px 2px 8px; font-size: .9rem; color: var(--brand-2); }
