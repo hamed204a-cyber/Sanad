@@ -1,5 +1,5 @@
 // يحفظ التطبيق كاملاً على الجهاز ليعمل بدون إنترنت
-const CACHE = "sanad-v1.9.71";
+const CACHE = "sanad-v1.9.72";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
@@ -18,6 +18,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // طلبات الذكاء الاصطناعي تمر مباشرة
+  if (url.pathname.includes("/orig/") && url.pathname.endsWith(".pdf")) return; // نسخ الأصول الرسمية: يقرأ العارض منها أجزاءً بحسب الصفحة، فلا تُخزن كاملة
   if (url.pathname.endsWith(".apk")) return; // ملف التثبيت لا يُخزن (كبير ويتجدد)
   if (url.pathname.endsWith("/data/library.json")) {
     // الشبكة أولاً لتصل تحديثات المكتبة، ثم النسخة المحفوظة

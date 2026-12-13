@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.71";
+const APP_VERSION = "1.9.72";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -1840,7 +1840,75 @@ function origUrl(a) {
   const pg = a.pdfPage > 0 ? a.pdfPage : d.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
   return ou + (pg > 0 ? `#page=${pg}` : "");
 }
-const openOrig = (a) => { const u = origUrl(a); if (u) window.open(u, "_blank", "noopener"); else toast("لا يتوفر ملف رسمي منشور لهذه الوثيقة"); };
+// نسخ محفوظة من ملفات الجهات الرسمية (orig/) تُفتح في عارض داخلي على صفحة المادة، لأن عارض PDF في الجوال يتجاهل رقم الصفحة
+let ORIG_MAP = null;
+const origLocal = async (u) => {
+  if (!ORIG_MAP) ORIG_MAP = await fetch("orig/index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  return ORIG_MAP[u] ? "orig/" + ORIG_MAP[u] : "";
+};
+setTimeout(() => origLocal(""), 3000); // تحميل الفهرس مبكراً حتى يُفتح رابط الجهة مباشرة عند الضغط
+const PV = { pdf: null, src: "", ext: "", pg: 1, zoom: 1, busy: false, want: 0 };
+async function pvRender() {
+  const cv = $("#pv-cv"), body = $("#pv-body");
+  if (!PV.pdf) return;
+  if (PV.busy) { PV.want = 1; return; }
+  PV.busy = true;
+  try {
+    $("#pv-pg").textContent = `${PV.pg} / ${PV.pdf.numPages}`;
+    const page = await PV.pdf.getPage(PV.pg), v0 = page.getViewport({ scale: 1 });
+    const w = Math.max(200, body.clientWidth - 20) * PV.zoom, dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const vp = page.getViewport({ scale: (w / v0.width) * dpr });
+    cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    cv.style.width = Math.floor(vp.width / dpr) + "px"; cv.style.height = Math.floor(vp.height / dpr) + "px";
+    await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    $("#pv-msg").textContent = "";
+    body.scrollTop = 0;
+  } catch { $("#pv-msg").textContent = "تعذّر عرض الصفحة. افتح ملف الجهة من الزر أعلاه."; }
+  PV.busy = false;
+  if (PV.want) { PV.want = 0; pvRender(); }
+}
+async function pvOpen(local, ext, pg, title) {
+  const dlg = $("#pv");
+  $("#pv-t").textContent = title || "الأصل";
+  $("#pv-msg").textContent = "جارٍ فتح الملف…";
+  const cv = $("#pv-cv"); cv.width = 0; cv.height = 0; cv.style.width = cv.style.height = "0";
+  PV.ext = ext; PV.zoom = 1;
+  if (!dlg.open) dlg.showModal();
+  try {
+    if (PV.src !== local) {
+      const lib = await import("../vendor/pdf.min.mjs");
+      lib.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
+      if (PV.pdf) PV.pdf.destroy();
+      PV.pdf = null; PV.src = "";
+      PV.pdf = await lib.getDocument({ url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144 }).promise;
+      PV.src = local;
+    }
+    PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
+    await pvRender();
+  } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال). افتح ملف الجهة من الزر أعلاه."; }
+}
+$("#pv-close").addEventListener("click", () => $("#pv").close());
+$("#pv-bar").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-pv]"); if (!b) return;
+  const k = b.dataset.pv;
+  if (k === "ext") { const u = PV.ext + (PV.pg > 1 ? `#page=${PV.pg}` : ""); window.open(u, "_blank", "noopener"); return; }
+  if (!PV.pdf) return;
+  if (k === "next" && PV.pg < PV.pdf.numPages) PV.pg++;
+  else if (k === "prev" && PV.pg > 1) PV.pg--;
+  else if (k === "in" && PV.zoom < 3) PV.zoom = Math.round((PV.zoom + 0.5) * 10) / 10;
+  else if (k === "out" && PV.zoom > 1) PV.zoom = Math.round((PV.zoom - 0.5) * 10) / 10;
+  else return;
+  pvRender();
+});
+const openOrig = async (a) => {
+  const u = origUrl(a);
+  if (!u) return toast("لا يتوفر ملف رسمي منشور لهذه الوثيقة");
+  const [base, frag] = u.split("#"), pg = parseInt((frag || "").replace("page=", ""), 10) || 1;
+  const local = await origLocal(base);
+  if (!local) return void window.open(u, "_blank", "noopener");
+  const d = state.docs.get(a.docId);
+  pvOpen(local, base, pg, d?.title ? `الأصل: ${d.title}` : "الأصل");
+};
 function openArticle(a, docLine, terms, hint, ctx, exact) {
   if (!a) return;
   stopListen();
@@ -3340,6 +3408,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.72": [
+    ["📄", "الأصل على صفحة المادة", "زر «الأصل» يفتح ملف الجهة الرسمية داخل التطبيق على صفحة المادة نفسها مباشرة، مع التنقل بين الصفحات والتكبير، وزر «ملف الجهة» لفتح الملف من موقعها."],
+    ["📋", "دليل الجولة: الإيدز", "قسم جديد «الوقاية من الإيدز وحقوق المصابين» في دليل الجولة: العلاج دون امتناع، والسرية، وفحص الحوامل، والإبلاغ، وعدم التمييز."],
+    ["🧰", "حقيبة المفتش: الإيدز", "مواقف جديدة: رفض علاج مصاب، وإفشاء بياناته، وفرض الاختبار دون مسوغ، وعدم فحص الحامل، وعدم الإبلاغ؛ مع عقوبات النظام في قسم العقوبات."],
+  ],
   "1.9.71": [
     ["💬", "أزرار حاورني", "أزرار بطاقة المادة في حاورني (النص، الورقة، الأصل، للتكييف) صارت بخط صغير في سطر واحد بدل الأزرار الكبيرة المكسورة."],
     ["📄", "الأصل على صفحة المادة", "زر «الأصل» في نظام المؤسسات الصحية الخاصة ولائحته يفتح ملف الوزارة على صفحة المادة مباشرة بدل بداية الملف."],
@@ -3720,6 +3793,11 @@ const KIT = [
     { ic: "🚨", t: "غرفة عزل غير مكتملة في الطوارئ", h: { "reg-phi|11": "قسم الطوارئ غرفة عزل مكتملة التجهيزات" }, d: "يجب أن يتوفر في قسم الطوارئ غرفة عزل مكتملة التجهيزات.", ks: ["reg-phi|11"], f: "قسم الطوارئ في المستشفى لا يوفر غرفة عزل مكتملة التجهيزات." },
     { ic: "📝", t: "عدم إعداد تقرير الإصابة المشتبه بها بيولوجياً", d: "على الممارس فور معاينة مريض مشتبه في إصابته جنائياً أو بحادثة كيميائية أو بيولوجية أن يعد تقريراً مفصلاً يوقعه طبيبان ويعتمده المنشأة.", ks: ["reg-hp|11"], f: "عاين الطبيب مريضاً مشتبهاً بإصابته بحادثة بيولوجية ولم يعد تقريراً مفصلاً موقعاً من طبيبين." },
     { ic: "📣", t: "ممارس لا يعرف الأمراض الواجب التبليغ عنها", h: {"reg-hp|11": "على الجهة المختصة في الوزارة تحديد الأمراض المعدية التي يجب التبليغ عنها وتحديث ذلك بشكل دوري"}, d: "تحدد الجهة المختصة في الوزارة الأمراض المعدية الواجب التبليغ عنها وجهة التبليغ، ويُحدَّث ذلك دورياً ويتاح لجميع الممارسين.", ks: ["reg-hp|11", "law-hp|11"], f: "ممارس في المنشأة لا يعرف الأمراض المعدية الواجب التبليغ عنها ولا الجهة المرسل إليها التبليغ، والقائمة المعتمدة غير متاحة له." },
+    { ic: "🚫", t: "رفض علاج مريض مصاب بالإيدز", h: {"law-hiv|4": "لا يجوز لأي جهة صحية الامتناع عن تقديم الرعاية الطبية اللازمة لأي مصاب بسبب إصابته"}, d: "لا يجوز رفض أي تدخل لازم للمصاب (جراحة، تخدير، تنظير، أسنان) مع اتخاذ الاحتياطات الوقائية المعتمدة.", ks: ["law-hiv|4", "law-hiv|23", "law-hiv|25"], f: "امتنعت المنشأة عن تقديم الرعاية الطبية اللازمة لمريض بسبب إصابته بفيروس نقص المناعة المكتسب (الإيدز)." },
+    { ic: "🔐", t: "إفشاء بيانات مصاب بالإيدز", h: {"law-hiv|16": "على جميع العاملين في الجهات الصحية وغيرها المحافظة على سرية المعلومات الخاصة بالمصاب"}, d: "أسماء المصابين تُتداول برقم كودي، ولا تُنشر معلوماتهم أو صورهم. المخالفة تُحال للنيابة العامة.", ks: ["law-hiv|16", "law-hiv|24", "law-hiv|26"], f: "تبيّن أن المنشأة أفشت اسم مريض مصاب بالإيدز وبياناته الخاصة لغير المختصين." },
+    { ic: "🧪", t: "فرض اختبار الإيدز في غير الحالات المحددة", h: {"law-hiv|9": "لا يجوز فرض اختبار الإيدز إلا في الحالات الآتية"}, d: "الاختبار الإلزامي محصور في حالات محددة (المتقدمون للكليات الصحية والكادر الصحي والعسكري، وما قبل الزواج، والحوامل).", ks: ["law-hiv|9", "law-hiv|23", "law-hiv|25"], f: "اشترطت المنشأة إجراء اختبار الإيدز على مراجع في غير الحالات المحددة نظاماً." },
+    { ic: "🤱", t: "عدم فحص الحامل للإيدز", h: {"law-hiv|6": "إدراج فحص النساء الحوامل للفيروس خلال أول زيارة أثناء الحمل"}, d: "فحص الحامل في أول زيارة، وعند الولادة إن لم تُفحص، مع العلاج الوقائي لها ولوليدها.", ks: ["law-hiv|6", "law-hiv|24", "law-hiv|26"], f: "تبيّن أن المنشأة لا تُدرج فحص فيروس نقص المناعة المكتسب ضمن فحوصات الحوامل في أول زيارة أثناء الحمل." },
+    { ic: "📣", t: "حالة إيدز لم تُبلَّغ أو عينة لم تُرسل للمختبر المرجعي", h: {"law-hiv|5": "على الجهات الصحية إرسال العينات المشتبه في إيجابيتها إلى المختبرات المرجعية"}, d: "العينات المشتبه بإيجابيتها تُرسل للمختبر المرجعي، والحالات المصابة تُبلَّغ للوزارة بسرية.", ks: ["law-hiv|5", "law-hiv|15"], f: "لم ترسل المنشأة عينة مشتبهاً في إيجابيتها للإيدز إلى المختبر المرجعي، ولم تبلغ الجهة المعنية في الوزارة." },
   ] },
   { h: "المنشآت والكوادر", ic: "🏥", s: "المنشآت والكوادر", items: [
     { ic: "🩺", t: "مالك العيادة غير متفرغ أو غير سعودي متخصص", h: {"law-phi|2": "يشترط في مالك العيادة أن يكون طبيباً سعودياً متخصصاً ومشرفاً عليها ومتفرغاً"}, d: "يشترط في مالك العيادة أن يكون طبيباً سعودياً متخصصاً، مشرفاً عليها ومتفرغاً لها.", ks: ["law-phi|2"], f: "مالك العيادة ليس طبيباً سعودياً متخصصاً، ولا يشرف على العيادة ولا يتفرغ لها." },
@@ -3754,6 +3832,7 @@ const KIT = [
     { ic: "🧫", t: "مخالفة أحكام مكافحة العدوى أو التبليغ", ks: ["law-phi|21", "law-hp|30"] },
     { ic: "👨‍⚕️", t: "العقوبات التأديبية للممارس الصحي", ks: ["law-hp|32"] },
     { ic: "💊", t: "مخالفات المنشآت الصيدلية", ks: ["law-pharm|37"] },
+    { ic: "⚖️", t: "مخالفات نظام الوقاية من الإيدز", ks: ["law-hiv|23", "law-hiv|25", "law-hiv|24", "law-hiv|26"] },
   ] },
 ];
 const KIT_DOC = { "law-hiv": "نظام الوقاية من الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "annex-3": "الدليل الوطني لمكافحة العدوى" };
