@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.76";
+const APP_VERSION = "1.9.77";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3145,7 +3145,7 @@ function chkOpen() {
 function chkDraw() {
   const S = CHK_SEC.find((x) => x.id === CK.sec);
   const total = CHK_SEC.reduce((n, s) => n + s.items.length, 0);
-  $("#chk-up").hidden = !S; $("#chk-ttl").hidden = !!S;
+  $("#chk-up").hidden = !S; $("#chk-ttl").hidden = !!S; $("#chk .qz-top").classList.toggle("in-sec", !!S);
   if (!S) {
     $("#chk-prog").textContent = nW(total, ["بند واحد", "بندان", "بنود", "بنداً", "بند"]);
     $("#chk-body").innerHTML = `<input type="search" id="chk-q" class="chk-q" placeholder="ابحث في كل الأقسام… (مثلاً: عزل، ثلاجة، طفاية)" value="${esc(CK.q)}" autocomplete="off">
@@ -3153,7 +3153,7 @@ function chkDraw() {
     chkRes();
     return;
   }
-  $("#chk-prog").innerHTML = `${ico(S.ic, "chk-sv")} ${esc(S.t)}`;
+  $("#chk-prog").innerHTML = `<span class="chk-sec-ic">${ico(S.ic, "chk-sv")}</span><span class="chk-sec-t">${esc(S.t)}</span>`;
   const si = CHK_SEC.indexOf(S);
   $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="ابحث في ${esc(S.t)}…" autocomplete="off"></div>
     <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.</p>
@@ -3410,6 +3410,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.77": [
+    ["📋", "دليل الجولة أوضح", "زر الرجوع إلى الأقسام صار زراً بارزاً بلون التطبيق وسهم في دائرة، واسم القسم أكبر مع أيقونته في أعلى الصفحة."],
+  ],
   "1.9.76": [
     ["📄", "الأصل على صفحة المادة في كل مكان", "إصلاح فتح «الأصل» على الصفحة الأولى لمواد لائحة المؤسسات الصحية الخاصة وغيرها (بيانات المكتبة في الجهاز لم تكن تتحدث)، وصار يفتح على صفحة المادة أيضاً في نظام المنشآت الصيدلانية ولائحته ومرفقيها (6) و(10)، ونظام تداول بدائل حليب الأم، وإصلاح تعذّر فتح أصل جدول الجزاءات البلدية."],
     ["🧰", "مراجعة شاملة للحقيبة", "أزرار المواد لا ينكسر فيها رقم المادة، وأسماء الوثائق أقصر وأوضح، ومواد المرفقات تظهر باسم المرفق، والتصنيف المختار يظهر في الشريط عند إعادة فتح الحقيبة."],
