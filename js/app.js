@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.60";
+const APP_VERSION = "1.9.61";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -1751,7 +1751,7 @@ function runQuick() {
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
-      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button>${origUrl(o.a) ? `<button type="button" data-act="orig">الأصل</button>` : ""}<button type="button" data-act="use">استخدمها في التكييف</button></div>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button>${origUrl(o.a) ? `<button type="button" data-act="orig">الأصل</button>` : ""}<button type="button" data-act="use" title="استخدمها في التكييف">للتكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`}، جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة، جرّب كلمات أخرى.</p>`);
@@ -3316,6 +3316,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.61": [
+    ["🔗", "أزرار البطاقة في سطر", "نسخ واستشهاد والمشاركة والنص كاملاً والأصل وللتكييف صارت بخط صغير جنب بعض في سطر واحد."],
+  ],
   "1.9.60": [
     ["📑", "زر الأصل في كل بطاقة", "زر «الأصل» صار في بطاقات البحث السريع ونتائج التكييف، يفتح الملف الرسمي مباشرة، وفي المرفقات على صفحة المادة نفسها."],
   ],
