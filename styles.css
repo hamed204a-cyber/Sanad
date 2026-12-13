@@ -129,7 +129,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .res .txt { margin: 4px 0 0; font-family: var(--serif); font-size: 1.05rem; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .res.open .txt { -webkit-line-clamp: unset; display: block; }
 .res .more { border: 0; background: none; color: var(--brand); padding: 0; font-size: .85rem; }
-.res .more.orig { margin-inline-start: 8px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.res .more.orig, .res .more.sheet { margin-inline-start: 8px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
 mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
 
 /* المذكرة */
@@ -1424,7 +1424,7 @@ html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-co
 #exam .ex-dots button::before { content: ""; position: absolute; inset: 7px 0; border-radius: 99px; background: color-mix(in srgb, var(--ink) 16%, transparent); }
 #exam .ex-dots button.d::before { background: var(--brand); } #exam .ex-dots button.f::before { background: #d9a520; } #exam .ex-dots button.c::before { background: #1d4f91; }
 /* حاورني: أزرار المادة صف واحد متساوٍ، والمواد ذات العلاقة تلتف ولا تخرج عن البطاقة */
-.ch-acts { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ch-acts { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .ch-acts button { min-width: 0; padding: 7px 2px; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ch-rel button { white-space: normal; overflow-wrap: anywhere; line-height: 1.55; }
 .ch-rel button span { display: block; }
@@ -1659,6 +1659,9 @@ html[data-theme="light"]:not(.night) .doc-item .acts button { border-color: rgba
 .sv { width: 1.15em; height: 1.15em; flex: none; display: inline-block; vertical-align: -.2em; }
 .ico-w { display: inline-flex; align-items: center; margin-inline-end: .4em; vertical-align: middle; line-height: 0; }
 .ico-w.solo { margin-inline-end: 0; }
+/* رمز داخل السطر (بدل الرمز التعبيري): بحجم الخط ولونه */
+.ico-i { display: inline-block; line-height: 0; margin: 0 .12em; vertical-align: -.16em; }
+.ico-i .sv { width: 1.05em; height: 1.05em; vertical-align: 0; }
 .tile-ic .ico-w, .tool-ic .ico-w, .up-ic .ico-w, .fac-ic .ico-w, .scw-ic .ico-w { margin: 0; }
 
 /* الأزرار: حبة كاملة الانحناء */

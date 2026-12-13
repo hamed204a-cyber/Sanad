@@ -115,6 +115,22 @@ const P = {
   flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
   chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  key: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  compass: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"/>',
+  "lock-open": '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/>',
+  buoy: '<circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 4.24 4.24"/><path d="m14.83 9.17 4.24-4.24"/><path d="m14.83 14.83 4.24 4.24"/><path d="m9.17 14.83-4.24 4.24"/><circle cx="12" cy="12" r="4"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+  landmark: '<path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  "wifi-off": '<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  skip: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
   "eye-off": '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
 };
 export const ico = (n, cls = "") => P[n] ? `<svg class="sv${cls ? " " + cls : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>` : "";
@@ -128,7 +144,11 @@ export const EMO = {
   "🏢": "building", "⚖️": "scale", "⚠️": "alert", "ℹ️": "info", "✨": "sparkles", "⏱️": "clock", "⏰": "clock", "📅": "calendar", "📆": "calendar",
   "📌": "pin", "🔗": "link", "🔄": "refresh", "🔁": "refresh", "👁️": "eye", "🔍": "search", "🔎": "search", "🎙️": "mic", "🎤": "mic",
   "🩺": "stetho", "💊": "pill", "🛡️": "shield", "👥": "users", "🏅": "medal", "🔔": "bell", "📁": "folder", "🔤": "search", "🧑‍⚕️": "stetho", "👨‍⚕️": "stetho",
-  "✅": "check", "✔️": "check", "✓": "check", "❌": "x", "✖️": "x",
+  "✅": "check", "✔️": "check", "✓": "check", "❌": "x", "✖️": "x", "✗": "x", "✕": "x",
+  "🤖": "bot", "🎨": "palette", "🌿": "md-leaf", "⏳": "hourglass", "⌛": "hourglass", "✉️": "mail", "📧": "mail", "🧠": "md-brain", "✦": "sparkles", "🌟": "sparkles",
+  "📱": "phone", "📲": "phone", "🔑": "key", "🏨": "building", "☣️": "md-biohazard", "☢️": "md-radiation", "🩻": "md-radiation", "🏆": "medal",
+  "🧭": "compass", "🔓": "lock-open", "🛟": "buoy", "🎗️": "md-hand-heart", "🛒": "cart", "🏗️": "md-construction", "🏛️": "landmark",
+  "↩️": "undo", "🏷️": "tag", "📶": "wifi", "📴": "wifi-off", "↗": "external", "↗️": "external", "⏭": "skip", "⏭️": "skip", "⚕️": "stetho", "🖨": "print", "🖼": "image", "⚖": "scale", "⚠": "alert",
 };
 // رمز تعبيري (مع محدِّد التنويع والوصلات) في أول النص
 const LEAD = /^\s*((?:\p{Extended_Pictographic}|[☆★✓])(?:️|‍\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u;
@@ -145,19 +165,56 @@ function fix(el) {
   else if (el.matches("button, .btn-like, .link-btn") && rest.trim()) tn.textContent = rest; // رمز بلا مقابل رسمي في زر نصي: يُحذف
   el.dataset.ico = "1";
 }
+// كل رمز تعبيري في نص الواجهة (لا في أول الزر والعنوان فقط) يصير أيقونة خطية بحجم السطر؛
+// وما لا مقابل رسمياً له من الرموز الزخرفية (👋 🎉 🤔…) يُحذف، ليبقى الشكل رسمياً موحّداً
+const ANY = /(?:\p{Extended_Pictographic}|[☆★✓✗✕✦])(?:\uFE0F|\u200D\p{Extended_Pictographic}\uFE0F?|\p{Emoji_Modifier})*/gu;
+const KEEP = new Set(["©", "®", "™", "‼", "⁉"]);
+const SKIP = "textarea, input, script, style, svg, code, pre, .no-ico, [contenteditable=\"true\"]";
+let NM = null;
+const nameOf = (e) => {
+  if (!NM) { NM = new Map(); for (const m of [LIST_EMO, EMO]) for (const [k, v] of Object.entries(m)) NM.set(k.replace(/\uFE0F/g, ""), v); }
+  return NM.get(e.replace(/\uFE0F/g, ""));
+};
+function inline(root) {
+  if (root.nodeType === 3) root = root.parentElement;
+  if (!root || root.closest?.(SKIP)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+  for (let n; (n = w.nextNode());) { ANY.lastIndex = 0; if (ANY.test(n.textContent)) list.push(n); }
+  for (const n of list) {
+    const el = n.parentElement; if (!el || el.closest(SKIP)) continue;
+    const t = n.textContent; ANY.lastIndex = 0;
+    if (el.closest("option, title")) { n.textContent = t.replace(ANY, (m) => (KEEP.has(m) ? m : "")).replace(/^\s+/, ""); continue; }
+    const frag = document.createDocumentFragment(); let last = 0, m, changed = false;
+    while ((m = ANY.exec(t))) {
+      if (KEEP.has(m[0])) continue;
+      let before = t.slice(last, m.index); const nm = nameOf(m[0]);
+      if (!nm) before = before.replace(/\s+$/, last === 0 && !before.trim() ? "" : " "); // الرمز الزخرفي يُحذف بمسافته
+      if (before) frag.append(before);
+      if (nm) { const s = document.createElement("span"); s.className = "ico-i"; s.innerHTML = ico(nm); frag.append(s); }
+      last = m.index + m[0].length; changed = true;
+      if (!nm && /^\s/.test(t.slice(last)) && (!before || /\s$/.test(before))) last++;
+    }
+    if (!changed) continue;
+    frag.append(t.slice(last));
+    n.replaceWith(frag);
+  }
+  // النص البديل في الحقول: يُحذف الرمز
+  root.querySelectorAll?.("[placeholder]").forEach((x) => { const v = x.getAttribute("placeholder"); ANY.lastIndex = 0; if (ANY.test(v)) x.setAttribute("placeholder", v.replace(ANY, (k) => (KEEP.has(k) ? k : "")).replace(/\s{2,}/g, " ").trim()); });
+}
 export function decorateIcons(root = document.body) {
   if (root.matches?.(SEL)) fix(root);
   root.querySelectorAll?.(SEL).forEach(fix);
+  inline(root);
 }
 let q = new Set(), raf = 0;
 export function watchIcons() {
   decorateIcons();
   new MutationObserver((ms) => {
     for (const m of ms) {
-      if (m.type === "characterData") { const p = m.target.parentElement?.closest(SEL); if (p) { delete p.dataset.ico; q.add(p); } continue; }
-      for (const n of m.addedNodes) if (n.nodeType === 1) q.add(n); else if (n.nodeType === 3 && n.parentElement) { const p = n.parentElement.closest(SEL); if (p) { delete p.dataset.ico; q.add(p); } }
+      if (m.type === "characterData") { const p = m.target.parentElement?.closest(SEL); if (p) { delete p.dataset.ico; q.add(p); } else q.add(m.target); continue; }
+      for (const n of m.addedNodes) if (n.nodeType === 1) q.add(n); else if (n.nodeType === 3 && n.parentElement) { const p = n.parentElement.closest(SEL); if (p) { delete p.dataset.ico; q.add(p); } else q.add(n); }
     }
-    if (!raf) raf = requestAnimationFrame(() => { raf = 0; const s = q; q = new Set(); s.forEach((n) => n.isConnected && decorateIcons(n)); });
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; const s = q; q = new Set(); s.forEach((n) => n.isConnected && (n.nodeType === 3 ? inline(n) : decorateIcons(n))); });
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 

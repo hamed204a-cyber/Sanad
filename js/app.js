@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.68";
+const APP_VERSION = "1.9.69";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -666,7 +666,7 @@ function renderResults() {
       <div class="body">
         <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة، راجِعها</span>' : r.soft ? '<span class="tag">للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
         <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
-        <button class="more" type="button">عرض النص كاملاً</button>${origUrl(r.article) ? `<button class="more orig" type="button">الأصل</button>` : ""}
+        <button class="more" type="button">عرض النص كاملاً</button><button class="more sheet" type="button">الورقة</button>${origUrl(r.article) ? `<button class="more orig" type="button">الأصل</button>` : ""}
       </div></div>`;
   }).join("");
   updateAiHint();
@@ -676,6 +676,7 @@ $("#results").addEventListener("click", (e) => {
   const card = e.target.closest(".res"); if (!card) return;
   const r = state.results[+card.dataset.i];
   if (e.target.classList.contains("orig")) return openOrig(r.article);
+  if (e.target.classList.contains("sheet")) return openSheet(r.article, r.terms, "", $("#facts").value.trim());
   if (e.target.classList.contains("more")) { card.classList.toggle("open"); e.target.textContent = card.classList.contains("open") ? "إخفاء" : "عرض النص كاملاً"; return; }
   r.on = e.target.matches("input") ? e.target.checked : !r.on;
   card.classList.toggle("on", r.on);
@@ -1446,6 +1447,22 @@ function quickLabel(o) {
 // معانٍ لا تُفهم من الألفاظ وحدها: «يعمل في عيادتين» = العمل في مؤسسة صحية أخرى غير المرخَّص عليها (الندب)
 const QS_PLACES = "(عياد|مستشف|مجمع|مستوصف|منشأ|منشا|مؤسس|مكان|جه|صيدلي|مركز)";
 const QS_EXPAND = [
+  // ——— نظام الوقاية من متلازمة العوز المناعي المكتسب (م/41 لعام 1438هـ): يُقدَّم على قواعد الامتناع والسرية العامة
+  { re: /^(?=.*((^|[\s،.(«])(و|ف|ب|ل)?(ال)?(إيدز|ايدز|أيدز)|نقص (ال)?مناع[ةه]|العوز المناعي|HIV|hiv))(?=.*(رفض|يرفض|ترفض|رفضت|امتنع|يمتنع|تمتنع|ما رضي|مارضي|ما يعالج|ما عالج))/,
+    add: "لا يجوز لأي جهة صحية الامتناع عن تقديم الرعاية الطبية اللازمة لأي مصاب بسبب إصابته عدم رفض التدخلات الجراحية او التخدير او التنظير او علاج الإسنان",
+    target: [["law-hiv", 4], ["law-hiv", 21], ["law-hiv", 23, null, "soft"]], drop: [["reg-hp", 5], ["law-hp", 5]], noAnnex: true },
+  { re: /^(?=.*((^|[\s،.(«])(و|ف|ب|ل)?(ال)?(إيدز|ايدز|أيدز)|نقص (ال)?مناع[ةه]|العوز المناعي|HIV|hiv))(?=.*(سر|سري[ةه]|أفش|افش|إفشاء|افشاء|نشر|فضح|كشف (اسم|إصاب|اصاب|حال|مرض)|أخبر|اخبر|بلغ (جه[ةه]|ال)?(عمل|مدرس[ةه]|اهل|أهل)))/,
+    add: "على جميع العاملين في الجهات الصحية وغيرها المحافظة على سرية المعلومات الخاصة بالمصاب ولا يجوز إفشاء هذه المعلومات عدم كشف حالة الاصابة في مكان العمل أو التعليم",
+    target: [["law-hiv", 16], ["law-hiv", 24, null, "soft"]], drop: [["law-hp", 21], ["law-hp", 5]], noAnnex: true },
+  { re: /^(?=.*((^|[\s،.(«])(و|ف|ب|ل)?(ال)?(إيدز|ايدز|أيدز)|نقص (ال)?مناع[ةه]|العوز المناعي|HIV|hiv))(?=.*(فصل|فصلو|طرد|منع\S* من (ال)?(عمل|دراس|تعليم|مدرس)|حرم\S* من (ال)?(عمل|دراس|تعليم)))/,
+    add: "لا يجوز منع المصاب من التمتع بالحقوق المقرة له بموجب الأنظمة أو منعه من حق متابعة تعليمه أو فصله من عمله بسبب مرضه",
+    target: [["law-hiv", 8], ["law-hiv", 21], ["law-hiv", 23, null, "soft"]], noAnnex: true },
+  { re: /^(?=.*((^|[\s،.(«])(و|ف|ب|ل)?(ال)?(إيدز|ايدز|أيدز)|نقص (ال)?مناع[ةه]|العوز المناعي|HIV|hiv))(?=.*(فحص|اختبار|تحليل))(?=.*(إجبار|اجبار|يجبر|تجبر|إلزام|الزام|يلزم|تلزم|يشترط|تشترط|شرط|فرض|يفرض|تفرض|بدون موافق|دون موافق))/,
+    add: "لا يجوز فرض اختبار الإيدز إلا في الحالات الآتية",
+    target: [["law-hiv", 9], ["law-hiv", 23, null, "soft"]], noAnnex: true },
+  { re: /^(?=.*((^|[\s،.(«])(و|ف|ب|ل)?(ال)?(إيدز|ايدز|أيدز)|نقص (ال)?مناع[ةه]|العوز المناعي|HIV|hiv))(?=.*(تمييز|يميز|تميز|وصم|إهان|اهان|كرام|عنصري|يحتقر|استغلال|حامل|اجهاض|إجهاض|حضان))/,
+    add: "يحظر كل فعل أو امتناع يشكل تمييزاً ضد المصابين ويؤدي إلى الحط من كرامتهم أو الانتقاص من حقوقهم",
+    target: [["law-hiv", 21], ["law-hiv", 6], ["law-hiv", 24, null, "soft"]], noAnnex: true },
   // ——— نظام تداول بدائل حليب الأم (م/49 لعام 1425هـ): تُقدَّم مواده على قواعد الإعلانات والهدايا العامة
   { re: /^(?=.*(حليب|بدائل|بديل لحليب|فورمولا|اغذي[ةه] (ال)?رضع|أغذي[ةه] (ال)?رضع))(?=.*(هدي[ةه]|هدايا|عمول|مكافا|مكافأ|فلوس|مبلغ|نسب[ةه]|يتقاضى|تتقاضى|رحل[ةه]|سفر[ةه]|مؤتمر|ندو[ةه]|دور[ةه]|دورات|منح[ةه]|عشاء))(?=.*(طبيب|دكتور|ممرض|ممرض[ةه]|ممارس|موظف|عامل|منسوب|اخصائي|أخصائي|قابل[ةه]|استشاري))/,
     add: "يحظر على العاملين الصحيين وأعضاء أسرهم قبول أي مكافأة مالية أو عينية قد تقدم لهم من المنتجين والموردين والموزعين لبدائل حليب الأم لا يجوز لأي فرد من منسوبي مؤسسات الرعاية الصحية الاستفادة من إسهامات قد تقدم له من شركات المنتجات حضور الدورات أو الندوات أو المنح الدراسية",
@@ -1751,7 +1768,7 @@ function runQuick() {
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
-      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button>${origUrl(o.a) ? `<button type="button" data-act="orig">الأصل</button>` : ""}<button type="button" data-act="use" title="استخدمها في التكييف">للتكييف</button></div>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="sheet">الورقة</button>${origUrl(o.a) ? `<button type="button" data-act="orig">الأصل</button>` : ""}<button type="button" data-act="use" title="استخدمها في التكييف">للتكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`}، جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة، جرّب كلمات أخرى.</p>`);
@@ -1796,6 +1813,7 @@ $("#qs-results").addEventListener("click", async (e) => {
   if (b.dataset.act === "pin") { const on = togglePin(o.a, quickLabel(o)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; return; }
   if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms, o.sent?.x || o.clause?.text);
   if (b.dataset.act === "orig") return openOrig(o.a);
+  if (b.dataset.act === "sheet") return openSheet(o.a, state.qsTerms, o.sent?.x || o.clause?.text, q);
   if (b.dataset.act === "cite") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
     return copyText(citation(quickLabel(o), ex), "تم نسخ الاستشهاد، الصقه في المذكرة");
@@ -1997,6 +2015,7 @@ function openSheet(a, terms, hint, ctx0, want) {
     <div class="sh-foot">صادرة من «سَنَد»، ${esc(hijri)}<br>للاسترشاد، يُرجع للنص الرسمي</div>`;
   const plain = () => `${articleLabel(a)}، ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.notes.length ? "\n- " + pen.notes.join("\n- ") : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
   $("#sheet-copy").onclick = () => copyText(plain());
+  $("#sheet-orig").hidden = !origUrl(a); $("#sheet-orig").onclick = () => openOrig(a);
   $("#sheet-memo").onclick = () => { $("#sheet-dialog").close(); $("#art-dialog").close(); toTayyeef(a, ctx); };
   $("#sheet-img").onclick = async () => {
     const b = $("#sheet-img"); b.disabled = true; b.textContent = "جاري التجهيز…";
@@ -3321,6 +3340,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.69": [
+    ["✨", "أيقونات موحّدة رسمية", "كل الرموز في الواجهة، داخل النصوص أيضاً لا في الأزرار وحدها، صارت أيقونات خطية من النوع نفسه بحجم السطر، وحُذفت الرموز الزخرفية."],
+    ["📄", "الأصل والورقة في كل بطاقة", "زر «الأصل» صار في بطاقات «حاورني» وفي ورقة المادة، وزر «الورقة» صار في بطاقات البحث السريع ونتائج التكييف."],
+    ["🔍", "بحث أدق عن الإيدز", "أسئلة الامتناع عن علاج المصاب، وإفشاء إصابته، وفصله، وفرض التحليل، تظهر فيها مواد نظام الوقاية من الإيدز أولاً، وصار البحث يفهم «فصلوا» و«طردوه» بدل تصحيحها خطأً."],
+  ],
   "1.9.68": [
     ["🎗️", "نظام الوقاية من الإيدز ولائحته", "أُضيف نظام الوقاية من متلازمة العوز المناعي المكتسب (الإيدز) وحقوق المصابين وواجباتهم (م/41 لعام 1438هـ) بمواده الـ29 وبنود لائحته التنفيذية تحت كل مادة، من ملف وزارة الصحة، وزر «الأصل» يفتح صفحة المادة."],
     ["⚖️", "التكييف وحاسبة الغرامات", "فئة جديدة في التكييف لحقوق المصابين بالإيدز: الامتناع عن علاجهم، وإفشاء سرية إصابتهم، وفصلهم أو منعهم من التعليم، وفرض الاختبار في غير حالاته، والتمييز ضدهم؛ مع عقوبتي المادتين (23) و(24) في حاسبة الغرامات والجهة المختصة بكل منهما."],
@@ -4062,7 +4086,7 @@ function chBody(o) {
   const annex = /^annex/.test(a.docId), base = a.docId === "annex-3" || a.docId === "annex-4" ? "المادة 3 من لائحة المؤسسات" : null;
   return { pen, annex, base, html: `<p class="ch-ex">${highlight(esc(ex), tokenize(CH.q).filter((w) => w.length >= 3))}</p>
     ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b>${PEN_ALT.has(pen.v?.id) && pen.notes[0] ? "، " + esc(pen.notes[0]) : ""}</div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
-    <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>` };
+    <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button>${origUrl(a) ? `<button type="button" data-a="orig">الأصل</button>` : ""}<button type="button" data-a="tay">للتكييف</button></div>` };
 }
 // مواد أخرى تُفتح داخل المربع نفسه: فتح واحدة يطوي المفتوحة قبلها
 function chRelList(items, label) {
@@ -4107,6 +4131,7 @@ function chDo(k, o = CH.last) {
   if (!o && k !== "next") return chAdd("bot", "لا توجد مادة سابقة نتحدث عنها 🙂 اكتب الواقعة أولاً.");
   if (k === "full") return openArticle(o.a, null, tokenize(CH.q).filter((t) => t.length >= 3), o.clause?.text || CH.q, CH.q);
   if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
+  if (k === "orig") return openOrig(o.a);
   if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
   if (k === "penalty") {
     const pen = sheetPenalty(o.a, `${CH.ctx || ""} ${CH.q}`);
