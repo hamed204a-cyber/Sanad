@@ -86,6 +86,8 @@ export function anchorClause(text, phrase) {
 }
 // يختار من نص المادة الجمل الأقرب إلى وقائع الشكوى فقط (إيجاز دون حشو)
 export function relevantExcerpt(text, facts, max = 2) {
+  // ترويسة صفحة المرفق («وزارة الصحة Ministry of Health») ليست من النص فلا تُقتبس
+  text = String(text || "").replace(/^\s*وزارة الصحة\s*Ministry of Health\s*/i, "");
   const match = termMatcher(facts);
   // تقسيم إلى جمل وبنود (دون القطع عند نطاق رقمي مثل 18-15)
   // البنود النقطية («- …» أو «• …» في أول السطر) وحدات مستقلة، ويبقى معها تكرارها في آخرها مثل «(أسبوعياً)»
