@@ -159,7 +159,7 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 $("#fn-open").addEventListener("click", () => show("fines"));
 document.addEventListener("click", (e) => { if (e.target.closest("[data-home]")) show("search"); });
 // البلاطة الأخيرة تأخذ العرض كاملاً إذا كان عدد البلاطات الظاهرة فردياً
-function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden);
+function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden && !x.classList.contains("tile-off"));
   t.forEach((x) => x.classList.remove("tile-wide")); if (t.length % 2) t[t.length - 1].classList.add("tile-wide"); }
 // ترتيب البلاطات بيد المستخدم: وضع ترتيب، تضغط بلاطة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
 const TILE_KEY = "sanad-tile-order";
@@ -176,7 +176,7 @@ function tilesArrange(on) {
   TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
   const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
   const bar = document.querySelector(".tile-arr-bar");
-  bar.innerHTML = on ? `<span class="ta-hint">اضغط بلاطة ثم بلاطة أخرى لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-reset" class="link-btn">الترتيب الأصلي</button><button type="button" id="ta-done" class="primary">تم</button></div>`
+  bar.innerHTML = on ? `<span class="ta-hint">اضغط بلاطة ثم بلاطة أخرى لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
     : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب البلاطات</button>`;
   if (on) bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
@@ -194,9 +194,37 @@ document.querySelector(".home-tiles").addEventListener("click", (e) => {
 document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   if (e.target.closest("#tile-arr")) return tilesArrange(true);
   if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب البلاطات"); }
-  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت البلاطات إلى ترتيبها الأصلي"); }
+  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); TA.pick?.classList.remove("ta-pick"); TA.pick = null; const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت البلاطات إلى ترتيبها الأصلي"); }
 });
-tilesFix(); new MutationObserver(tilesFix).observe(document.querySelector(".home-tiles"), { attributes: true, subtree: true, attributeFilter: ["hidden"] });
+// إظهار البلاطات وإخفاؤها من الإعدادات (المخفية بيد المستخدم تأخذ .tile-off، و hidden تبقى لما يخفيه التطبيق نفسه مثل الكاميرا)
+const TILE_OFF = "sanad-tile-off";
+const tilesOff = () => { try { return new Set(JSON.parse(localStorage.getItem(TILE_OFF) || "[]")); } catch { return new Set(); } };
+function tilesVis() {
+  const off = tilesOff();
+  document.querySelectorAll(".home-tiles .tile").forEach((t) => t.classList.toggle("tile-off", off.has(t.id)));
+  const box = $("#tile-vis"); if (!box) return;
+  box.innerHTML = [...document.querySelectorAll(".home-tiles .tile")].filter((t) => !t.hidden || off.has(t.id)).map((t) => `<label class="tv-row"><span class="tv-ic">${t.querySelector(".tile-ic")?.innerHTML || ""}</span><span class="tv-t">${esc(t.querySelector("b")?.textContent || "")}</span><input type="checkbox" class="tv-sw" data-tile="${t.id}"${off.has(t.id) ? "" : " checked"}></label>`).join("");
+  tilesFix();
+}
+$("#tile-vis")?.addEventListener("change", (e) => {
+  const c = e.target.closest("[data-tile]"); if (!c) return; const off = tilesOff();
+  if (c.checked) off.delete(c.dataset.tile); else off.add(c.dataset.tile);
+  localStorage.setItem(TILE_OFF, JSON.stringify([...off])); tilesVis();
+  toast(c.checked ? "ستظهر البلاطة في الصفحة الرئيسية" : "أُخفيت البلاطة من الصفحة الرئيسية");
+});
+tilesVis(); new MutationObserver(tilesFix).observe(document.querySelector(".home-tiles"), { attributes: true, subtree: true, attributeFilter: ["hidden"] });
+
+// السحب للأسفل يخفي الأشرطة الثابتة في الأعلى، والسحب للأعلى يعيدها (الصفحة الرئيسية وكل نافذة تتمرر بنفسها)
+const HDR = new WeakMap();
+document.addEventListener("scroll", (e) => {
+  const tg = e.target === document ? document.documentElement : e.target;
+  const host = tg === document.documentElement ? tg : tg.tagName === "DIALOG" ? tg : null; if (!host) return;
+  const y = tg.scrollTop, last = HDR.get(tg) ?? y, d = y - last;
+  if (Math.abs(d) < 6 && y > 4) return; HDR.set(tg, y);
+  host.classList.toggle("hdr-hide", d > 0 && y > 70);
+}, { capture: true, passive: true });
+document.addEventListener("toggle", (e) => { if (e.target.tagName === "DIALOG") e.target.classList.remove("hdr-hide"); }, true);
+document.addEventListener("click", (e) => { if (e.target.closest(".tabs button")) document.documentElement.classList.remove("hdr-hide"); }, true);
 
 function updateNet() {
   const on = navigator.onLine;
@@ -3468,6 +3496,7 @@ const WHATS_NEW = {
     ["📑", "النماذج والخانات", "«من نموذج»: نماذج جاهزة ونماذج خاصة تحفظها من أي خطاب، وخانات مثل {اسم المنشأة} و{رقم الترخيص} تُعبّأ عند إنشاء الخطاب، والتاريخ يُعبّأ تلقائياً، وبيانات المنشأة من المنشآت المحفوظة."],
     ["⚖️", "إدراج مادة نظامية", "زر «مادة نظامية» في أدوات التنسيق: ابحث بالموضوع أو برقم المادة واسم النظام، وتُدرج المادة بنصها مع اسم النظام ورقمها."],
     ["🗂️", "رفع عدة ملفات ومراجعتها", "عند رفع أكثر من ملف تظهر شاشة مراجعة لكل خطاب (العنوان والمجلد والمرسل إليه) قبل الحفظ، مع قراءة أدق لملفات PDF والصور."],
+    ["🏠", "البلاطات والشريط العلوي", "ترتيب جديد للبلاطات، وخيار في الإعدادات لإظهار أي بلاطة أو إخفائها، وأزرار أوضح لحفظ الترتيب أو إعادته. ويختفي الشريط العلوي عند سحب الصفحة إلى الأسفل في أي قسم، ويعود عند السحب إلى الأعلى."],
     ["🗑️", "خيارات الخطاب", "زر الخيارات ⋮ بجانب كل خطاب وفي أعلى المحرر: الحذف، وإنشاء نسخة، والحفظ نموذجاً، والنقل إلى مجلد. وأدوات التنسيق B وI وU، وأسماء الخطوط بأسمائها المعروفة."],
   ],
   "1.9.79": [

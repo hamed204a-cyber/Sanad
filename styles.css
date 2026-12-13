@@ -2159,3 +2159,33 @@ i.ml-lat { font-family: Georgia, "Times New Roman", serif; }
 .ml-rv-warn { margin: 0; font-size: .8rem; color: #8a6510; } .ml-rv-warn .sv { width: 14px; height: 14px; vertical-align: -2px; }
 .ml-rev-acts { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 10px 0 4px; background: var(--bg); margin-top: 10px; }
 .ml-rev-acts button { margin: 0; }
+
+/* أزرار وضع ترتيب البلاطات */
+.ta-acts { display: flex; gap: 10px; align-items: center; justify-content: center; width: 100%; }
+.ta-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: 1 1 0; max-width: 190px; margin: 0; padding: 11px 16px; min-height: 0; border-radius: 14px; font-size: .95rem; font-weight: 700; }
+.ta-btn .sv { width: 18px; height: 18px; flex: none; }
+.ta-done { background: linear-gradient(135deg, var(--brand), color-mix(in srgb, var(--brand) 70%, #0b3b3a)) !important; color: #fff !important; border: 0 !important; box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--brand) 90%, transparent) !important; }
+html.night .ta-done { color: #1a1408 !important; }
+.ta-reset { background: var(--card); color: var(--ink); border: 1.5px solid var(--line); }
+.ta-hint { padding: 8px 12px; border-radius: 12px; background: var(--brand-soft); }
+.home-tiles .tile.tile-off { display: none !important; }
+/* إظهار البلاطات في الإعدادات */
+.tile-vis { display: grid; gap: 2px; }
+.tv-row { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.tv-row:last-child { border-bottom: 0; }
+.tv-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); flex: none; }
+.tv-ic .sv, .tv-ic svg { width: 19px; height: 19px; }
+.tv-t { flex: 1; font-weight: 600; }
+.tv-sw { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 26px; margin: 0; padding: 0 !important; border-radius: 99px !important; background: var(--line) !important; border: 0 !important; cursor: pointer; transition: background .2s; }
+.tv-sw::after { content: ""; position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: right .2s; }
+.tv-sw:checked { background: var(--brand) !important; }
+.tv-sw:checked::after { right: 23px; }
+/* إخفاء الأشرطة الثابتة عند السحب للأسفل */
+.topbar, dialog .qz-top { transition: transform .25s ease; }
+@media (max-width: 899px) {
+  html.hdr-hide .topbar { transform: translateY(-110%); }
+  html.hdr-hide { --lib-top: 0px !important; }
+}
+dialog.hdr-hide .qz-top { transform: translateY(-110%); }
+dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
+.ml-tb, #chk .chk-sqw, .lib-sqw { transition: top .25s ease; }
