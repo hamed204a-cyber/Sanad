@@ -75,6 +75,31 @@ function matchFolder(ent) {
   for (const f of folders()) { if (f === UNCAT || f === CIRC) continue; const s = similar(ent, f); if (s > sc) { sc = s; best = f; } }
   return sc >= 0.72 ? best : ent;
 }
+// سطر المخاطَب كاملاً («سعادة مدير عام … المحترم») من خطاب
+function salutationOf(plain) {
+  for (const l of String(plain || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 14)) {
+    const m = l.match(HON); if (m && entityOf(l.slice(m[0].length)).length >= 3) return l.replace(/\s+/g, " ").slice(0, 160);
+  }
+  return "";
+}
+// الجهات اللي أُرسل لها سابقاً: قائمة جاهزة يُختار منها المخاطَب
+function recipients(exceptId) {
+  const seen = new Map();
+  for (const l of M.list) {
+    if (l.id === exceptId) continue;
+    const s = salutationOf(l.plain); if (!s) continue;
+    const k = norm(s); if (!seen.has(k)) seen.set(k, { line: s, folder: l.folder || UNCAT });
+  }
+  return [...seen.values()].sort((a, b) => a.folder.localeCompare(b.folder, "ar") || a.line.localeCompare(b.line, "ar"));
+}
+function setRecipient(r) {
+  const d = $("#ml-doc"), l = M.cur; if (!d || !l) return;
+  const p = [...d.children].slice(0, 12).find((e) => HON.test(e.textContent.trim()));
+  const html = `<b>${escH(r.line)}</b>`;
+  if (p) { p.innerHTML = html; p.style.textAlign = "right"; } else d.insertAdjacentHTML("afterbegin", `<p style="text-align:right">${html}</p>`);
+  if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; const f = $("#ml-folder"); if (f) f.value = r.folder; }
+  syncDoc(); C.toast("تم وضع الجهة في رأس الخطاب، ونُقل لمجلدها");
+}
 function folders() { const s = new Map(); for (const l of M.list) s.set(l.folder || UNCAT, (s.get(l.folder || UNCAT) || 0) + 1); return [...s.keys()]; }
 function guessTitle(text) {
   const lines = String(text || "").split(/\n/).map((l) => l.trim()).filter(Boolean);
@@ -312,6 +337,7 @@ function edHtml(l) {
   const fo = allFonts(), fs = folders().filter((f) => f !== UNCAT);
   return `<div class="ml-ed">
     <div class="ml-meta">
+      ${(() => { const rs = recipients(l.id); M.recips = rs; return rs.length && !l.scan ? `<label>المرسل إليه (من الجهات اللي أرسلت لها سابقاً)<select id="ml-to"><option value="">اختر الجهة…</option>${[...new Set(rs.map((r) => r.folder))].map((f) => `<optgroup label="${escH(f)}">${rs.map((r, i) => (r.folder === f ? `<option value="${i}">${escH(r.line)}</option>` : "")).join("")}</optgroup>`).join("")}</select></label>` : ""; })()}
       <label>عنوان الخطاب<input id="ml-title" type="text" value="${escH(l.title)}" placeholder="مثال: طلب تزويدنا بتقرير الجولة" autocomplete="off"></label>
       <label>المجلد (الجهة المرسل إليها)<input id="ml-folder" type="text" list="ml-fl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"><datalist id="ml-fl">${[CIRC, ...fs.filter((f) => f !== CIRC)].map((f) => `<option value="${escH(f)}">`).join("")}</datalist></label>
     </div>
@@ -468,6 +494,7 @@ function bind() {
     if (t.id === "ml-fontfile") { const f = t.files[0]; t.value = ""; if (!f) return; const v = await addFont(f); if (!v) return; const l = M.cur; openEditorKeep(l); $("#ml-font").value = v; setFont(v); return; }
     if (t.id === "ml-font") { if (t.value === "+") { t.value = M.cur.font; return $("#ml-fontfile").click(); } return setFont(t.value); }
     if (t.id === "ml-size") return setSize(+t.value);
+    if (t.id === "ml-to") { const r = M.recips?.[+t.value]; if (t.value !== "" && r) setRecipient(r); t.value = ""; return; }
     if (t.id === "ml-folder") {
       const v = t.value.trim() || UNCAT, l = M.cur; l.folder = v;
       if (l.key) { M.learn[l.key] = v; db.setMeta("ltrLearn", M.learn); }
