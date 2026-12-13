@@ -1720,7 +1720,7 @@ function runQuick() {
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   { const ht = document.querySelector(".home-tiles"); if (ht) ht.hidden = $("#qs-home").hidden; }
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
-  if (qsWords(q0) < 5) { box.innerHTML = `<p class="hint">اكتب المخالفة بجملة لا تقل عن خمس كلمات حتى يكون البحث دقيقاً.</p>`; state.qs = []; return; }
+  if (qsWords(q0) < 5) { box.innerHTML = `<p class="qs-warn" role="alert">اكتب المخالفة بجملة لا تقل عن خمس كلمات حتى يكون البحث دقيقاً (كتبت ${qsWords(q0)}).</p>`; state.qs = []; return; }
   // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
   const scope = QS.get(), { q, top } = qsCompute(q0, scope, 4);
   state.qsQuery = q; state.qs = top;
@@ -1746,11 +1746,26 @@ $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer 
 // المساعد السريع مطويّ كخانة بحث: يفتح خياراته (النطاق، ابحث، التنبيه) عند النقر، وينطوي بنقرة خارجه إن كانت الخانة فارغة
 const qsOpen = (on) => $("#qs-hero").classList.toggle("open", on);
 $("#qs-input").addEventListener("focus", () => qsOpen(true));
-document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#qs-hero") && !$("#qs-input").value.trim() && $("#qs-scope-panel").hidden) qsOpen(false); });
-$("#qs-input").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(qsTimer); runQuick(); addRecent($("#qs-input").value); } });
+// نقرة في أي مكان خارج المساعد تطويه لمكانه (حتى لو فيه نص) وتغلق لوحة المفاتيح؛ النتائج تبقى ظاهرة
+document.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("#qs-hero") || !$("#qs-hero").classList.contains("open")) return;
+  if (!$("#qs-scope-panel").hidden) QS.toggle(false);
+  qsOpen(false); $("#qs-input").blur();
+});
+// تنبيه «خمس كلمات» بعد إغلاق لوحة المفاتيح، حتى لا يختفي خلفها
+function qsShort() {
+  $("#qs-input").blur();
+  setTimeout(() => { toast("اكتب المخالفة بجملة لا تقل عن خمس كلمات", 4500); $("#qs-results").scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 350);
+}
+$("#qs-input").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault(); clearTimeout(qsTimer); runQuick();
+  if (qsWords($("#qs-input").value) < 5) return qsShort();
+  $("#qs-input").blur(); addRecent($("#qs-input").value);
+});
 $("#qs-input").addEventListener("change", () => { if (state.qs?.length) addRecent($("#qs-input").value); });
 $("#qs-go").addEventListener("click", () => {
-  if (qsWords($("#qs-input").value) < 5) { toast("اكتب المخالفة بجملة لا تقل عن خمس كلمات"); $("#qs-input").focus(); return; }
+  if (qsWords($("#qs-input").value) < 5) { clearTimeout(qsTimer); runQuick(); return qsShort(); }
   clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick(); addRecent($("#qs-input").value);
 });
 $("#qs-results").addEventListener("click", async (e) => {

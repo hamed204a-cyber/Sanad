@@ -1873,3 +1873,7 @@ html[data-theme=dark] .lib-sqw, html.night .lib-sqw { background: var(--card) !i
 .tr-pick .chk-ic .sv { width: 26px; height: 26px; stroke-width: 1.7; }
 .doc-src { font-size: .76rem; color: var(--muted); margin-top: 2px; }
 .doc-src a { color: var(--brand); text-decoration: none; font-weight: 600; }
+/* تنبيه «خمس كلمات» في المساعد السريع: ظاهر بوضوح ولا يختفي */
+.qs-warn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; font-size: .9rem; font-weight: 600; line-height: 1.6;
+  background: color-mix(in srgb, var(--warn) 14%, #fff); color: #6b3f00; border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+html.night .qs-warn, html[data-theme=dark] .qs-warn { background: rgba(224,162,74,.14); color: #f1c27d; border-color: rgba(224,162,74,.35); }
