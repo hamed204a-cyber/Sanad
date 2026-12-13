@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.58";
+const APP_VERSION = "1.9.59";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3306,6 +3306,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.59": [
+    ["📄", "المرفقات بنص الأصل", "نص المرفقات 11 و12 و20 و45 كاملاً من الملفات الرسمية بدل القراءة التالفة، وجداول بخلايا في المرفقات 12 و17 و35 و45، وتصحيحات في المرفقات 2 و16 و62."],
+  ],
   "1.9.58": [
     ["📄", "الأصل الرسمي", "زر «الأصل» متوفر حيثما تُفتح المادة، ونسخ المادة ومشاركتها مع رابط الملف الرسمي، وتصحيحات في نص نظام المؤسسات الصحية الخاصة ولائحته وفق الإصدار الرابع."],
   ],
