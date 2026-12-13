@@ -1882,3 +1882,14 @@ html.night .qs-warn, html[data-theme=dark] .qs-warn { background: rgba(224,162,7
 .kit-ic .sv { width: 17px; height: 17px; }
 .kit-h .sv, .kit-chip .sv, .tr-pts > b .sv, .ex-card .hint .sv { width: 16px; height: 16px; vertical-align: -3px; color: var(--brand); }
 .ex-rules li .sv { width: 15px; height: 15px; vertical-align: -2px; margin-inline-end: 4px; color: var(--brand); }
+
+/* علامة مسح البحث: أكبر وأسهل ضغطاً، ومسافة واضحة عن زر المايك */
+input[type=search]::-webkit-search-cancel-button {
+  -webkit-appearance: none; appearance: none; cursor: pointer; flex: none;
+  width: 34px; height: 34px; margin-inline-start: 6px; border-radius: 50%;
+  background: color-mix(in srgb, var(--muted, #70757a) 16%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E") center / 18px no-repeat;
+}
+html.night input[type=search]::-webkit-search-cancel-button { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cfd8dc' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E"); }
+@media (prefers-color-scheme: dark) { input[type=search]::-webkit-search-cancel-button { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cfd8dc' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E"); } }
+input[type=search] { padding-inline-end: 8px; }
+.qs-in:has(.qs-mic:not([hidden])) #qs-input { padding-inline-end: 64px; }

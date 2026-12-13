@@ -1639,7 +1639,7 @@ const QS_EXPAND = [
     add: "إجراء العمليات الجراحية التجريبية وغير المسبوقة على الإنسان بالمخالفة للقواعد المنظمة لذلك الخطأ المهني الصحي",
     target: [["law-hp", 27], ["law-hp", 31, null, "soft"]], noAnnex: true },
   // عمل طبي بلا موافقة المريض ← لا عمل طبي إلا برضاه (مزاولة م19) والموافقة قبل العمل الطبي أو الجراحي (اللائحة 1/19)، وعقوبتها (م28/7)
-  { re: /^(?![\s\S]*(وزار|الجه[ةه]|الهيئ|مديري|الشؤون|البلدي|اخصاب|إخصاب|اجن[ةه]|أجن[ةه]|انابيب|أنابيب|عقم|اسرار|أسرار|سر |معلومات|بيانات|تصوير|صور|نشر|اعلان|إعلان|عرض))[\s\S]*(بدون|دون|بلا|من غير|بغير|ما اخذ|ما أخذ|ما خذ|لم ياخذ|لم يأخذ)( اخذ| أخذ)? (ال)?(موافق|رضا|رضى|اذن|إذن|توقيع|اقرار|إقرار)/,
+  { re: /^(?![\s\S]*(وزار|الجه[ةه]|الهيئ|مديري|الشؤون|البلدي|اخصاب|إخصاب|اجن[ةه]|أجن[ةه]|انابيب|أنابيب|(^|\s)(ال)?عقم|اسرار|أسرار|سر |معلومات|بيانات|تصوير|صور|نشر|اعلان|إعلان|عرض))[\s\S]*(بدون|دون|بلا|من غير|بغير|ما اخذ|ما أخذ|ما خذ|لم ياخذ|لم يأخذ)( اخذ| أخذ)? (ال)?(موافق|رضا|رضى|اذن|إذن|توقيع|اقرار|إقرار)/,
     add: "يجب ألا يجرى أي عمل طبي لمريض إلا برضاه أو بموافقة من يمثله تؤخذ موافقة المريض البالغ العاقل قبل القيام بالعمل الطبي أو الجراحي",
     target: [["law-hp", 19], ["reg-hp", 19], ["law-hp", 28]], noAnnex: true },
   // لا طبيب مناوب ← استمرار المناوب حتى تسليم المناوبة (لائحة المزاولة 2/7)، وطاقم الطوارئ على مدار الساعة (لائحة المؤسسات 11) والمرفق 14
@@ -1729,14 +1729,14 @@ function qsCompute(q0, scope = null, n = 4) {
   return { q, top: quickRank(qx.q, list, n, qx.targets, !!scope) };
 }
 let qsTimer = null;
-// البحث السريع يحتاج خمس كلمات على الأقل
+// البحث السريع يحتاج أربع كلمات على الأقل
 const qsWords = (t) => String(t || "").trim().split(/[\s،,؟?.!]+/).filter((w) => w.length >= 2 || /\d/.test(w)).length;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   { const ht = document.querySelector(".home-tiles"); if (ht) ht.hidden = $("#qs-home").hidden; }
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
-  if (qsWords(q0) < 5) { box.innerHTML = `<p class="qs-warn" role="alert">اكتب المخالفة بجملة لا تقل عن خمس كلمات حتى يكون البحث دقيقاً (كتبت ${qsWords(q0)}).</p>`; state.qs = []; return; }
+  if (qsWords(q0) < 4) { box.innerHTML = `<p class="qs-warn" role="alert">اكتب المخالفة بجملة لا تقل عن أربع كلمات حتى يكون البحث دقيقاً (كتبت ${qsWords(q0)}).</p>`; state.qs = []; return; }
   // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
   const scope = QS.get(), { q, top } = qsCompute(q0, scope, 4);
   state.qsQuery = q; state.qs = top;
@@ -1768,20 +1768,20 @@ document.addEventListener("pointerdown", (e) => {
   if (!$("#qs-scope-panel").hidden) QS.toggle(false);
   qsOpen(false); $("#qs-input").blur();
 });
-// تنبيه «خمس كلمات» بعد إغلاق لوحة المفاتيح، حتى لا يختفي خلفها
+// تنبيه «أربع كلمات» بعد إغلاق لوحة المفاتيح، حتى لا يختفي خلفها
 function qsShort() {
   $("#qs-input").blur();
-  setTimeout(() => { toast("اكتب المخالفة بجملة لا تقل عن خمس كلمات", 4500); $("#qs-results").scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 350);
+  setTimeout(() => { toast("اكتب المخالفة بجملة لا تقل عن أربع كلمات", 4500); $("#qs-results").scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 350);
 }
 $("#qs-input").addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   e.preventDefault(); clearTimeout(qsTimer); runQuick();
-  if (qsWords($("#qs-input").value) < 5) return qsShort();
+  if (qsWords($("#qs-input").value) < 4) return qsShort();
   $("#qs-input").blur(); addRecent($("#qs-input").value);
 });
 $("#qs-input").addEventListener("change", () => { if (state.qs?.length) addRecent($("#qs-input").value); });
 $("#qs-go").addEventListener("click", () => {
-  if (qsWords($("#qs-input").value) < 5) { clearTimeout(qsTimer); runQuick(); return qsShort(); }
+  if (qsWords($("#qs-input").value) < 4) { clearTimeout(qsTimer); runQuick(); return qsShort(); }
   clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick(); addRecent($("#qs-input").value);
 });
 $("#qs-results").addEventListener("click", async (e) => {
@@ -3023,7 +3023,7 @@ function chkDraw() {
   }
   $("#chk-prog").innerHTML = `${ico(S.ic, "chk-sv")} ${esc(S.t)}`;
   const si = CHK_SEC.indexOf(S);
-  $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="🔎 ابحث في ${esc(S.t)}…" autocomplete="off"></div>
+  $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="ابحث في ${esc(S.t)}…" autocomplete="off"></div>
     <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.</p>
     <div class="chk-list">${S.items.map((it, i) => chkItem(it, si, i)).join("")}</div>`;
   $("#chk-body").scrollTop = 0;
