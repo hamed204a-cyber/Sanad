@@ -236,7 +236,8 @@ export class SearchIndex {
     this.clear();
     let total = 0;
     articles.forEach((a, i) => {
-      const toks = tokenize(a.text);
+      // صفحة إنجليزية مترجمة: تدخل ترجمتها العربية في البحث حتى يصل إليها المفتش بالعربية
+      const toks = tokenize(a.tr ? a.text + "\n" + a.tr : a.text);
       this.docs.push(a);
       this.toks.push(toks);
       this.lens.push(toks.length);
@@ -251,7 +252,7 @@ export class SearchIndex {
       }
     });
     this.avg = articles.length ? total / articles.length : 1;
-    this.normTexts = articles.map((a) => norm(a.text));
+    this.normTexts = articles.map((a) => norm(a.tr ? a.text + " " + a.tr : a.text));
     // جودة النص: جداول مستخرجة بخطوط «|» أو نصوص مشوّهة (حروف لاتينية وأرقام متناثرة) تُخفَّض
     this.quality = articles.map((a) => {
       const t = a.text, nonSpace = t.replace(/\s/g, "").length || 1;

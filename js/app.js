@@ -1803,6 +1803,12 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   if (key) $("#art-key-t").innerHTML = highlight(esc(key), terms || []);
   $("#art-text").innerHTML = ap ? ap.html : key ? sheetParas(a.text, "", key, want) : highlight(esc(a.text), terms || []);
   $("#art-text").classList.toggle("paras", !!key);
+  // نص إنجليزي غالب: يُعرض من اليسار حتى لا تنقلب الترقيمات والنقاط («.1.2»)
+  const lat = (a.text.match(/[A-Za-z]/g) || []).length, arb = (a.text.match(/[\u0600-\u06FF]/g) || []).length;
+  $("#art-text").classList.toggle("ltr", lat > arb * 2);
+  // صفحة بالإنجليزية: ترجمة عربية استرشادية تحتها، موسومة بأنها ليست النص الرسمي (أو إحالة إلى النص العربي الصادر في المرفق نفسه)
+  if (a.tr || a.trRef) $("#art-text").insertAdjacentHTML("beforeend", `<div class="art-tr"><div class="art-tr-h">${a.tr ? "ترجمة عربية استرشادية" : "النص العربي"}</div>
+    ${a.tr ? `<p class="art-tr-n">ترجمة غير رسمية للتوضيح فقط، وليست جزءاً من النص. المعتمد هو النص الإنجليزي أعلاه كما صدر من وزارة الصحة.</p><div class="art-tr-t">${highlight(esc(a.tr), terms || [])}</div>` : `<p class="art-tr-n">${esc(a.trRef)}</p>`}</div>`);
   $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد، الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);

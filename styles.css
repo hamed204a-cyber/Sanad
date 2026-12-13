@@ -1861,3 +1861,11 @@ html[data-theme=dark] .lib-sqw, html.night .lib-sqw { background: var(--card) !i
 .chk-types .chk-ic { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 14px; margin-bottom: 4px; color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, transparent); }
 .chk-types .chk-ic .sv { width: 26px; height: 26px; stroke-width: 1.7; }
 .chk-sv { width: 1.05em; height: 1.05em; vertical-align: -.15em; }
+/* ترجمة الصفحات الإنجليزية: مربع مستقل تحت النص الأصلي، بخط عربي واتجاه من اليمين */
+.art-tr { margin-top: 18px; padding: 12px 14px; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--gold, #c4a45c) 70%, transparent); background: color-mix(in srgb, var(--gold, #c4a45c) 8%, transparent); direction: rtl; text-align: start; }
+.art-tr-h { font-weight: 800; color: var(--gold-ink, #8f6516); margin-bottom: 4px; }
+.art-tr-n { font-size: .78rem; color: var(--muted); margin: 0 0 8px; line-height: 1.6; }
+.art-tr-t { white-space: pre-line; line-height: 1.9; }
+.art-tr { white-space: normal; }
+.art-text.ltr { direction: ltr; text-align: left; font-family: system-ui, sans-serif; font-size: calc(1rem * var(--txt, 1)); }
+.art-text.ltr .art-tr { font-family: var(--serif); font-size: calc(1.08rem * var(--txt, 1)); }
