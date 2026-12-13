@@ -223,7 +223,7 @@ async function loadLibrary() {
   state.index.build(arts, new Map(docs.map((d) => [d.id, d.title])));
   $("#lib-empty").hidden = arts.length > 0;
   fillQsScope(docs);
-  const nf = (n) => n.toLocaleString("ar-SA");
+  const nf = (n) => String(n);
   $("#st-laws").textContent = nf(docs.filter((d) => !d.id.startsWith("annex-")).length);
   $("#st-annex").textContent = nf(docs.filter((d) => d.id.startsWith("annex-")).length);
   $("#st-arts").textContent = nf(arts.length);
@@ -305,7 +305,7 @@ async function loadBundled(force = false) {
     const have = await db.getMeta("bundledVersion", 0);
     if (!force && have >= lib.version) return false;
     for (const d of lib.docs || []) {
-      await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", mode: d.mode || "", note: d.note || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles);
+      await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", pub: d.pub || "", mode: d.mode || "", note: d.note || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles);
     }
     await db.setMeta("bundledVersion", lib.version);
     return (lib.docs || []).length;
@@ -325,13 +325,17 @@ function renderLibrary() {
     if (!pages.has(a.docId)) pages.set(a.docId, new Set()); pages.get(a.docId).add(String(a.num ?? a.label ?? "").split(" ")[0]); }
   box.innerHTML = docs.map((d) => {
     const n = d.mode === "pages" ? nW(pages.get(d.id)?.size || d.count, ["صفحة واحدة", "صفحتان", "صفحات", "صفحة", "صفحة"]) : nW(d.count, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"]);
-    const src = safeUrl(d.url) ? ` <a href="${esc(safeUrl(d.url))}" target="_blank" rel="noopener">الأصل ↗</a>` : "";
+    // المصدر ظاهر تحت كل وثيقة: الجهة المصدرة، ورابط الملف الذي حُمّل منه إن كان محفوظاً
+    const u = safeUrl(d.url), host = u ? new URL(u).hostname.replace(/^www\./, "") : "";
+    const src = "", srcLine = d.source !== "bundled" ? "المصدر: ملف أضفته أنت من جهازك"
+      : `المصدر: ${esc(d.pub || "وزارة الصحة")}${u ? ` · <a href="${esc(u)}" target="_blank" rel="noopener">حُمّل من ${esc(host)} ↗</a>` : " · رابط التحميل غير محفوظ"}`;
     return `
     <div class="doc-wrap" data-id="${esc(d.id)}">
       <div class="doc-item${d.locked ? " is-lock" : d.id.startsWith("annex-") ? " is-annex" : ""}"><div class="doc-info">
         <div class="doc-t"><b>${esc(d.title)}</b>${d.locked ? ' <span class="chip prot">🔒 محمي</span>' : d.source !== "bundled" ? ' <span class="chip">أضفته أنت</span>' : ""}</div>
         ${d.ref ? `<div class="meta doc-ref">${esc(d.ref).replace(/\u2066(.*?)\u2069/g, '<span class="nw" dir="ltr">$1</span>')}</div>` : ""}
         ${d.note ? `<div class="doc-note">⚠️ ${esc(d.note)}</div>` : ""}
+        <div class="meta doc-src">${srcLine}</div>
         ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
           : `<div class="meta doc-n">${n}${src}</div></div>
         <div class="acts"><button data-act="view">المواد</button><button data-act="del">حذف</button></div>`}
@@ -1902,7 +1906,8 @@ function sheetBody(text, ctx, hint, want) {
   let lead = ""; for (let j = i - 1; j >= 0; j--) if (/:\s*<\/p>$/.test(ps[j])) { lead = ps[j]; break; }
   return `<p class="sh-cut">مقتطف من المادة</p>${lead}${ps[i]}<p class="sh-cut">… نص المادة كاملاً في «سَنَد»</p>`;
 }
-const arNum = (n) => Number(n).toLocaleString("ar-SA-u-nu-arab");
+// أرقام الواجهة موحّدة بالأرقام العربية الغربية (1، 2، 3) كما في بقية التطبيق
+const arNum = (n) => String(n);
 function openSheet(a, terms, hint, ctx0, want) {
   const d = state.docs.get(a.docId), ctx = ctx0 || $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
   const pen = sheetPenalty(a, ctx);
@@ -3628,13 +3633,15 @@ const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
 const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"], ["lab", "🧪", "المختبر"], ["er", "🚑", "الطوارئ"], ["store", "📦", "مستودع الأدوية"], ["cos", "💉", "عيادة التجميل"], ["xray", "☢️", "غرفة الأشعة"], ["ward", "🛏️", "غرفة التنويم"], ["obs", "🤱", "جناح الولادة"], ["records", "🗂️", "السجلات الطبية"], ["env", "🌿", "صحة البيئة"]];
 const trGroup = (id) => id.split("-")[0];
 const trPlace = (id) => TR_PLACES.find((g) => g[0] === trGroup(id));
+// أيقونات أماكن التدريب: الخطية الموحّدة نفسها في دليل الجولة
+const TR_IC = { waste: "md-biohazard", ster: "md-package-check", exam: "md-stethoscope", dent: "md-tooth", pharm: "md-pill-bottle", lab: "md-microscope", er: "md-siren", store: "md-package", cos: "md-syringe", xray: "md-radiation", ward: "md-bed", obs: "md-baby", records: "md-folder-open", env: "md-leaf" };
 function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه: قد تكون ممتثلة، وقد تكون فيها مخالفات.</p>
     <div class="tr-pts"><b>🏅 كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أو فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
     <div class="tr-scenes">${TR_PLACES.map(([g, ic, name]) => { const sc = SCENES.filter((s) => trGroup(s.id) === g); if (!sc.length) return "";
-      const b = sc.map((s) => best[s.id]).filter((v) => v != null); return `<button type="button" class="tr-pick" data-g="${g}"><span>${ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;
+      const b = sc.map((s) => best[s.id]).filter((v) => v != null); return `<button type="button" class="tr-pick" data-g="${g}"><span class="chk-ic">${ico(TR_IC[g]) || ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;
 }
 // اختيار نسخة: ما لُعب بعد أولاً، وإلا عشوائي مع تجنّب تكرار آخر نسخة
 function trPickScene(g) {
