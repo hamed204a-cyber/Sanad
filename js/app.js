@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.72";
+const APP_VERSION = "1.9.73";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -1880,7 +1880,7 @@ async function pvOpen(local, ext, pg, title) {
       lib.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
       if (PV.pdf) PV.pdf.destroy();
       PV.pdf = null; PV.src = "";
-      PV.pdf = await lib.getDocument({ url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144 }).promise;
+      PV.pdf = await lib.getDocument({ url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, disableFontFace: true }).promise;
       PV.src = local;
     }
     PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
@@ -3408,6 +3408,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.73": [
+    ["📄", "وضوح نص الأصل", "إصلاح ظهور الحروف العربية متقطعة أو مبعثرة في بعض ملفات الجهة داخل العارض (مثل نظام الإيدز)، فصارت الصفحة تظهر كما في الملف الرسمي."],
+  ],
   "1.9.72": [
     ["📄", "الأصل على صفحة المادة", "زر «الأصل» يفتح ملف الجهة الرسمية داخل التطبيق على صفحة المادة نفسها مباشرة، مع التنقل بين الصفحات والتكبير، وزر «ملف الجهة» لفتح الملف من موقعها."],
     ["📋", "دليل الجولة: الإيدز", "قسم جديد «الوقاية من الإيدز وحقوق المصابين» في دليل الجولة: العلاج دون امتناع، والسرية، وفحص الحوامل، والإبلاغ، وعدم التمييز."],
