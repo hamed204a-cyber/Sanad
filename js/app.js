@@ -4232,6 +4232,59 @@ $("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-
 $("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chTop(false); });
 micFor($("#ch-mic"), $("#ch-input"), { onDone: (q) => { if (q.length >= 2) chSend(q); } });
 
+/* «أكمل مع الذكاء الاصطناعي»: يجهّز رسالة فيها الدور والواقعة والمواد المرشحة بنصها وعقوبتها من المكتبة،
+   ثم يفتح ChatGPT أو Claude أو Gemini بها. المكتبة هي المرجع؛ وجواب الذكاء الاصطناعي اجتهادي غير رسمي. */
+const AI_APPS = {
+  chatgpt: { n: "ChatGPT", url: (q) => "https://chatgpt.com/?q=" + encodeURIComponent(q) },
+  claude: { n: "Claude", url: (q) => "https://claude.ai/new?q=" + encodeURIComponent(q) },
+  gemini: { n: "Gemini", url: () => "https://gemini.google.com/app" },
+};
+// حذف ما قد يكشف هوية: الأرقام الطويلة (هوية، جوال، سجل) والبريد
+const aiClean = (t) => String(t || "").replace(/\S+@\S+\.\S+/g, "[بريد محذوف]").replace(/[0-9٠-٩][0-9٠-٩\s-]{5,}[0-9٠-٩]/g, (m) => m.replace(/\D/g, "").length >= 7 ? "[رقم محذوف]" : m);
+function aiPrompt(compact) {
+  const said = [...chBox().querySelectorAll(".ch-msg.me .ch-b")].map((x) => x.textContent.trim())
+    .filter((x) => x && !/^\p{Extended_Pictographic}/u.test(x)).slice(-6);
+  const typed = $("#ch-input").value.trim();
+  if (typed) said.push(typed);
+  const q = said.at(-1) || "";
+  const arts = [], seen = new Set();
+  for (const o of [CH.last, ...CH.list]) { if (!o?.a) continue; const k = o.a.docId + ":" + o.a.num; if (!seen.has(k)) { seen.add(k); arts.push(o); } }
+  const cut = (t, n) => (t = String(t || "").replace(/\s+/g, " ").trim()).length > n ? t.slice(0, n) + "…" : t;
+  const artTxt = arts.slice(0, compact ? 2 : 4).map((o, i) => {
+    const pen = sheetPenalty(o.a, `${CH.ctx || ""} ${CH.q}`);
+    return `[${i + 1}] ${quickLabel(o)}\nالنص: ${cut(o.a.text, compact ? (i ? 250 : 600) : (i ? 700 : 1500))}`
+      + (pen ? `\nالعقوبة: ${pen.lbl}: ${pen.amt}${pen.notes.length ? "؛ " + pen.notes.join("؛ ") : ""}` : "");
+  }).join("\n\n");
+  return aiClean([
+    "أنت مساعد لمفتش في وزارة الصحة بالمملكة العربية السعودية، تعينه على تكييف المخالفات على الأنظمة الصحية.",
+    "التعليمات:\n- أجب بالعربية الفصحى وباختصار.\n- استند إلى نصوص المواد المرفقة أدناه أولاً، واذكر رقم المادة واسم النظام عند الاستشهاد.\n- إن لم تجد في النصوص ما يحكم المسألة فقل ذلك صراحة، ولا تخترع مواد أو عقوبات، وميّز ما تذكره من خارجها.\n- العقوبات للاسترشاد، والتقدير للجنة المختصة.",
+    q ? `سؤال المفتش أو الواقعة:\n${q}` : "سأكتب سؤالي بعد هذه الرسالة.",
+    said.length > 1 ? `ما سبق في المحادثة:\n${said.slice(0, -1).map((x) => "- " + x).join("\n")}` : "",
+    artTxt ? `المواد المرشحة من مكتبة تطبيق «سَنَد» (نصوص الأنظمة واللوائح):\n${artTxt}` : "",
+    q ? "المطلوب: بيّن المادة المنطبقة على الواقعة وعقوبتها، وصياغة مختصرة للمخالفة تصلح لمذكرة التكييف." : "",
+  ].filter(Boolean).join("\n\n"));
+}
+$("#ch-ai").addEventListener("click", () => {
+  chTop(false);
+  chAdd("bot", `<div class="ch-aibox"><p class="ch-intro">أنقل محادثتنا إلى تطبيق ذكاء اصطناعي، ومعها الواقعة والمواد المرشحة بنصها وعقوبتها من المكتبة.</p>
+    <p class="ch-warn">⚠️ ستخرج الواقعة من جهازك إلى شركة خارجية: لا تكتب أسماء مرضى أو منشآت أو أرقام هويات. وأحذف الأرقام الطويلة والبريد تلقائياً.</p>
+    <p class="ch-note">جواب الذكاء الاصطناعي اجتهادي غير رسمي، فتحقق منه بنص المادة. ويحتاج إنترنت وحساباً في التطبيق.</p>
+    <div class="ch-chips ch-menu">${Object.entries(AI_APPS).map(([k, x]) => `<button type="button" class="ch-opt" data-ai="${k}">${x.n}</button>`).join("")}<button type="button" class="ch-opt" data-ai="copy">📋 انسخ الرسالة فقط</button></div></div>`);
+});
+$("#ch-log").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-ai]"); if (!b) return;
+  const k = b.dataset.ai, app = AI_APPS[k], full = aiPrompt(false);
+  try { await navigator.clipboard.writeText(full); } catch {}
+  if (!app) return toast("نُسخت الرسالة، الصقها في أي تطبيق ذكاء اصطناعي");
+  if (!navigator.onLine) return toast("لا يوجد اتصال، الرسالة منسوخة لتلصقها لاحقاً", 3200);
+  // الرابط له حد في الطول: تُرسل نسخة مختصرة إن طالت، والكاملة في الحافظة
+  let url = app.url(full);
+  if (url.length > 7800) url = app.url(aiPrompt(true));
+  if (url.length > 7800) url = app.url(aiPrompt(true).slice(0, 1200));
+  window.open(url, "_blank", "noopener");
+  toast(k === "gemini" ? "نُسخت الرسالة، الصقها في Gemini ثم أرسلها" : k === "claude" ? `فُتح ${app.n}، اضغط إرسال، والرسالة كاملة منسوخة أيضاً` : `فُتح ${app.n}، والرسالة كاملة منسوخة أيضاً`, 3600);
+});
+
 /* ---------------- أسئلة مساعدة: أسئلة يوجّهها المفتش لمسؤول المنشأة ويقيّم إجابته ← التكييف ---------------- */
 // q: السؤال بصياغة رسمية، a: الإجابة المطلوبة نظاماً، ks: المواد، v: صياغة المخالفة إن لم تكن الإجابة مستوفاة
 const ASK_GEN = [
