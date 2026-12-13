@@ -1546,7 +1546,7 @@ html[data-theme="light"]:not(.night) .bk-btns .bk-p { background: linear-gradien
 #kit .kit-arts { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
 #kit .kit-art { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 40px; padding: 6px 8px; border-radius: 12px; font-size: .8rem; text-align: center; line-height: 1.35; }
 #kit .kit-acts { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-#kit .kit-acts button { height: 46px; min-height: 0; box-sizing: border-box; border: 1.5px solid transparent; font-size: .9rem; transform: none; }
+#kit .kit-acts button { height: 46px; min-height: 0; box-sizing: border-box; border: 1.5px solid transparent; font-size: min(.8rem, 3.9vw); padding: 0 8px; gap: 5px; overflow: hidden; transform: none; }
 #kit .kit-acts button.kit-go { border-color: var(--brand); }
 html.night #kit .kit-acts button.kit-go { border-color: var(--gold, #c9a45c); }
 #kit .kit-art:last-child:nth-child(odd) { grid-column: 1 / -1; }
