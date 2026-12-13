@@ -1827,6 +1827,8 @@ $("#art-key-go").addEventListener("click", () => {
 // العقوبة المقررة لمخالفة المادة، كما نصت عليها مواد العقوبات نفسها. مادة اللائحة تحمل رقم مادة النظام التي تفصّلها،
 // فتأخذ عقوبتها. المؤسسات الصحية: م4 ← م20، والباقي ← م21 | المهن الصحية: م28 (البند 7 والبند 1) وم29، والباقي ← م30 | الصيدليات ← م37
 // وتُستبعد مواد التعريفات والإجراءات والعقوبات والأحكام الختامية (لا تقع عليها مخالفة).
+// عقوبات لها بدائل أو عقوبة مصاحبة (إغلاق، سحب ترخيص، إنذار): تظهر مع الغرامة في سطر «حاورني» المختصر حتى لا تُفهم الغرامة وحدها
+const PEN_ALT = new Set(["phi20", "phi21", "pharm37"]);
 const DISC = "ويجوز مع ذلك مساءلة الممارس تأديبياً (م31–32): إنذار، أو غرامة حتى 10 آلاف ريال، أو إلغاء الترخيص";
 function sheetPenalty(a, ctx) {
   const n = +a.num, v = (id) => VIOLATIONS.find((x) => x.id === id), law = a.docId.startsWith("law-");
@@ -1843,12 +1845,12 @@ function sheetPenalty(a, ctx) {
   }
   if (/^(law|reg)-hp$/.test(a.docId)) {
     if ([1, 4, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 42, 43, 44].includes(n)) return null;
-    const p28 = (lbl, ...x) => P("hp28", "حتى 100 ألف ريال", lbl, "و/أو السجن مدة لا تتجاوز ستة أشهر", ...x);
+    const p28 = (lbl, ...x) => P("hp28", "السجن حتى ستة أشهر، وغرامة حتى 100 ألف ريال، أو إحداهما", lbl, ...x);
     if (n === 2) return p28("مزاولة المهنة دون ترخيص (م28/1)");
     if (n === 7) return p28("الفقرة (ب)، م28/7", "وباقي فقراتها: م30 غرامة حتى 20 ألف ريال", DISC);
     if (n === 27) return p28("الفقرة (3)، م28/7", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
     if (n === 14) return p28("الفقرتان (أ، و)، م28/7", "والفقرات (ب، ج، د، هـ): م29 غرامة حتى 50 ألف ريال", DISC);
-    if ([9, 11, 19, 20, 22, 23, 24].includes(n)) return p28("غرامة مالية، م28/7", DISC);
+    if ([9, 11, 19, 20, 22, 23, 24].includes(n)) return p28("م28/7", DISC);
     if ([10, 12, 13].includes(n)) return P("hp29", "حتى 50 ألف ريال", "غرامة مالية", DISC);
     if (n === 26) return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "والخطأ المهني الصحي (التعويض والحق العام) تنظره الهيئة الصحية الشرعية (م34)", DISC);
     return P("hp30", "حتى 20 ألف ريال", "غرامة مالية", "لعدم ورود نص عقوبة خاص بها", n >= 5 && n <= 27 ? DISC : "");
@@ -3909,7 +3911,7 @@ function chBody(o) {
   if (!o.sent && ex.length < 70 && a.text.length > ex.length) ex = qsTidy(a.text, 260);
   const annex = /^annex/.test(a.docId), base = a.docId === "annex-3" || a.docId === "annex-4" ? "المادة 3 من لائحة المؤسسات" : null;
   return { pen, annex, base, html: `<p class="ch-ex">${highlight(esc(ex), tokenize(CH.q).filter((w) => w.length >= 3))}</p>
-    ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b></div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
+    ${pen ? `<div class="ch-pen">⚖️ ${esc(pen.lbl)}: <b>${esc(pen.amt)}</b>${PEN_ALT.has(pen.v?.id) && pen.notes[0] ? "، " + esc(pen.notes[0]) : ""}</div>` : annex ? `<p class="ch-note">📎 مرفق فني: يُستشهد به مع مادة النظام أو اللائحة${base ? " (لائحة المؤسسات م3)" : ""}.</p>` : ""}
     <div class="ch-acts"><button type="button" data-a="full">النص</button><button type="button" data-a="sheet">الورقة</button><button type="button" data-a="tay">للتكييف</button></div>` };
 }
 // مواد أخرى تُفتح داخل المربع نفسه: فتح واحدة يطوي المفتوحة قبلها
