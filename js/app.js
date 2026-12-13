@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.49";
+const APP_VERSION = "1.9.50";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3236,6 +3236,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.50": [
+    ["✨", "تحسينات في المحادثة"],
+    ["⚖️", "تحسينات في العقوبات"],
+  ],
   "1.9.49": [
     ["✨", "تحسينات في المحادثة"],
     ["📚", "تحسينات في نصوص المكتبة"],
@@ -3904,7 +3908,7 @@ function chAdd(who, html, chips) {
 const chText = (t) => esc(t).replace(/\n/g, "<br>");
 // جواب المادة: عنوانها، والفقرة المنطبقة فقط، وسطر العقوبة، وأزرار المتابعة
 function chBody(o) {
-  const a = o.a, pen = sheetPenalty(a, CH.q);
+  const a = o.a, pen = sheetPenalty(a, `${CH.ctx || ""} ${CH.q}`);
   // مقتطف مُتحقَّق (من القائمة الموجّهة) يُعرض كما هو مع الكلمات الإنجليزية لأسماء الأجهزة
   let ex = o.sent?.v ? o.sent.x : qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(a.text, CH.q, 1)), o.sent ? 340 : 260);
   // جملة قصيرة مبتورة («يلتزم من ارتكبه بالتعويض») لا تكفي وحدها: يُعرض مطلع المادة الذي يحمل الحكم
@@ -3959,7 +3963,7 @@ function chDo(k, o = CH.last) {
   if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
   if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
   if (k === "penalty") {
-    const pen = sheetPenalty(o.a, CH.q);
+    const pen = sheetPenalty(o.a, `${CH.ctx || ""} ${CH.q}`);
     if (!pen && o.a.docId.startsWith("annex")) {
       const ph = /صيدل/.test(CH.q);
       return chAdd("bot", `<p>${esc(articleLabel(o.a))} من ${esc(state.docs.get(o.a.docId)?.title || "المرفقات")}، والمرفقات أدلة واشتراطات ليس فيها عقوبة بنصّها.</p><p>ومخالفتها تُكيَّف غالباً على ${ph ? "<b>نظام المنشآت الصيدلانية (م37)</b>: غرامة حتى 100 ألف ريال، أو الإنذار، أو الإغلاق حتى 60 يوماً" : "<b>نظام المؤسسات الصحية الخاصة (م21)</b>: غرامة 10 – 100 ألف ريال، أو الإغلاق حتى 60 يوماً، أو سحب الترخيص"}.</p><p class="ch-note">للاسترشاد، التكييف والتقدير للجنة المختصة.</p>`, ["احسب الغرامة"]);
@@ -3981,7 +3985,7 @@ const CH_OPEN = {
 };
 function chSearch(text, intro) {
   const { q, top } = qsCompute(text, null, 4);
-  CH.q = q; CH.list = top; CH.idx = 0;
+  CH.q = q; CH.ctx = ""; CH.list = top; CH.idx = 0;
   if (!top.length) return chAdd("bot", "لم أجد مادة مطابقة 🤔 جرّب وصف المخالفة بكلمات أخرى، مثل:", ["ممرضة تعمل بدون ترخيص", "صيدلية بدون صيدلي", "نفايات طبية مع العادية"]);
   // يُجزم بالمادة إن كانت المادة الحاكمة المربوطة بالواقعة مسبقاً فقط؛ تطابق الألفاظ وحده يخطئ (مدير غير متفرغ ← مكتب علمي لشركة أدوية)، فيُعرض ترشيحاً
   const o = top[0], sure = o.tb > 0 || o.tag === "البند المنطبق";
@@ -3997,7 +4001,7 @@ function chRef(r) {
     chAdd("bot", `المادة ${arNum(r.num)} موجودة في أكثر من نظام، أي واحد تقصد؟`, hits.map((a) => `المادة ${r.num} من ${a.docId.startsWith("reg") ? "لائحة" : "نظام"} ${{ phi: "المؤسسات الصحية الخاصة", hp: "المهن الصحية", pharm: "المنشآت الصيدلانية" }[a.docId.split("-")[1]]}`));
     return true;
   }
-  CH.q = ""; CH.list = [{ a: hits[0] }]; CH.idx = 0;
+  CH.q = ""; CH.ctx = ""; CH.list = [{ a: hits[0] }]; CH.idx = 0;
   chArticle({ a: hits[0] }, "تفضّل:");
   return true;
 }
@@ -4009,7 +4013,7 @@ function chSend(raw, chip = false) {
   const am = ambiguous(text); if (am) return chAdd("bot", chText(am.reply), am.chips);
   // واقعة معروفة بلهجة المفتش ← حالتها المدققة مباشرة (قبل البحث بالكلمات)
   const fx0 = CH_FIX[text.replace(/[ًٌٍَُِّْـ]/g, "")], it0 = fx0 ? null : intent(text);
-  if (it0 && !articleRef(text)) { CH.q = text; return chMenu(it0, "فهمت قصدك:"); }
+  if (it0 && !articleRef(text)) { CH.q = text; CH.typed = text; return chMenu(it0, "فهمت قصدك:"); }
   let k = follow(text), tk = talk(text);
   if (tk?.act) k = null; else if (k) tk = null;
   if (tk) { chAdd("bot", chText(tk.reply), tk.chips); if (tk.act) setTimeout(() => { $("#chat").close(); CH_OPEN[tk.act]?.(); }, 650); return; }
@@ -4082,6 +4086,8 @@ function chAround(text, f) {
 }
 function chMenu(m, intro) {
   const [k, x, y] = m.split(":");
+  // نص الواقعة كما كتبها المستخدم يبقى سياقاً للعقوبة (نوع المنشأة في م20) حين تُحوَّل إلى حالة جاهزة
+  const typed = CH.typed || ""; CH.typed = "";
   if (k === "main") return chTop(true);
   if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب القسم أو المرفق", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
   if (k === "places") return chAdd("bot", "اختر القسم أو المرفق:", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
@@ -4094,7 +4100,7 @@ function chMenu(m, intro) {
     const r = trRef(it[1]), a = trArt(r); if (!a) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("p:" + x), CH_HOME]);
     // الخيار بصيغة المخالفة (وجود شموع…) لا بصيغة الاشتراط (لا توجد شموع…)، وهي التي تُكتب في الوقائع
     const v = it[2] || it[0];
-    CH.q = v; CH.list = [{ a, f: r.f }]; CH.idx = 0;
+    CH.q = v; CH.ctx = ""; CH.list = [{ a, f: r.f }]; CH.idx = 0;
     CH.qf = { q: v, f: `${v}.` };
     const ex = chAround(a.text, r.f);
     const pl = TR_PLACES.find((g) => g[0] === x);
@@ -4109,14 +4115,14 @@ function chMenu(m, intro) {
     const it = KIT[+x]?.items[+y]; if (!it) return chMenu("kinds");
     const list = (it.ks || []).map((kk) => { const a = qzArt(kk); if (!a) return null; const ex = chAround(a.text, it.h?.[kk]); return { a, f: it.h?.[kk], sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [chBack("k:" + x), CH_HOME]);
-    CH.q = it.t; CH.list = list; CH.idx = 0;
+    CH.q = it.t; CH.ctx = typed; CH.list = list; CH.idx = 0;
     return chArticle(list[0], intro ? `${intro} «${it.t}»\n${it.d || ""}`.trim() : it.d || "المادة:", [{ t: "📝 اكتب المذكرة بهذه الحالة", m: `w:${x}:${y}`, nav: true }, { t: `⬅️ رجوع إلى ${KIT[+x].h}`, m: "k:" + x, nav: true }, CH_HOME]);
   }
   if (k === "x") {
     const c = CH_X[x]; if (!c) return chMenu("main");
     const list = c.r.map((r) => { const a = trArt(r.f ? r : r.k); if (!a) return null; const ex = r.f ? chAround(a.text, r.f) : null; return { a, f: r.f, sent: ex ? { x: ex, v: 1 } : null }; }).filter(Boolean);
     if (!list.length) return chAdd("bot", "لم أجد المادة في المكتبة 🤔", [CH_HOME]);
-    CH.q = c.q; CH.list = list; CH.idx = 0;
+    CH.q = c.q; CH.ctx = typed; CH.list = list; CH.idx = 0;
     return chArticle(list[0], intro ? `${intro} «${c.q}»\n${c.d}` : c.d, [CH_HOME]);
   }
   if (k === "w") {
