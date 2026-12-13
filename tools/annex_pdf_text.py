@@ -44,8 +44,11 @@ def ltr_runs(segs):
         if len(run)>1: run=[dict(s,t=MIR.get(s['t'],s['t'])) for s in reversed(run)]
         out+=run; i=last+1
     return out
+WING={'\uf0fc':'✓','\uf0a7':'•','\uf0d8':'•','\uf076':'•'}
 def line_text(l):
     chars=[c for s in l['spans'] for c in s['chars']]
+    # رموز Wingdings في الملفات المحوّلة من العروض: علامة الصح والنقطة
+    chars=[dict(c,c=WING.get(c['c'],c['c'])) for c in chars]
     segs=segs_of(chars)
     segs.sort(key=lambda s:-(s['x0']+s['x1'])/2)
     segs=ltr_runs(segs)
@@ -79,6 +82,7 @@ def lines(pg,clip=None):
             t=line_text(l)
             if t: L.append((l['bbox'],t))
     return L
+KEEP_EMPTY=os.environ.get('KEEP_EMPTY')=='1'  # إبقاء الخلايا الفارغة حتى لا تنزاح الأعمدة (جداول العلامات ✓)
 def tables(pg):
     out=[]
     for tb in pg.find_tables().tables:
@@ -89,7 +93,7 @@ def tables(pg):
                 if cb is None: continue
                 txt=[t for _,t in lines(pg,pymupdf.Rect(cb))]
                 s=' '.join(txt).strip()
-                if s: cells.append((cb[0],s))
+                if s or KEEP_EMPTY: cells.append((cb[0],s))
             cells.sort(key=lambda c:-c[0])
             rows.append([c[1] for c in cells])
         out.append((tb.bbox,rows))
