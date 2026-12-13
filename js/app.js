@@ -1836,7 +1836,7 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   const box = !!key && flat.length > (ap ? 260 : 650);
   $("#art-key").hidden = !box;
   if (key) $("#art-key-t").innerHTML = highlight(esc(key), terms || []);
-  $("#art-text").innerHTML = ap ? ap.html : key ? sheetParas(a.text, "", key, want) : highlight(esc(a.text), terms || []);
+  $("#art-text").innerHTML = ap ? ap.html : key ? sheetParas(a.text, "", key, want) : tablify(highlight(esc(a.text), terms || []));
   $("#art-text").classList.toggle("paras", !!key);
   // نص إنجليزي غالب: يُعرض من اليسار حتى لا تنقلب الترقيمات والنقاط («.1.2»)
   const lat = (a.text.match(/[A-Za-z]/g) || []).length, arb = (a.text.match(/[\u0600-\u06FF]/g) || []).length;
@@ -1851,11 +1851,36 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
+  // الأصل: ملف PDF الرسمي الذي نُقل منه النص، مفتوحاً على الصفحة نفسها في المرفقات
+  const ou = safeUrl(d?.url || ""), pg = d?.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
+  $("#art-orig").hidden = !ou;
+  $("#art-orig").onclick = () => { if (ou) window.open(ou + (pg > 0 ? `#page=${pg}` : ""), "_blank", "noopener"); };
   $("#art-sheet").hidden = !(a.docId && a.num);
   $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx, want);
   $("#art-dialog").showModal();
   const mk = $("#art-text mark"); $("#art-text").scrollTop = 0;
   if (mk && !box) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
+}
+// صفحات المرفقات: الأسطر بعد «[جدول]» المفصولة بـ « | » تُعرض جدولاً بخلايا، والسطر القصير بينها (General، Specific) صفاً كاملاً
+function tablify(html) {
+  const L = html.split("\n"), out = []; let i = 0;
+  const isRow = (l) => / \| |^\| /.test(l || "");
+  while (i < L.length) {
+    if (L[i].trim() !== "[جدول]") { out.push(L[i++]); continue; }
+    i++; const rows = [];
+    while (i < L.length && (isRow(L[i]) || (L[i].trim().length && L[i].trim().length < 25 && !/[:：]$/.test(L[i].trim()) && isRow(L[i + 1])))) rows.push(L[i++]);
+    if (!rows.length) continue;
+    const cells = rows.map((r) => (isRow(r) ? r.split(/ ?\| ?/).map((c) => c.trim()) : [r.trim()]));
+    const n = Math.max(...cells.map((c) => c.length));
+    const tr = cells.map((c, k) => {
+      const head = k === 0 && /^(م|)$/.test(c[0]) && /اسم|الفحص/.test(c.join(" "));
+      let w = 0; c.forEach((x, j) => { if (x.length > c[w].length) w = j; });
+      if (head) w = Math.max(0, c.findIndex((x) => /اسم|الفحص/.test(x)));
+      return "<tr>" + c.map((x, j) => { const sp = j === w ? n - c.length + 1 : 1, tg = head || c.length === 1 ? "th" : "td"; return `<${tg} dir="auto"${sp > 1 ? ` colspan="${sp}"` : ""}>${x}</${tg}>`; }).join("") + "</tr>";
+    }).join("");
+    out.push(`<div class="art-tbl"><table>${tr}</table></div>`);
+  }
+  return out.join("\n").replace(/<\/div>\n/g, "</div>");
 }
 $("#art-dialog").addEventListener("close", () => stopListen());
 $("#art-key-go").addEventListener("click", () => {

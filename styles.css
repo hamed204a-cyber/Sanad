@@ -1870,6 +1870,11 @@ html[data-theme=dark] .lib-sqw, html.night .lib-sqw { background: var(--card) !i
 .art-tr-n { font-size: .78rem; color: var(--muted); margin: 0 0 8px; line-height: 1.6; }
 .art-tr-t { white-space: pre-line; line-height: 1.9; }
 .art-tr { white-space: normal; }
+.art-tbl { overflow-x: auto; margin: 6px 0 10px; white-space: normal; }
+.art-tbl table { border-collapse: collapse; width: 100%; font-size: .86em; line-height: 1.6; }
+.art-tbl td, .art-tbl th { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: start; }
+.art-tbl td, .art-tbl th { overflow-wrap: normal; word-break: normal; }
+.art-tbl th { white-space: nowrap; background: color-mix(in srgb, var(--brand) 10%, transparent); font-weight: 600; }
 .art-text.ltr { direction: ltr; text-align: left; font-family: system-ui, sans-serif; font-size: calc(1rem * var(--txt, 1)); }
 .art-text.ltr .art-tr { font-family: var(--serif); font-size: calc(1.08rem * var(--txt, 1)); }
 .tr-pick .chk-ic { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 4px; border-radius: 14px; color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, transparent); font-size: 1.4rem; }

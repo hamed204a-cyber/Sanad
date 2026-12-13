@@ -29,10 +29,26 @@ def segs_of(chars):
         if best is None and segs: best=min(segs,key=lambda s:abs((s['x0']+s['x1'])/2-x))
         if best: best['t']+=dc['c']
     return segs
+NEUT=set(' ,.&-_/()[]:%+')
+MIR={'(':')',')':'(','[':']',']':'['}
+def ltr_runs(segs):
+    # الكلمات اللاتينية المتتالية في سطر عربي تُقرأ من اليسار لليمين: «Auto Hematology Counter» لا «Counter Hematology Auto»
+    out=[]; i=0; n=len(segs)
+    while i<n:
+        if not segs[i]['ltr']: out.append(segs[i]); i+=1; continue
+        j=i; last=i
+        while j+1<n and (segs[j+1]['ltr'] or segs[j+1]['t'] in NEUT):
+            j+=1
+            if segs[j]['ltr']: last=j
+        run=segs[i:last+1]
+        if len(run)>1: run=[dict(s,t=MIR.get(s['t'],s['t'])) for s in reversed(run)]
+        out+=run; i=last+1
+    return out
 def line_text(l):
     chars=[c for s in l['spans'] for c in s['chars']]
     segs=segs_of(chars)
     segs.sort(key=lambda s:-(s['x0']+s['x1'])/2)
+    segs=ltr_runs(segs)
     t=''.join(s['t'] for s in segs)
     # lone letters split from their word (e.g. «كرس ي»)
     t=re.sub(r'(?<=[ب-ي]) (?=[يةى](?:\s|$|[.،:؛]))',' ',t)
