@@ -1184,7 +1184,9 @@ $("#fd-close").addEventListener("click", () => $("#final-dialog").close());
 $("#output").addEventListener("click", (e) => {
   const chip = e.target.closest("[data-ref]"); if (!chip || !state.memo) return;
   const s = state.memo.refs.find((r) => r.ref === chip.dataset.ref);
-  if (s) openArticle({ label: s.label, chunk: s.chunk, page: s.page, text: s.text }, s.docTitle + (s.docRef ? "، " + s.docRef : ""));
+  // المادة نفسها من المكتبة متى وُجدت، ليظهر معها زر «الأصل» (الملف الرسمي)
+  const full = s && state.byId.get(s.articleId);
+  if (s) openArticle(full || { label: s.label, chunk: s.chunk, page: s.page, text: s.text }, s.docTitle + (s.docRef ? "، " + s.docRef : ""));
 });
 
 /* ---------------- الشكاوى الورقية: تصوير / رفع ← قراءة ← تصنيف ---------------- */
@@ -1847,12 +1849,13 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد، الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
-  $("#art-copy").onclick = () => copyText(`${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}`);
+  const ou = safeUrl(d?.url || ""), pg = d?.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
+  const origLine = ou ? `\n\nالأصل الرسمي: ${ou}${pg > 0 ? `#page=${pg}` : ""}` : "";
+  $("#art-copy").onclick = () => copyText(`${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}${origLine}`);
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
-  $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}\n\n— عبر تطبيق سَنَد`);
+  $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}${origLine}\n\n— عبر تطبيق سَنَد`);
   // الأصل: ملف PDF الرسمي الذي نُقل منه النص، مفتوحاً على الصفحة نفسها في المرفقات
-  const ou = safeUrl(d?.url || ""), pg = d?.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
   $("#art-orig").hidden = !ou;
   $("#art-orig").onclick = () => { if (ou) window.open(ou + (pg > 0 ? `#page=${pg}` : ""), "_blank", "noopener"); };
   $("#art-sheet").hidden = !(a.docId && a.num);
