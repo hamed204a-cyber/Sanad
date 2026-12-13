@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.66";
+const APP_VERSION = "1.9.67";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3316,6 +3316,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.67": [
+    ["🛒", "نظام حماية المستهلك", "أُضيف نظام حماية المستهلك الجديد (م/143 لعام 1448هـ) بمواده الـ76 من جريدة أم القرى، ومنها صلاحيات المفتشين ومحضر التفتيش والجزاءات الفورية. يُعمل به نحو 26 مايو 2027م."],
+  ],
   "1.9.66": [
     ["⚠️", "تنبيه على لائحة الغش التجاري", "نظام حماية المستهلك الجديد (م/143 لعام 1448هـ) يلغي نظام مكافحة الغش التجاري بعد 180 يوماً من نشره، فصار على لائحته في سند تنبيه بذلك."],
   ],
