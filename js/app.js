@@ -3189,6 +3189,11 @@ function chkRes() {
     : `<p class="hint">لم أجد بنداً بهذه الكلمات. جرّب كلمة أخرى أو اسم القسم.</p>`;
 }
 $("#chk-open").addEventListener("click", chkOpen);
+// خطاباتي: الوحدة تُحمّل عند أول فتح
+$("#ml-open").addEventListener("click", async () => {
+  try { const m = await import("./letters.js"); await m.openLetters({ toast, ico, download, askConfirm, IN_CLAUDE, onBackup: () => $("#bk-export").click() }); }
+  catch (e) { toast("تعذّر فتح خطاباتي: " + e.message, 4000); }
+});
 $("#chk-close").addEventListener("click", () => $("#chk").close());
 // الرجوع لكل الأقسام: زر ثابت في الشريط العلوي، وزر الرجوع في الجوال (أو Esc) داخل القسم يعود للأقسام بدل إغلاق الدليل
 function chkUp() { const sec = CK.sec; CK.sec = null; ckSave(); chkDraw();

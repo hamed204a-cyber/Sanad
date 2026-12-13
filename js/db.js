@@ -1,6 +1,6 @@
 // تخزين محلي على الجهاز (IndexedDB) — يعمل بدون إنترنت
 const DB_NAME = "tayyeef";
-const DB_VER = 1;
+const DB_VER = 2;
 let dbp = null;
 
 function open() {
@@ -16,6 +16,7 @@ function open() {
       }
       if (!db.objectStoreNames.contains("history")) db.createObjectStore("history", { keyPath: "id" });
       if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("letters")) db.createObjectStore("letters", { keyPath: "id" });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -66,15 +67,16 @@ export const db = {
   },
 
   async exportAll() {
-    const [docs, articles, history] = await Promise.all([this.getAll("docs"), this.getAll("articles"), this.getAll("history")]);
-    return { app: "tayyeef", version: 1, exportedAt: new Date().toISOString(), docs, articles, history };
+    const [docs, articles, history, letters] = await Promise.all([this.getAll("docs"), this.getAll("articles"), this.getAll("history"), this.getAll("letters")]);
+    return { app: "tayyeef", version: 1, exportedAt: new Date().toISOString(), docs, articles, history, letters };
   },
 
   importAll(data) {
-    return tx(["docs", "articles", "history"], "readwrite", (t) => {
+    return tx(["docs", "articles", "history", "letters"], "readwrite", (t) => {
       for (const d of data.docs || []) t.objectStore("docs").put(d);
       for (const a of data.articles || []) t.objectStore("articles").put(a);
       for (const h of data.history || []) t.objectStore("history").put(h);
+      for (const l of data.letters || []) if (l && l.id) t.objectStore("letters").put(l);
     });
   },
 };

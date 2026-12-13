@@ -62,6 +62,24 @@ export async function ocrCanvas(canvas, onProgress) {
   return cleanOcr(data.text);
 }
 
+// قراءة مع درجة الثقة لكل كلمة: أسطر من كلمات {t, low} لتظليل الكلمات المشكوك فيها
+export async function ocrCanvasLines(canvas, onProgress) {
+  progressCb = (m) => {
+    if (m.status === "recognizing text") onProgress?.(`قراءة النص ${Math.round(m.progress * 100)}٪`);
+    else if (/load|initializ/.test(m.status)) onProgress?.("تحميل محرك القراءة...");
+  };
+  const w = await getWorker();
+  const { data } = await w.recognize(canvas, {}, { text: true, blocks: true });
+  const cl = (s) => String(s || "").normalize("NFKC").replace(BIDI, "").trim();
+  const lines = [];
+  for (const b of data.blocks || []) for (const p of b.paragraphs || []) {
+    for (const l of p.lines || []) { const ws = (l.words || []).map((x) => ({ t: cl(x.text), low: x.confidence < 60 })).filter((x) => x.t); if (ws.length) lines.push(ws); }
+    lines.push([]);
+  }
+  if (!lines.some((l) => l.length)) return cleanOcr(data.text || "").split("\n").map((l) => (l.trim() ? l.trim().split(/\s+/).map((t) => ({ t, low: false })) : []));
+  return lines;
+}
+
 export async function ocrImageFile(file, onProgress) {
   return ocrCanvas(await prepareImage(file), onProgress);
 }

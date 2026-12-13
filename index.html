@@ -122,6 +122,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <div class="home-tiles">
         <button type="button" id="quiz-open" class="tile tile-quiz"><span class="tile-ic">💡</span><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
         <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>أكثر من 1000 بند فحص بموادها</small></button>
+        <button type="button" id="ml-open" class="tile tile-ml"><span class="tile-ic">✉️</span><b>خطاباتي</b><small>اكتب خطاباتك ونظّمها حسب الجهة</small></button>
         <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
         <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>تقييم ذاتي خاص بك، نتيجته لا تُرسل لأحد</small></button>
         <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
@@ -538,6 +539,17 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <dialog id="chk" class="quiz full" aria-label="دليل الجولة">
   <div class="qz-top"><button type="button" id="chk-up" class="chk-up" hidden aria-label="الرجوع إلى الأقسام"><span class="chk-up-ar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>الأقسام</span></button><b id="chk-ttl">دليل الجولة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="chk-body"></div>
+</dialog>
+
+<!-- خطاباتي -->
+<dialog id="ml" class="quiz full" aria-label="خطاباتي">
+  <div class="qz-top"><button type="button" id="ml-up" class="chk-up ml-up" hidden aria-label="الرجوع إلى خطاباتي"><span class="chk-up-ar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>خطاباتي</span></button><b id="ml-ttl">✉️ خطاباتي</b><span id="ml-sub"></span><button type="button" id="ml-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="ml-body"></div>
+</dialog>
+<dialog id="mlv" class="quiz full mlv" aria-label="معاينة الخطاب">
+  <div class="qz-top"><b id="mlv-title">معاينة الخطاب</b><span></span><button type="button" id="mlv-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="mlv-scroll" class="mlv-scroll"><div class="mlv-fit"><div id="mlv-page" class="mlv-page"></div></div></div>
+  <div class="mlv-acts"><button type="button" id="mlv-share" class="primary">📤 إرسال إلى</button><button type="button" id="mlv-print">🖨️ طباعة</button><button type="button" id="mlv-pdf">📄 PDF</button><button type="button" id="mlv-word">📝 Word</button><button type="button" id="mlv-edit">✏️ رجوع للتعديل</button></div>
 </dialog>
 
 <!-- حقيبة المفتش -->
