@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.75";
+const APP_VERSION = "1.9.76";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -303,11 +303,13 @@ async function loadBundled(force = false) {
     if (!res.ok) return false;
     const lib = await res.json();
     const have = await db.getMeta("bundledVersion", 0);
-    if (!force && have >= lib.version) return false;
+    // مع كل إصدار جديد للتطبيق تُعاد كتابة المكتبة أيضاً، حتى لا تبقى بيانات قديمة إن تغيّرت دون رفع رقم نسختها
+    if (!force && have >= lib.version && (await db.getMeta("bundledApp", "")) === APP_VERSION) return false;
     for (const d of lib.docs || []) {
       await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", pub: d.pub || "", mode: d.mode || "", note: d.note || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles);
     }
     await db.setMeta("bundledVersion", lib.version);
+    await db.setMeta("bundledApp", APP_VERSION);
     return (lib.docs || []).length;
   } catch { return false; }
 }
@@ -3129,7 +3131,7 @@ function chkArt(k, f) {
 const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").toLowerCase();
 // اسم مختصر للمرجع يتسع في زر المادة أمام البند
 const artNo = (a) => a.page ? `ص ${a.num}` : a.unit ? `${a.unit} ${a.num}` : `م ${a.num}`;
-const CK_DOC = { "law-hiv": "نظام الوقاية من الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
+const CK_DOC = { "law-hiv": "نظام الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
 const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
 function chkItem(it, si, i, tag) {
   const [r, k, f] = it, a = chkArt(k, f);
@@ -3322,7 +3324,7 @@ function facUi() {
   const w = $("#fac-warn");
   if (expired) {
     const k = f.type === "صيدلية" ? "law-pharm|2" : "law-phi|4", a = qzArt(k);
-    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهٍ منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة دون ترخيص سارٍ مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: ${artNo(a)} · ${esc(KIT_DOC[a.docId] || "")}</button>` : ""}</div>`;
+    w.innerHTML = `<div class="fac-exp"><b>⚠ الترخيص منتهٍ منذ ${fmtGreg(f.exp)}</b><span>انتهى قبل تاريخ الزيارة، وتشغيل المنشأة دون ترخيص سارٍ مخالفة مستقلة.</span>${a ? `<button type="button" class="link-btn" data-fart="${k}">افتح المادة: ${artNo(a)} · ${esc(kitDocName(a.docId))}</button>` : ""}</div>`;
   } else w.innerHTML = soon ? `<div class="fac-soon">⏳ الترخيص ينتهي خلال ${Math.max(0, Math.ceil((new Date(f.exp) - new Date(ref)) / 864e5))} يوماً</div>` : "";
 }
 async function facLoad() { FACS = (await db.getMeta("facilities").catch(() => null)) || []; $("#fac-n").textContent = FACS.length ? `(${FACS.length})` : ""; if (!$("#fac-list").hidden) facListDraw(); }
@@ -3408,6 +3410,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.76": [
+    ["📄", "الأصل على صفحة المادة في كل مكان", "إصلاح فتح «الأصل» على الصفحة الأولى لمواد لائحة المؤسسات الصحية الخاصة وغيرها (بيانات المكتبة في الجهاز لم تكن تتحدث)، وصار يفتح على صفحة المادة أيضاً في نظام المنشآت الصيدلانية ولائحته ومرفقيها (6) و(10)، ونظام تداول بدائل حليب الأم، وإصلاح تعذّر فتح أصل جدول الجزاءات البلدية."],
+    ["🧰", "مراجعة شاملة للحقيبة", "أزرار المواد لا ينكسر فيها رقم المادة، وأسماء الوثائق أقصر وأوضح، ومواد المرفقات تظهر باسم المرفق، والتصنيف المختار يظهر في الشريط عند إعادة فتح الحقيبة."],
+  ],
   "1.9.75": [
     ["🧰", "أعداد التصنيفات", "عدد المواقف في كل تصنيف بالحقيبة يظهر داخل دائرة صغيرة واضحة، و«الكل» يعرض العدد الإجمالي."],
   ],
@@ -3844,7 +3850,9 @@ const KIT = [
     { ic: "⚖️", t: "مخالفات نظام الوقاية من الإيدز", ks: ["law-hiv|23", "law-hiv|25", "law-hiv|24", "law-hiv|26"] },
   ] },
 ];
-const KIT_DOC = { "law-hiv": "نظام الوقاية من الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "annex-3": "الدليل الوطني لمكافحة العدوى" };
+const KIT_DOC = { "law-hiv": "نظام الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "annex-3": "دليل مكافحة العدوى" };
+// اسم مختصر للوثيقة في أزرار المواد؛ المرفقات تُسمّى برقمها حتى لا يظهر رقم الصفحة وحده
+const kitDocName = (id) => KIT_DOC[id] || (/^annex-(\d+)$/.test(id) ? `المرفق (${+id.slice(6)})` : shortTitle(state.docs.get(id)?.title || "", 30));
 let kitSec = -1;
 function kitDraw() {
   const q = $("#kit-q")?.value || "", nq = qsNorm(q.trim());
@@ -3860,7 +3868,7 @@ function kitDraw() {
       const arts = it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a);
       return `<details class="kit-it"${nq && its.length <= 3 ? " open" : ""}><summary><span class="kit-ic">${icoOf(it.ic)}</span><b>${esc(it.t)}</b><span class="kit-n">${arts.length} ${arts.length === 1 ? "مادة" : "مواد"}</span></summary>
         <div class="kit-body">${it.d ? `<p class="kit-d">${esc(it.d)}</p>` : ""}
-        <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.d || it.f || it.t)}" data-c="${esc(it.f || "")}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
+        <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.d || it.f || it.t)}" data-c="${esc(it.f || "")}"><b>${esc(artNo(a))}</b> ${esc(kitDocName(a.docId))}</button>`).join("")}</div>
         ${it.f ? `<div class="kit-acts"><button type="button" class="kit-go primary" data-s="${si}" data-i="${ii}">✍️ كيّف هذه الحالة</button><button type="button" class="kit-cp" data-s="${si}" data-i="${ii}">📋 نسخ الواقعة</button></div>` : ""}</div></details>`; }).join("")}</div>`;
   }).join("");
   $("#kit-list-wrap").innerHTML = html || `<p class="hint kit-empty">لا توجد نتائج، جرّب كلمة أخرى، أو اسأل «حاورني».</p>`;
@@ -3873,6 +3881,8 @@ function kitOpen() {
   if (!$("#kit").open) $("#kit").showModal();
   // شريط البحث والتصنيفات يثبت تحت شريط العنوان، لا خلفه
   const top = $("#kit .qz-top"); if (top) $("#kit").style.setProperty("--qzh", top.offsetHeight + "px");
+  // التصنيف المختار سابقاً يظهر في الشريط حتى لا يُظن أن المعروض «الكل»
+  const on = $("#kit-chips .kit-chip.on"); if (on && kitSec >= 0) on.scrollIntoView({ inline: "center", block: "nearest" });
 }
 $("#kit-open").addEventListener("click", kitOpen);
 
