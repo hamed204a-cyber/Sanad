@@ -31,7 +31,8 @@ export function articleLabel(a) {
   // الصفحة الطويلة من المرفق تُجزّأ: «60 ج1» = الصفحة 60، الجزء 1
   if (a.page) { const m = String(a.label).match(/^(\S+) ج(\d+)$/); return m ? `الصفحة (${m[1]}، الجزء ${m[2]})` : `الصفحة (${a.label})`; }
   if (a.unit) return `${a.unit} (${a.label})`;
-  return `المادة (${a.label})`;
+  // توحيد العدد الترتيبي المؤنث في العرض: «الرابعة عشر» ← «الرابعة عشرة» (المادة مؤنثة)، دون تغيير النص المخزّن
+  return `المادة (${String(a.label).replace(/(ال(?:حادية|ثانية|ثالثة|رابعة|خامسة|سادسة|سابعة|ثامنة|تاسعة)) عشر(?!ة)/, "$1 عشرة")})`;
 }
 
 export function buildUserPrompt(facts, refs, docs) {

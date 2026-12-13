@@ -100,6 +100,22 @@ const P = {
   medal: '<circle cx="12" cy="15" r="6"/><path d="M8 3h8l-2 6.4M10 9.4 8 3M12 12.5l.9 1.8 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
   hand: '<path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  "id-card": '<path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  flask: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>',
+  thermo: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+  door: '<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>',
+  money: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+  user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  wind: '<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>',
+  bandage: '<path d="M10 10.01h.01"/><path d="M10 14.01h.01"/><path d="M14 10.01h.01"/><path d="M14 14.01h.01"/><path d="M18 6v11.5"/><path d="M6 6v12"/><rect x="2" y="6" width="20" height="12" rx="2"/>',
+  hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  chart: '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  "eye-off": '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
 };
 export const ico = (n, cls = "") => P[n] ? `<svg class="sv${cls ? " " + cls : ""}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>` : "";
 // مقابل كل رمز تعبيري شائع في الواجهة
@@ -144,3 +160,17 @@ export function watchIcons() {
     if (!raf) raf = requestAnimationFrame(() => { raf = 0; const s = q; q = new Set(); s.forEach((n) => n.isConnected && decorateIcons(n)); });
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
+
+// رموز قوائم «حقيبة المفتش» وغيرها: كل رمز ملوّن يقابله أيقونة خطية من المجموعة نفسها
+const LIST_EMO = {
+  "🚫": "ban", "⛔": "ban", "🪪": "id-card", "📛": "id-card", "🚑": "md-ambulance", "🚨": "md-siren", "💊": "md-pill", "🧴": "md-pill-bottle",
+  "📢": "md-megaphone", "📣": "md-megaphone", "🦠": "md-biohazard", "🧫": "flask", "🧪": "flask", "🔬": "md-microscope", "🩺": "md-stethoscope",
+  "🧾": "file", "📄": "file", "📑": "file", "📜": "file", "📝": "pen", "📋": "clipboard", "🎁": "gift", "🏪": "building", "🏥": "building", "🏠": "md-house",
+  "👩‍⚕️": "user", "🧑‍⚕️": "user", "👨‍⚕️": "user", "🧑‍💼": "user", "👔": "user", "👥": "users", "🤝": "users",
+  "💉": "md-syringe", "📦": "md-package", "🛏️": "md-bed", "🛏": "md-bed", "🔁": "refresh", "🔄": "refresh", "♻️": "refresh", "🛡️": "shield",
+  "⚖️": "scale", "⭐": "star", "🔒": "lock", "🔐": "lock", "⌛": "hourglass", "🕰️": "clock", "⏱️": "clock", "🖼️": "image", "📸": "camera", "📆": "calendar", "📅": "calendar",
+  "🧯": "md-fire-extinguisher", "🌙": "moon", "🚪": "door", "💸": "money", "💰": "money", "🩹": "bandage", "⚠️": "alert", "🗣️": "ask", "💼": "briefcase",
+  "⚰️": "md-refrigerator", "🧊": "md-refrigerator", "🌡️": "thermo", "🗑️": "trash", "🧼": "md-hand", "🧽": "md-spray-can", "♨️": "flame", "🦷": "md-tooth",
+  "🗄️": "archive", "🔍": "search", "🔗": "link", "🌬️": "wind", "🎓": "cap", "📚": "book", "🍼": "md-milk", "🤱": "md-baby", "🚩": "flag", "🙈": "eye-off", "📊": "chart", "🏅": "medal",
+};
+export const icoOf = (e, cls = "") => ico(LIST_EMO[e] || LIST_EMO[String(e).replace(/\uFE0F/g, "")] || EMO[e] || "file", cls);

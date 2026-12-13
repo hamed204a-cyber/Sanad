@@ -8,7 +8,7 @@ import { dialect } from "./dialect.js";
 import { SCENES, TR_GUIDE } from "./train.js";
 import { CHK_SEC } from "./chkdata.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter, intent } from "./chat.js";
-import { ico, watchIcons } from "./icons.js";
+import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
 const APP_VERSION = "1.9.51";
@@ -1462,6 +1462,22 @@ const QS_EXPAND = [
   { re: /^(?=.*(رضاع[ةه] (ال)?طبيعي[ةه]|الرضاع[ةه]|رضاعه))(?=.*(لا يوجد|لا توجد|ما فيه|ما فيها|ما في|مافي|مافيه|عدم|بدون|غير موجود|ما عندهم|ما يدعمون|لا يشجع|لا تشجع|ما يشجعون))/,
     add: "على مؤسسات الرعاية الصحية اتخاذ التدابير الملائمة لتشجيع الرضاعة الطبيعية وحمايتها من خلال تقديم المشورة والمعلومات والتدريب للعاملين الصحيين توفير عيادة لدعم الرضاعة الطبيعية",
     target: [["law-bms", 12], ["reg-phi", 11], ["law-bms", 21, null, "soft"]], noAnnex: true },
+  // أكياس أو حاويات النفايات ممتلئة أو غير مقفلة ← المرفق (4) 5-5: تقفل عند الامتلاء إلى ثلاثة أرباع حجمها
+  { re: /^(?=.*(كيس|اكياس|أكياس|حاوي|حاويات|سل[ةه]))(?=.*(نفاي|مخلفات|زبال))(?=.*(ممتلئ|مليان|مليانه|مليئ|فايض|فائض|طافح|غير مقفل|مو مقفل|مفتوح|ما ?(قفل|تقفل|يقفل)|بدون (قفل|اغلاق|إغلاق)|ثلاث[ةه] ارباع|ثلاث[ةه] أرباع))/,
+    add: "تقفل الأكياس بإحكام داخل القسم الذي أنتج النفايات عند الامتلاء إلى ثلاثة أرباع حجمها وتقفل حاويات النفايات الحادة عند الامتلاء إلى الحد المسموح به",
+    target: [["annex-4", 22], ["tbl-muni9", 4, null, "soft"]] },
+  // احتجاز المريض أو المولود أو الجثة أو أصل الهوية مقابل المستحقات ← لائحة المؤسسات 1/30
+  { re: /(احتجز|احتجاز|يحتجز|تحتجز|حجز|حجزو|رفض\S* (تسليم|يسلم|تسلم)|ما (سلم|يسلم|تسلم)|(اخذ|أخذ|اخذو|أخذوا|احتفظ|تحتفظ|يحتفظ)\S*( ب)?(أصل|اصل)? ?(ال)?(هوي|اقام|إقام|جواز|الأوراق الثبوتي|الاوراق الثبوتي))[^.]{0,40}(مريض|مولود|طفل|جث[ةه]|جثمان|متوفى|ميت|هوي[ةه]|اقام[ةه]|إقام[ةه]|جواز|حتى|لين|مقابل|فاتور|يسدد|يدفع|مستحقات|مبلغ|حساب)/,
+    add: "لا يحق لأي مؤسسة صحية الاحتفاظ بأصل الأوراق الثبوتية أو احتجاز المرضى أو المواليد أو جثث المتوفين لديهم مقابل مستحقات مالية عليهم",
+    target: [["reg-phi", 30], ["law-phi", 21, null, "soft"]], drop: [["law-phi", 7]], noAnnex: true },
+  // وفاة أو حادث جنائي لم تبلغ عنه المنشأة ← المؤسسات م30 (التبليغ الفوري لأقرب سلطة أمن ومديرية الشؤون الصحية)
+  { re: /^(?=.*(وفا[ةه]|توفي|توفى|متوفى|مات|جنائي|جنائي[ةه]|طعن|طلق ناري|اعتداء))(?=.*((لم|ما|عدم|بدون|دون|ولم) ?(ت|ي)?(بلغ|بلّغ|ابلاغ|إبلاغ|تبليغ|الإبلاغ|الابلاغ|يتم الإبلاغ|يتم الابلاغ)|(الجهات|السلطات|الشرطة) (الأمني|الامني)))/,
+    add: "يجب على المؤسسة الصحية الخاصة أن تبلغ فوراً أقرب سلطة أمن مختصة ومديرية الشؤون الصحية بالمنطقة عن أي حادث جنائي أو وفاة تحدث للمرضى",
+    target: [["law-phi", 30], ["law-hp", 20, /(طبيب|تقرير|شهاد)/, "soft"], ["law-phi", 21, null, "soft"]], drop: [["law-hp", 26], ["law-hp", 27], ["law-hp", 34]], noAnnex: /^(?!.*(مواليد|مولود))/ },
+  // الأسعار غير معلنة أو غير معتمدة ← المؤسسات م7 (قبل ضوابط العروض والتخفيضات في المرفق 10)
+  { re: /^(?!.*(عرض|عروض|خصم|تخفيض|اعلان|إعلان))(?=.*(سعر|اسعار|أسعار|الأسعار|الاسعار|تسعير))(?=.*(معلن|يعلن|تعلن|لوح[ةه]|مكان بارز|معتمد|اعلى|أعلى|زياد|زائد|بيان|تقرير تقريبي|تكلف))/,
+    add: "على كل مؤسسة صحية خاصة تحديد أسعار الخدمات وتعتمدها الوزارة وضع الأسعار في مكان بارز وبخط واضح أسعار الخدمات الصحية المعتمدة",
+    target: [["law-phi", 7], ["reg-phi", 7], ["law-phi", 21, null, "soft"]], drop: [["annex-10", 1], ["annex-10", 3]], noAnnex: true },
   // ترخيص المنشأة (لا الممارس) منتهٍ: الاستمرار في التشغيل دون التجديد (لائحة المؤسسات م19)، وللصيدلية التجديد قبل ثلاثة أشهر (لائحة الصيدلة م7)
   { re: /^(?!.*(ممارس|طبيب|دكتور|ممرض|فني|اخصائي|أخصائي|موظف|الصيدلي |صيدلي |عامل))(?=.*(ترخيص|رخص))(?=.*(منتهي|انته|خلصان|خالص|ما جدد|ماجدد|لم يجدد|لم تجدد|بدون تجديد|ما تجدد))(?=.*صيدلي[هة])/,
     add: "تجديد ترخيص الصيدلية قبل انتهاء مدته بثلاثة أشهر", target: [["reg-pharm", 7], ["law-pharm", 2]], noAnnex: true },
@@ -1487,7 +1503,7 @@ const QS_EXPAND = [
   { re: new RegExp((() => {
       const who = "(ممارس|طبيب|طبيبه|طبيبة|دكتور|دكتوره|ممرض|ممرضه|ممرضة|صيدلي|صيدلانية|فني|فنية|اخصائي|أخصائي|اخصائيه|أخصائية|معالج|معالجة|قابله|قابلة|جراح|استشاري|موظف|كادر)";
       const place = "(منشأ|منشا|عياد|مستوصف|مجمع|مستشفى|مستشفي|مركز|مختبر|مؤسس|موسس|محل|صالون|مشغل|استراح|شق[هة]|بيت|منزل)";
-      const unl = "(غير (مرخصه|مرخصة|مرخص|نظاميه|نظامية|نظامي)|(ليس لها|ما لها|مالها|ما عندها|ماعندها|ليس لديها|بدون|دون|بلا|من غير) (ال)?(ترخيص|رخص|تصريح)|(ترخيصها|رخصتها|ترخيصه|رخصته) (منته|ملغ|موقوف|مسحوب|ما ?جدد)|(ملغى|ملغي|مسحوب|منتهي|موقوف) (ترخيصها|ترخيصه)|مغلق|مقفل|بالشمع)";
+      const unl = "(غير (مرخصه|مرخصة|مرخص|نظاميه|نظامية|نظامي)|(ليس لها|ما لها|مالها|ما عندها|ماعندها|ليس لديها|بدون|دون|بلا|من غير) (ال)?(ترخيص|رخص|تصريح)(?! ?(ال)?(مهني|مزاول|ممارس|هيئ|من (ال)?هيئ))|(ترخيصها|رخصتها|ترخيصه|رخصته) (منته|ملغ|موقوف|مسحوب|ما ?جدد)|(ملغى|ملغي|مسحوب|منتهي|موقوف) (ترخيصها|ترخيصه)|مغلق|مقفل|بالشمع)";
       return `${who}\\S*[^.]{0,40}${place}\\S*( \\S+)?\\s${unl}`;
     })()),
     add: "لا يجوز افتتاح أي مؤسسة صحية خاصة أو تشغيلها إلا بعد الحصول على التراخيص اللازمة يعاقب كل من قام بفتح مؤسسة صحية خاصة دون ترخيص لا يجوز تشغيل الممارس الصحي على مؤسسة صحية أخرى إلا أن يكون ترخيص كلا المؤسستين ساري المفعول تقديم مساعدة لأي شخص يمارس مهنة صحية بصورة غير مشروعة",
@@ -1996,7 +2012,7 @@ async function renderHistory() {
 }
 $("#history").addEventListener("click", async (e) => {
   const btn = e.target.closest("button"); const row = e.target.closest(".hist"); if (!btn || !row) return;
-  if (btn.dataset.act === "del") { const h = await db.get("history", row.dataset.id); if (h) { h.deletedAt = Date.now(); await db.put("history", h); } renderHistory(); toast("نُقلت المذكرة إلى سلة المحذوفات (تبقى ٣٠ يوماً)", 3500); return; }
+  if (btn.dataset.act === "del") { const h = await db.get("history", row.dataset.id); if (h) { h.deletedAt = Date.now(); await db.put("history", h); } renderHistory(); toast("نُقلت المذكرة إلى سلة المحذوفات (تبقى 30 يوماً)", 3500); return; }
   const h = await db.get("history", row.dataset.id);
   if (btn.dataset.act === "dup") {
     // نسخة جديدة من مذكرة قديمة: رقم وتاريخ جديدان، وتُفتح للتعديل مباشرة
@@ -2451,11 +2467,11 @@ const TOUR = [
   { ic: emo("📖"), t: "أدوات المادة", p: "عند فتح المادة تُظلَّل كلمات بحثك، وتكبّر النص بزر أ+. ويمكنك الاستماع 🔊 لنصها، أو نسخها كاستشهاد جاهز «استناداً إلى…» للصقه في مذكرتك مباشرة." },
   { ic: tabIcon("tayyeef"), t: "كيّف الواقعة", p: "اكتب الواقعة أو أملِها بزر «اكتب بالصوت»، أو صوّر الشكوى، وحدّد المواد المناسبة، ويظهر لك التكييف النظامي." },
   { ic: emo("🧮"), t: "احسب الغرامة", p: "من بلاطة «حاسبة الغرامات» في الرئيسية اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
-  { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات ٣٠ يوماً." },
+  { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات 30 يوماً." },
   { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف الأكثر تكراراً في الجولة جاهزة بموادها، مع صلاحياتك بصفتك مفتشاً والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» لتُكتب الواقعة تلقائياً.", go: ["افتح الحقيبة", () => kitOpen()] },
   { ic: emo("📋"), t: "دليل الجولة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيه بحث يشمل كل الأقسام. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح الدليل", () => chkOpen()] },
   { ic: emo("🧠"), t: "نشّط معلوماتك", p: "تدريب للمفتش على وقائع من تفتيش المنشآت الصحية الخاصة والصيدليات. اختر المستوى (مبتدئ أو متقدم) وعدد الأسئلة، وتابع نتائجك وراجع أخطاءك.", go: ["جرّب الآن", () => quizStart()] },
-  { ic: emo("🔒"), t: "خصوصيتك", p: "فعّل قفل التطبيق برمز سري من «الإعدادات»، فيُقفل تلقائياً إذا غبت عنه ٣ دقائق. وكل بياناتك محفوظة على جهازك فقط." },
+  { ic: emo("🔒"), t: "خصوصيتك", p: "فعّل قفل التطبيق برمز سري من «الإعدادات»، فيُقفل تلقائياً إذا غبت عنه 3 دقائق. وكل بياناتك محفوظة على جهازك فقط." },
   { ic: tabIcon("settings"), t: "خصّص وشارك", p: "من «الإعدادات»: بيانات المفتش للمذكرة، والوضع الداكن وحجم الخط، وتذكير النسخ الاحتياطي، ورمز QR لمشاركة التطبيق مع زملائك. وعلى أندرويد اضغط مطولاً على أيقونة التطبيق لاختصارات البحث والتكييف." },
 ];
 let tourI = 0;
@@ -2555,7 +2571,7 @@ function renderTrash(trash) {
   if (!trash.length) { w.innerHTML = ""; return; }
   const left = (h) => Math.max(1, Math.ceil((h.deletedAt + 30 * 864e5 - Date.now()) / 864e5));
   w.innerHTML = `<details class="trash"><summary>🗑 سلة المحذوفات (${trash.length})</summary>
-    <p class="hint">تُحذف نهائياً بعد ٣٠ يوماً من حذفها.</p>
+    <p class="hint">تُحذف نهائياً بعد 30 يوماً من حذفها.</p>
     ${trash.map((h) => `<div class="tr-row" data-id="${esc(h.id)}"><div class="tr-t"><b>${esc((h.facts || "").slice(0, 90))}</b><span class="muted small">تُحذف نهائياً بعد ${left(h)} يوم</span></div>
       <div class="tr-acts"><button type="button" data-tr="restore">استرجاع</button><button type="button" data-tr="kill" class="tr-kill">حذف نهائي</button></div></div>`).join("")}
     <button type="button" data-tr="empty" class="bk-t tr-empty">إفراغ السلة</button></details>`;
@@ -2587,7 +2603,7 @@ function lockUi() {
 }
 function lockOpen(mode) {
   LOCK.mode = mode; LOCK.buf = ""; LOCK.first = "";
-  const t = { unlock: ["أدخل رمز الدخول", ""], set: ["اختر رمزاً من ٤ أرقام", "سيُطلب عند فتح التطبيق"], off: ["أدخل الرمز الحالي", "لإيقاف القفل"], change: ["أدخل الرمز الحالي", "لتغيير الرمز"] }[mode];
+  const t = { unlock: ["أدخل رمز الدخول", ""], set: ["اختر رمزاً من 4 أرقام", "سيُطلب عند فتح التطبيق"], off: ["أدخل الرمز الحالي", "لإيقاف القفل"], change: ["أدخل الرمز الحالي", "لتغيير الرمز"] }[mode];
   $("#lock-title").textContent = t[0]; $("#lock-sub").textContent = t[1];
   $("#lock-cancel").style.visibility = mode === "unlock" ? "hidden" : "visible";
   $("#lock-forgot").hidden = mode !== "unlock";
@@ -2620,7 +2636,7 @@ async function lockDigit(k) {
   if (LOCK.mode === "change") { if (await ok()) { LOCK.mode = "set"; LOCK.buf = ""; $("#lock-title").textContent = "اختر الرمز الجديد"; $("#lock-sub").textContent = ""; lockDots(); } else { LOCK.buf = ""; lockDots(true); $("#lock-sub").textContent = "الرمز غير صحيح"; } return; }
   if (LOCK.mode === "set") {
     if (!LOCK.first) { LOCK.first = pin; LOCK.buf = ""; $("#lock-title").textContent = "أعد إدخال الرمز للتأكيد"; $("#lock-sub").textContent = ""; return lockDots(); }
-    if (pin !== LOCK.first) { LOCK.first = ""; LOCK.buf = ""; lockDots(true); $("#lock-title").textContent = "اختر رمزاً من ٤ أرقام"; $("#lock-sub").textContent = "الرمزان غير متطابقين، حاول مرة أخرى"; return; }
+    if (pin !== LOCK.first) { LOCK.first = ""; LOCK.buf = ""; lockDots(true); $("#lock-title").textContent = "اختر رمزاً من 4 أرقام"; $("#lock-sub").textContent = "الرمزان غير متطابقين، حاول مرة أخرى"; return; }
     localStorage.setItem("sanad-pin", await pinHash(pin)); lockUi();
     if (LOCK.reset) { LOCK.reset = false; lockClose(); toast("تم تعيين الرمز الجديد ✓", 3000); return; }
     const r = recHas(); if (!r.code || !r.q) return recSetup(false);
@@ -2648,9 +2664,9 @@ function recSetup(fromSettings) {
   const code = recNewCode(), oldQ = localStorage.getItem("sanad-sq") || "";
   const isPreset = !oldQ || REC_QS.includes(oldQ);
   recShow(`<div class="lk-ic">🛟</div><h2>طريقة استرجاع الرمز</h2><p class="lock-sub">إن نسيت الرمز، يمكنك استرجاعه بإحدى الطريقتين دون أن تفقد مذكراتك.</p>
-    <div class="lk-card"><b>١. رمز الاسترجاع</b><small>اكتبه في ورقة أو صوّره واحفظه في مكان آمن، لن يُعرض مرة أخرى.</small>
+    <div class="lk-card"><b>1. رمز الاسترجاع</b><small>اكتبه في ورقة أو صوّره واحفظه في مكان آمن، لن يُعرض مرة أخرى.</small>
       <div class="lk-code" dir="ltr">${code}</div><button type="button" class="lk-mini" id="rec-copy">نسخ الرمز</button></div>
-    <div class="lk-card"><b>٢. سؤال الأمان</b>
+    <div class="lk-card"><b>2. سؤال الأمان</b>
       <select id="rec-q">${REC_QS.map((q) => `<option ${q === oldQ ? "selected" : ""}>${esc(q)}</option>`).join("")}<option value="__own" ${!isPreset ? "selected" : ""}>سؤال من اختياري…</option></select>
       <input id="rec-own" type="text" placeholder="اكتب سؤالك" value="${!isPreset ? esc(oldQ) : ""}" ${isPreset ? "hidden" : ""}>
       <input id="rec-a" type="text" autocomplete="off" placeholder="الجواب">
@@ -3393,14 +3409,14 @@ const WHATS_NEW = {
   ],
   "1.9.26": [
     ["🗣️", "أسئلة مساعدة", "أسئلة رسمية توجّهها لمسؤول المنشأة حسب نوعها، مع الإجابة المطلوبة وموادها، وتقييم الإجابة، ثم تحويل النواقص إلى مخالفات في التكييف."],
-    ["🎓", "اختبار الكفاءة المهنية", "اختبار بوقت محدد من ١٠ إلى ٥٠ سؤالاً، ونتيجتك في كل نظام، ومراجعة أخطائك مع نص المادة."],
+    ["🎓", "اختبار الكفاءة المهنية", "اختبار بوقت محدد من 10 إلى 50 سؤالاً، ونتيجتك في كل نظام، ومراجعة أخطائك مع نص المادة."],
     ["📌", "الشاهد للحالة", "نافذة المادة تعرض الفقرة التي تخص الحالة أعلى النص وتظللها، بدل قراءة المادة الطويلة كاملة."],
     ["🗂", "ورقة المادة", "صورة المشاركة أوضح: الرقم لا يغطي العنوان، والمادة الطويلة تُختصر للفقرة المقصودة."],
     ["🧰", "حقيبة المفتش", "موقف جديد «عدم تعاون المنشأة الصحية»، ومراجعة ربط المواد بالمواقف."],
     ["🔍", "البحث", "مواد الصيدليات تظهر أدق: الترخيص، وتشغيل غير المرخصين، والمستحضر غير المسجل أو غير المسعّر، ومنافع شركات الأدوية، ونشر مقاطع العمليات، وانتحال الألقاب."],
   ],
   "1.9.25": [
-    ["🧰", "حقيبة المفتش", "صفحة كاملة بتصنيفات وبحث، وكل موقف يُفتح بضغطة بمواده وزر التكييف ونسخ الواقعة، مع ١٦ موقفاً ميدانياً جديداً."],
+    ["🧰", "حقيبة المفتش", "صفحة كاملة بتصنيفات وبحث، وكل موقف يُفتح بضغطة بمواده وزر التكييف ونسخ الواقعة، مع 16 موقفاً ميدانياً جديداً."],
     ["💬", "حاورني", "يفهم الأسئلة الحوارية أدق: الخطأ الطبي والوفاة، ورفض العلاج والإسعاف، والعمولة، والموافقة، والمناوبة، والتزوير."],
     ["🎯", "وضع التدريب", "صفحة كاملة، ونقاط أصغر، ونتيجة واضحة لكل إجابة: صحيحة أو خاطئة مع الإجابة الصحيحة."],
     ["📷", "الكاميرا الذكية", "أصبحت في الإعدادات ← أدوات إضافية، تُظهرها في الرئيسية أو تُخفيها."],
@@ -3615,15 +3631,15 @@ function kitDraw() {
   const q = $("#kit-q")?.value || "", nq = qsNorm(q.trim());
   const match = (it) => !nq || qsNorm(it.t + " " + (it.d || "") + " " + (it.f || "")).includes(nq);
   $("#kit-chips").innerHTML = [`<button type="button" class="kit-chip${kitSec < 0 ? " on" : ""}" data-sec="-1">الكل</button>`,
-    ...KIT.map((sec, si) => `<button type="button" class="kit-chip${kitSec === si ? " on" : ""}" data-sec="${si}">${sec.ic} ${esc(sec.s)} <small>${sec.items.length}</small></button>`)].join("");
+    ...KIT.map((sec, si) => `<button type="button" class="kit-chip${kitSec === si ? " on" : ""}" data-sec="${si}">${icoOf(sec.ic)} ${esc(sec.s)} <small>${sec.items.length}</small></button>`)].join("");
   let total = 0;
   const html = KIT.map((sec, si) => {
     if (kitSec >= 0 && kitSec !== si && !nq) return "";
     const its = sec.items.map((it, ii) => [it, ii]).filter(([it]) => match(it));
     if (!its.length) return ""; total += its.length;
-    return `<h4 class="kit-h">${sec.ic} ${esc(sec.h)}</h4><div class="kit-list">${its.map(([it, ii]) => {
+    return `<h4 class="kit-h">${icoOf(sec.ic)} ${esc(sec.h)}</h4><div class="kit-list">${its.map(([it, ii]) => {
       const arts = it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a);
-      return `<details class="kit-it"${nq && its.length <= 3 ? " open" : ""}><summary><span class="kit-ic">${it.ic}</span><b>${esc(it.t)}</b><span class="kit-n">${arts.length} ${arts.length === 1 ? "مادة" : "مواد"}</span></summary>
+      return `<details class="kit-it"${nq && its.length <= 3 ? " open" : ""}><summary><span class="kit-ic">${icoOf(it.ic)}</span><b>${esc(it.t)}</b><span class="kit-n">${arts.length} ${arts.length === 1 ? "مادة" : "مواد"}</span></summary>
         <div class="kit-body">${it.d ? `<p class="kit-d">${esc(it.d)}</p>` : ""}
         <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.d || it.f || it.t)}" data-c="${esc(it.f || "")}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || "")}</button>`).join("")}</div>
         ${it.f ? `<div class="kit-acts"><button type="button" class="kit-go primary" data-s="${si}" data-i="${ii}">✍️ كيّف هذه الحالة</button><button type="button" class="kit-cp" data-s="${si}" data-i="${ii}">📋 نسخ الواقعة</button></div>` : ""}</div></details>`; }).join("")}</div>`;
@@ -3658,7 +3674,7 @@ function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه: قد تكون ممتثلة، وقد تكون فيها مخالفات.</p>
-    <div class="tr-pts"><b>🏅 كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أو فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
+    <div class="tr-pts"><b>${icoOf("🏅")} كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أو فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
     <div class="tr-scenes">${TR_PLACES.map(([g, ic, name]) => { const sc = SCENES.filter((s) => trGroup(s.id) === g); if (!sc.length) return "";
       const b = sc.map((s) => best[s.id]).filter((v) => v != null); return `<button type="button" class="tr-pick" data-g="${g}"><span class="chk-ic">${ico(TR_IC[g]) || ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;
 }
@@ -4385,9 +4401,9 @@ function exOpen() {
   const mins = (n) => { const m = (n * EX_SEC) / 60; return m % 1 ? `${Math.floor(m)} دقيقة ونصف` : `${m} دقيقة`; };
   $("#ex-body").innerHTML = `<div class="ex-wrap"><div class="ex-hero"><b>التقييم الذاتي للمفتش الصحي</b><span>وقائع مركّبة ومواد متقاربة من أنظمة المؤسسات الصحية الخاصة والمهن الصحية والصيدلة، اختر المادة الحاكمة لكل واقعة.</span></div>
     <div class="card ex-card"><h4>عدد الأسئلة</h4><div class="ex-ns">${ns.map((v) => `<button type="button" data-n="${v}" class="${v === EX.n ? "on" : ""}">${arNum(v)}</button>`).join("")}</div>
-      <p class="hint">⏱️ الوقت يتغيّر مع العدد: دقيقة وربع لكل سؤال</p></div>
+      <p class="hint">${icoOf("⏱️")} الوقت يتغيّر مع العدد: دقيقة وربع لكل سؤال</p></div>
     <div class="ex-stat"><div><b id="ex-sn">${arNum(EX.n)}</b><small>سؤال</small></div><div><b id="ex-sm">${arNum(Math.round((EX.n * EX_SEC) / 60))}</b><small>دقيقة</small></div><div><b>${arNum(70)}٪</b><small>للنجاح</small></div></div>
-    <div class="card ex-card"><h4>قبل أن تبدأ</h4><ul class="ex-rules"><li>⏱️ الوقت لا يتوقف، وعند انتهائه يُسلَّم الاختبار تلقائياً</li><li>🚩 يمكنك تعليم السؤال والرجوع إليه قبل التسليم</li><li>🙈 لا تظهر الإجابات الصحيحة إلا بعد التسليم</li><li>📊 نتيجتك في كل نظام بعد التسليم</li><li>🔒 الاختبار خاص بك وحدك: نتيجتك ومحاولاتك تُحفظ على جهازك فقط، ولا تُرسل لأي أحد ولا لأي جهة</li></ul></div>
+    <div class="card ex-card"><h4>قبل أن تبدأ</h4><ul class="ex-rules"><li>${icoOf("⏱️")} الوقت لا يتوقف، وعند انتهائه يُسلَّم الاختبار تلقائياً</li><li>${icoOf("🚩")} يمكنك تعليم السؤال والرجوع إليه قبل التسليم</li><li>${icoOf("🙈")} لا تظهر الإجابات الصحيحة إلا بعد التسليم</li><li>${icoOf("📊")} نتيجتك في كل نظام بعد التسليم</li><li>${icoOf("🔒")} الاختبار خاص بك وحدك: نتيجتك ومحاولاتك تُحفظ على جهازك فقط، ولا تُرسل لأي أحد ولا لأي جهة</li></ul></div>
     ${last ? `<div class="card ex-last"><span class="muted">آخر محاولة</span><b class="${last.s / last.n >= EX_PASS ? "g" : "r"}">${arNum(Math.round((last.s / last.n) * 100))}٪ ${last.s / last.n >= EX_PASS ? "✓ ناجح" : "✗ لم يجتز"}</b></div>` : ""}
     <button type="button" id="ex-go" class="primary ex-go">ابدأ الاختبار</button>
     ${T.length ? `<button type="button" id="ex-clear" class="link-btn">مسح سجل المحاولات (${arNum(T.length)})</button>` : ""}</div>`;
