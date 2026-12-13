@@ -1,22 +1,24 @@
-// «خطاباتي»: كتابة الخطابات وتنظيمها في مجلدات حسب الجهة المرسل إليها — كل شيء محفوظ على الجهاز فقط
+// «خطاباتي»: كتابة الخطابات وتنظيمها في مجلدات حسب الجهة المرسل إليها، والنماذج الجاهزة — كل شيء محفوظ على الجهاز فقط
 import { db } from "./db.js";
-import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
+import { arabicRatio, looksGarbled } from "./extract.js";
 
-let C = null; // أدوات التطبيق: toast, esc, ico, download, askConfirm, IN_CLAUDE, onBackup
+let C = null; // أدوات التطبيق: toast, esc, ico, download, askConfirm, IN_CLAUDE, onBackup, findArts
 const $ = (s, r = document) => r.querySelector(s);
-const M = { list: [], cur: null, folder: "", q: "", fonts: [], learn: {}, range: null, saveT: 0, ready: false };
-const UNCAT = "بدون تصنيف", CIRC = "التعاميم";
+const M = { list: [], tpls: [], cur: null, view: "list", folder: "", q: "", fonts: [], learn: {}, range: null, saveT: 0, ready: false, review: null };
+const UNCAT = "دون تصنيف", CIRC = "التعاميم", OLD_UNCAT = "بدون تصنيف";
 
-/* ---------------- الخطوط ---------------- */
+/* ---------------- الخطوط والمقاسات ---------------- */
+// الخط الثابت للخطابات: Sakkal Majalla؛ والمقاسات بالنقطة (pt) كما في Word
 const FONTS = [
-  ["Majalla, 'Sakkal Majalla', serif", "سكّاكل مجلّة"],
-  ["'Traditional Arabic', 'Noto Naskh Arabic', 'Amiri', serif", "نسخ تقليدي"],
-  ["'Noto Sans Arabic', Tahoma, Arial, sans-serif", "عادي بسيط"],
-  ["'Times New Roman', 'Noto Naskh Arabic', serif", "تايمز"],
-  ["KhalidArt, Majalla, serif", "خالد الفني"],
+  ["Majalla, 'Sakkal Majalla', serif", "Sakkal Majalla"],
+  ["'Traditional Arabic', 'Noto Naskh Arabic', 'Amiri', serif", "Traditional Arabic"],
+  ["'Simplified Arabic', 'Noto Naskh Arabic', serif", "Simplified Arabic"],
+  ["Arial, 'Noto Sans Arabic', Tahoma, sans-serif", "Arial"],
+  ["'Times New Roman', 'Noto Naskh Arabic', serif", "Times New Roman"],
+  ["KhalidArt, Majalla, serif", "Khalid Art"],
 ];
-const SIZES = [12, 14, 16, 18, 20, 24, 28, 32];
-const DEF_FONT = FONTS[0][0], DEF_SIZE = 18;
+const SIZES = [12, 14, 16, 18, 20, 22, 24, 28];
+const DEF_FONT = FONTS[0][0], DEF_SIZE = 16, FIX_SIZE = 18;
 const allFonts = () => [...FONTS, ...M.fonts.map((f) => [`'${f.fam}', Majalla, serif`, f.name])];
 
 async function loadFonts() {
@@ -24,21 +26,32 @@ async function loadFonts() {
   for (const f of M.fonts) { try { const ff = new FontFace(f.fam, f.data); await ff.load(); document.fonts.add(ff); } catch {} }
 }
 async function addFont(file) {
-  const name = file.name.replace(/\.(ttf|otf|woff2?)$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 40) || "خط";
+  const name = file.name.replace(/\.(ttf|otf|woff2?)$/i, "").replace(/[_-]+/g, " ").trim().slice(0, 40) || "Font";
   const fam = "ml-" + name.replace(/[^\p{L}\p{N}]+/gu, "-");
   const data = await file.arrayBuffer();
   try { const ff = new FontFace(fam, data.slice(0)); await ff.load(); document.fonts.add(ff); }
-  catch { return C.toast("ملف الخط غير صالح، اختر ملف TTF أو OTF", 3500); }
+  catch { C.toast("ملف الخط غير صالح، يُرجى اختيار ملف بصيغة TTF أو OTF.", 3500); return null; }
   M.fonts = M.fonts.filter((f) => f.fam !== fam); M.fonts.push({ name, fam, data });
   await db.setMeta("ltrFonts", M.fonts);
-  C.toast(`تمت إضافة الخط، «${name}» صار في قائمة الخطوط`);
+  C.toast(`أُضيف الخط «${name}» إلى قائمة الخطوط.`);
   return `'${fam}', Majalla, serif`;
 }
+
+/* ---------------- عناصر الخطاب الثابتة ---------------- */
+const HONS = ["سعادة", "معالي", "صاحب السمو", "فضيلة", "المكرم", "المكرمة", "الأستاذ", "الدكتور", "السادة"];
+const TAILS = ["المحترم", "المحترمة", "المحترمون", "حفظه الله", "وفقه الله"];
+const GREETS = ["السلام عليكم ورحمة الله وبركاته", "السلام عليكم ورحمة الله وبركاته، وبعد:", "تحية طيبة، وبعد:"];
+const CLOSES = ["وتقبلوا أطيب تحياتي", "وتقبلوا خالص تحياتي وتقديري،،،", "شاكرين لكم حسن تعاونكم،،،", "والله يحفظكم ويرعاكم،،،", "وبالله التوفيق،،،"];
+const DEF_TO = () => ({ hon: "سعادة", name: "", tail: "المحترم" });
 
 /* ---------------- التطبيع والمجلدات ---------------- */
 const norm = (s) => String(s || "").replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/\s+/g, " ").trim().toLowerCase();
 const HON = /^(?:إلى\s+|الى\s+)?(?:صاحب\s+السمو\s+الملكي|صاحب\s+السمو|صاحب\s+المعالي|صاحب\s+الفضيلة|صاحبة\s+السمو|معالي|سعادة|سعاده|المكرمة|المكرم|المكرّم|المكرّمة|فضيلة|حضرة|الأستاذة|الأستاذ|الاستاذة|الاستاذ|الدكتورة|الدكتور|السادة|السيدة|السيد|الأخت|الأخ|الاخ|الاخت)(?=[\s/:،.]|$)\s*[/:،.]?\s*/;
 const TAIL = /\s*(?:المحترمون|المحترمين|المحترمات|المحترمة|المحترم|حفظه\s+الله|حفظها\s+الله|حفظهم\s+الله|وفقه\s+الله|وفقها\s+الله|سلمه\s+الله|يحفظه\s+الله|رعاه\s+الله|أيده\s+الله|دامت\s+توفيقاته|،|,|\.).*$/;
+const TAIL_END = /\s*(المحترمون|المحترمين|المحترمات|المحترمة|المحترم|حفظه\s+الله|حفظها\s+الله|حفظهم\s+الله|وفقه\s+الله|وفقها\s+الله|سلمه\s+الله|يحفظه\s+الله|رعاه\s+الله)\s*[،,.]*\s*$/;
+const GREET_RX = /^(?:السلام\s+عليكم|تحية\s+طيبة|تحيه\s+طيبه|بعد\s+التحية)/;
+const CLOSE_RX = /^(?:وتقبلوا|وتقبل|تقبلوا|ولكم\s+(?:خالص|أطيب|جزيل)|والله\s+الموفق|والله\s+يحفظكم|وفق\s+الله|وبالله\s+التوفيق|شاكرين|شاكراً|شاكرا|مع\s+خالص|هذا\s+وتقبلوا)/;
+const LETTERHEAD = /^(?:المملكة\s+العربية\s+السعودية|المملكه\s+العربيه\s+السعوديه|وزارة\s+|وزاره\s+|الرقم\s*[:：]?|التاريخ\s*[:：]?|المرفقات\s*[:：]?|المشفوعات\s*[:：]?|بسم\s+الله\s+الرحمن\s+الرحيم|Kingdom|Ministry|[\d٠-٩\/\-\s.]+$)/i;
 const ROLE = /^(?:المدير\s+العام|مدير\s+عام|مديرة\s+عام|المدير\s+التنفيذي|مدير\s+تنفيذي|المشرف\s+العام|مشرف\s+عام|نائب\s+المدير\s+العام|مساعد\s+المدير\s+العام|وكيل\s+الوزارة|وكيل|وكيلة|نائب|نائبة|مساعد|مساعدة|مدير|مديرة|المدير|رئيس|رئيسة|الرئيس|مشرف|مشرفة|المشرف|المسؤول|مسؤول|مسؤولة|قائد|قائدة|أمين|امين)(?:\s|$)\s*/;
 function entityOf(s) {
   let t = String(s || "").replace(/[‎‏‪-‮]/g, "").replace(TAIL, "").replace(/[\/\\:]+/g, " ").replace(/\s+/g, " ").trim();
@@ -46,22 +59,12 @@ function entityOf(s) {
   if (/^لل/.test(t)) t = "ال" + t.slice(2);
   return t.replace(/^(?:في|ب)\s+/, "").trim().slice(0, 70);
 }
-// الجهة من رأس الخطاب: بعد «سعادة/ المكرم/ معالي…»، والتعاميم مجلد خاص
-function detectFolder(text) {
-  const lines = String(text || "").split(/\n/).map((l) => l.trim()).filter(Boolean).slice(0, 14);
-  const head = norm(lines.join(" "));
-  if (/(^|\s)تعميم(\s|$)/.test(norm(lines.slice(0, 6).join(" "))) || /(الي|ل)\s*(جميع|كافه)\s/.test(head)) return { folder: CIRC, key: "" };
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i].replace(/^[-•\s]+/, "");
-    const m = l.match(HON); if (!m) continue;
-    let rest = l.slice(m[0].length).trim();
-    // «سعادة/ فلان» ثم سطر «مدير …»: الوظيفة في السطر التالي أدل على الجهة
-    const next = lines[i + 1] || "";
-    if (ROLE.test(next.replace(/^[-•\s]+/, ""))) rest = next;
-    else if (!rest || rest.replace(TAIL, "").trim().length < 3) rest = next;
-    const ent = entityOf(rest);
-    if (ent.length >= 3) { const key = norm(ent); return { folder: M.learn[key] || matchFolder(ent), key }; }
-  }
+// المجلد من سطر المخاطَب، والتعاميم مجلد خاص
+function detectFolder(l) {
+  const head = norm(`${l.title || ""} ${plainOf(l.html || "").split("\n").slice(0, 4).join(" ")}`);
+  if (/(^|\s)تعميم(\s|$)/.test(head) || /(الي|ل)\s*(جميع|كافه)\s/.test(norm(l.to?.name))) return { folder: CIRC, key: "" };
+  const ent = entityOf(String(l.to?.name || "").replace(TOKEN, " ").replace(/[()]/g, " "));
+  if (ent.length >= 3) { const key = norm(ent); return { folder: M.learn[key] || matchFolder(ent), key }; }
   return { folder: UNCAT, key: "" };
 }
 const toks = (s) => new Set(norm(s).split(" ").map((w) => w.replace(/^(و?ال|بال|لل)(?=.{2})/, "")).filter((w) => w.length > 1 && !/^(في|من|على|عن|مع)$/.test(w)));
@@ -75,37 +78,22 @@ function matchFolder(ent) {
   for (const f of folders()) { if (f === UNCAT || f === CIRC) continue; const s = similar(ent, f); if (s > sc) { sc = s; best = f; } }
   return sc >= 0.72 ? best : ent;
 }
-// سطر المخاطَب كاملاً («سعادة مدير عام … المحترم») من خطاب
-function salutationOf(plain) {
-  for (const l of String(plain || "").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 14)) {
-    const m = l.match(HON); if (m && entityOf(l.slice(m[0].length)).length >= 3) return l.replace(/\s+/g, " ").slice(0, 160);
-  }
-  return "";
-}
-// الجهات اللي أُرسل لها سابقاً: قائمة جاهزة يُختار منها المخاطَب
+const toLine = (t) => (t && t.name ? [t.hon && t.hon + " /", t.name.replace(/\s*\n\s*/g, " "), t.tail].filter(Boolean).join(" ") : "");
+// الجهات التي أُرسل إليها سابقاً: قائمة جاهزة يُختار منها المخاطَب
 function recipients(exceptId) {
   const seen = new Map();
   for (const l of M.list) {
-    if (l.id === exceptId) continue;
-    const s = salutationOf(l.plain); if (!s) continue;
-    const k = norm(s); if (!seen.has(k)) seen.set(k, { line: s, folder: l.folder || UNCAT });
+    if (l.id === exceptId || !l.to?.name) continue;
+    const k = norm(toLine(l.to)); if (!seen.has(k)) seen.set(k, { to: { ...l.to }, line: toLine(l.to), folder: l.folder || UNCAT });
   }
   return [...seen.values()].sort((a, b) => a.folder.localeCompare(b.folder, "ar") || a.line.localeCompare(b.line, "ar"));
 }
-function setRecipient(r) {
-  const d = $("#ml-doc"), l = M.cur; if (!d || !l) return;
-  const p = [...d.children].slice(0, 12).find((e) => HON.test(e.textContent.trim()));
-  const html = `<b>${escH(r.line)}</b>`;
-  if (p) { p.innerHTML = html; p.style.textAlign = "right"; } else d.insertAdjacentHTML("afterbegin", `<p style="text-align:right">${html}</p>`);
-  if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; const f = $("#ml-folder"); if (f) f.value = r.folder; }
-  syncDoc(); C.toast("تم وضع الجهة في رأس الخطاب، ونُقل لمجلدها");
-}
-function folders() { const s = new Map(); for (const l of M.list) s.set(l.folder || UNCAT, (s.get(l.folder || UNCAT) || 0) + 1); return [...s.keys()]; }
-function guessTitle(text) {
-  const lines = String(text || "").split(/\n/).map((l) => l.trim()).filter(Boolean);
-  for (const l of lines.slice(0, 25)) { const m = l.match(/^(?:الموضوع|الموضوع\s*\/|بشأن|الموضوع:)\s*[:\/]?\s*(.{3,})/); if (m) return m[1].replace(/[.،]+$/, "").slice(0, 90); }
-  const body = lines.find((l) => l.length > 12 && !HON.test(l) && !/السلام عليكم|بسم الله|المحترم|^الرقم|^التاريخ|^المشفوعات|المملكة العربية|^وزارة/.test(l));
-  return (body || "خطاب بدون عنوان").slice(0, 70);
+function folders() { const s = new Set(); for (const l of M.list) s.add(l.folder || UNCAT); return [...s]; }
+function guessTitle(l) {
+  const lines = plainOf(l.html || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  for (const x of lines.slice(0, 12)) { const m = x.match(/^(?:الموضوع|بشأن)\s*[:\/]?\s*(.{3,})/); if (m) return m[1].replace(/[.،]+$/, "").slice(0, 90); }
+  const body = lines.find((x) => x.length > 12 && !/السلام عليكم|بسم الله|المحترم|^الرقم|^التاريخ|^المشفوعات|المملكة العربية|^وزارة/.test(x));
+  return (body || "خطاب دون عنوان").slice(0, 70);
 }
 
 /* ---------------- تنظيف HTML (لصق، Word) ---------------- */
@@ -125,7 +113,7 @@ function clean(html) {
         if (k === "style") {
           const keep = a.value.split(";").map((d) => d.split(":")).filter(([p, v]) => p && v && OK_CSS.test(p.trim().toLowerCase()) && !/url\(|expression|javascript/i.test(v)).map(([p, ...v]) => `${p.trim()}:${v.join(":").trim()}`).join(";");
           keep ? n.setAttribute("style", keep) : n.removeAttribute("style");
-        } else if (!(k === "dir" || k === "align" || (n.tagName === "FONT" && /^(color|face|size)$/.test(k)) || (/^T[DH]$/.test(n.tagName) && /^(colspan|rowspan)$/.test(k)) || (k === "class" && /^ml-(un|tbl)$/.test(a.value)))) n.removeAttribute(a.name);
+        } else if (!(k === "dir" || k === "align" || (n.tagName === "FONT" && /^(color|face|size)$/.test(k)) || (/^T[DH]$/.test(n.tagName) && /^(colspan|rowspan)$/.test(k)) || (k === "class" && /^ml-(un|tbl|art)$/.test(a.value)))) n.removeAttribute(a.name);
       }
     }
   };
@@ -133,165 +121,429 @@ function clean(html) {
   return t.innerHTML;
 }
 const escH = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------------- تحسين النص المقروء ---------------- */
+const AR = /[؀-ۿ]/g;
+// كلمة «و» المنفصلة تلتصق بما بعدها، وتُزال المسافة قبل علامات الترقيم، وتُحذف الأسطر التي هي رموز فقط
+function tidyWords(ws) {
+  const out = [];
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i];
+    if (w.t === "و" && ws[i + 1] && /^[؀-ۿ]/.test(ws[i + 1].t)) { const n = ws[++i]; out.push({ t: "و" + n.t, low: w.low || n.low }); continue; }
+    if (/^[،؛:.!؟)\]]+$/.test(w.t) && out.length) { out[out.length - 1] = { ...out[out.length - 1], t: out[out.length - 1].t + w.t }; continue; }
+    out.push(w);
+  }
+  return out;
+}
+function noiseLine(ws) {
+  const s = ws.map((w) => w.t).join(" ");
+  const ar = (s.match(AR) || []).length, dg = (s.match(/[0-9٠-٩]/g) || []).length, lt = (s.match(/[A-Za-z]/g) || []).length;
+  return ar < 2 && dg < 2 && lt < 3;
+}
 // أسطر النص المقروء ← فقرات، والكلمات المشكوك فيها مظللة
 function linesHtml(lines, merge = true) {
-  // أسطر الفقرة الواحدة تُدمج (المتن)، والسطور الخاصة بالقالب تبقى مستقلة
-  const special = (raw) => /^(?:السلام عليكم|بسم الله|وتقبلوا|وتقبل|ولكم|والله الموفق|وفق الله|وبالله التوفيق|الموضوع|بشأن|الرقم|التاريخ|المشفوعات|المرفقات|تعميم)/.test(raw) || HON.test(raw) || /(?:المحترم|المحترمين|حفظه الله|وفقه الله)\s*$/.test(raw);
-  const paras = []; let cur = null;
-  for (const l of lines) {
-    if (!l.length) { cur = null; continue; }
+  const special = (raw) => GREET_RX.test(raw) || CLOSE_RX.test(raw) || /^(?:بسم الله|الموضوع|بشأن|الرقم|التاريخ|المشفوعات|المرفقات|تعميم)/.test(raw) || HON.test(raw) || /(?:المحترم|المحترمين|حفظه الله|وفقه الله)\s*$/.test(raw);
+  const paras = []; let cur = null, closed = false;
+  for (let l of lines) {
+    // فاصل الفقرة من القراءة لا يُعتمد إذا لم ينتهِ السطر السابق بعلامة نهاية جملة
+    if (!l.length) { if (cur && /[.:؟!»]$/.test(cur.raw)) cur = null; continue; }
+    const { br, end } = l; l = tidyWords(l); l.br = br; l.end = end; if (noiseLine(l)) continue;
     const raw = l.map((w) => w.t).join(" ");
-    if (special(raw) || !merge) { paras.push({ ws: l, raw }); cur = null; continue; }
-    if (cur) { cur.ws = cur.ws.concat(l); cur.raw += " " + raw; } else { cur = { ws: l, raw, body: true }; paras.push(cur); }
+    // ما بعد الختام (الصفة والاسم) أسطر مستقلة لا تُدمج
+    if (special(raw) || !merge || l.br || closed) { paras.push({ ws: l, raw }); cur = null; if (CLOSE_RX.test(raw)) closed = true; continue; }
+    if (cur) { cur.ws = cur.ws.concat(l); cur.raw += " " + raw; } else { cur = { ws: l, raw }; paras.push(cur); }
+    if (l.end) cur = null;
   }
   return paras.map(({ ws, raw }) => {
     let s = ws.map((w) => (w.low ? `<mark class="ml-un">${escH(w.t)}</mark>` : escH(w.t))).join(" ");
-    // على القالب الجاهز: المخاطَب والموضوع عريض، والتحية والختام في الوسط، والمتن مضبوط
     let st = "text-align:justify";
-    if (/^(?:السلام عليكم|بسم الله|وتقبلوا|وتقبل|ولكم|والله الموفق|وفق الله|وبالله التوفيق)/.test(raw)) st = "text-align:center";
-    else if (HON.test(raw) || /(?:المحترم|حفظه الله|وفقه الله)\s*$/.test(raw) || /^(?:الموضوع|بشأن)\s*[:\/]?/.test(raw) || /^تعميم/.test(raw)) { st = "text-align:right"; s = `<b>${s}</b>`; }
+    if (/^(?:الموضوع|بشأن)\s*[:\/]?/.test(raw) || /^تعميم/.test(raw)) { st = "text-align:right"; s = `<b>${s}</b>`; }
     else if (/^(?:الرقم|التاريخ|المشفوعات|المرفقات)/.test(raw)) st = "text-align:right";
     return `<p style="${st}">${s}</p>`;
   }).join("");
 }
 const textLines = (text) => String(text || "").split("\n").map((l) => (l.trim() ? l.trim().split(/\s+/).map((t) => ({ t, low: false })) : []));
-const plainOf = (html) => { const d = document.createElement("div"); d.innerHTML = html; d.querySelectorAll("p,div,li,tr,br,h1,h2,h3,h4").forEach((e) => e.append("\n")); return d.textContent.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim(); };
+const plainOf = (html) => { const d = document.createElement("div"); d.innerHTML = html; d.querySelectorAll("p,div,li,tr,br,h1,h2,h3,h4").forEach((e) => e.append("\n")); return d.textContent.replace(/[ \t ]+/g, " ").replace(/\n\s*\n+/g, "\n").trim(); };
 
-const STARTER = `<p><b>سعادة / </b>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; &nbsp; <b>المحترم</b></p><p style="text-align:center">السلام عليكم ورحمة الله وبركاته، وبعد:</p><p><br></p><p><br></p><p style="text-align:center">وتقبلوا تحياتي وتقديري،،،</p>`;
+/* ---------------- فصل عناصر الخطاب: المخاطَب، التحية، المتن، الختام، التوقيع ---------------- */
+function splitParts(html) {
+  const box = document.createElement("div"); box.innerHTML = html || "";
+  const txt = (e) => (e?.textContent || "").replace(/\s+/g, " ").trim();
+  const blocks = () => [...box.children];
+  const out = { to: null, greet: null, close: null, sig: [] };
+  let bs = blocks(), ti = -1;
+  for (let i = 0; i < Math.min(bs.length, 12); i++) if (HON.test(txt(bs[i]))) { ti = i; break; }
+  if (ti >= 0) {
+    const s = txt(bs[ti]), m = s.match(HON);
+    const hon = m[0].replace(/^(?:إلى|الى)\s+/, "").replace(/[\s/:،.]+$/, "").replace(/سعاده/, "سعادة").replace(/ّ/g, "").trim();
+    let name = s.slice(m[0].length).trim(), tail = "";
+    const tm = name.match(TAIL_END); if (tm) { tail = tm[1].replace(/\s+/g, " "); name = name.slice(0, tm.index).trim(); }
+    const nx = bs[ti + 1], nt = txt(nx);
+    if (!tail && !name && nx && !GREET_RX.test(nt) && nt.length < 120) {
+      name = nt; const t2 = name.match(TAIL_END); if (t2) { tail = t2[1]; name = name.slice(0, t2.index).trim(); } nx.remove();
+    } else if (!tail && nx && TAIL_END.test(" " + nt) && nt.length < 20) { tail = nt.replace(/[،,.]+$/, ""); nx.remove(); }
+    out.to = { hon, name: name.replace(/[\/،,]+$/, "").trim(), tail };
+    bs.slice(0, ti).forEach((b) => { if (!txt(b) || LETTERHEAD.test(txt(b))) b.remove(); });
+    bs[ti].remove();
+  } else bs.slice(0, 6).forEach((b) => { if (/^(?:المملكة\s+العربية|وزارة\s+)/.test(txt(b))) b.remove(); });
+  bs = blocks();
+  const gi = bs.slice(0, 6).findIndex((b) => GREET_RX.test(txt(b)));
+  if (gi >= 0) {
+    let g = txt(bs[gi]); bs[gi].remove();
+    if (!/وبعد/.test(g) && /^وبعد\s*[:،]?$/.test(txt(bs[gi + 1]))) { g += "، وبعد:"; bs[gi + 1].remove(); }
+    // صيغة التحية المعروفة تُصحَّح أخطاء قراءتها
+    if (/^السلام عليكم ورحم/.test(norm(g))) g = GREETS[0] + (/وبعد/.test(g) ? "، وبعد:" : "");
+    out.greet = g;
+  }
+  bs = blocks();
+  for (let i = bs.length - 1; i >= Math.max(0, bs.length - 7); i--) {
+    if (!CLOSE_RX.test(txt(bs[i]))) continue;
+    out.close = txt(bs[i]).replace(/\s*[.]{2,}\s*$/, "،،،");
+    const known = CLOSES.find((c) => norm(c).replace(/[^\p{L}\s]/gu, "").trim() === norm(out.close).replace(/[^\p{L}\s]/gu, "").trim()); if (known) out.close = known;
+    const after = bs.slice(i + 1).map(txt).filter(Boolean);
+    if (after.length && after.length <= 3 && after.every((x) => x.length <= 70)) out.sig = after;
+    if (after.length <= 3) bs.slice(i).forEach((b) => b.remove()); else bs[i].remove();
+    break;
+  }
+  const empty = (b) => b && !txt(b) && !b.querySelector("table,img") && b.tagName !== "TABLE";
+  while (empty(box.firstElementChild)) box.firstElementChild.remove();
+  while (empty(box.lastElementChild)) box.lastElementChild.remove();
+  out.html = box.innerHTML || "<p><br></p>";
+  return out;
+}
+// نقل الخطاب لصيغة الخانات المستقلة (للخطابات المحفوظة قبل هذا الإصدار، وللملفات المستوردة)
+function applyParts(l, keepEmpty) {
+  const p = splitParts(l.html);
+  l.html = p.html;
+  l.to = p.to || (keepEmpty ? { hon: "", name: "", tail: "" } : DEF_TO());
+  if (p.to && !p.to.name) l.to = { ...DEF_TO(), ...p.to };
+  l.greet = p.greet ?? (keepEmpty ? "" : GREETS[0]);
+  l.close = p.close ?? (keepEmpty ? "" : CLOSES[0]);
+  if (p.sig.length && !l.sigTitle && !l.sigName) { if (p.sig.length === 1) { if (ROLE.test(p.sig[0])) l.sigTitle = p.sig[0]; else l.sigName = p.sig[0]; } else { l.sigTitle = p.sig[0]; l.sigName = p.sig[p.sig.length - 1]; } }
+  return l;
+}
+function upgrade(l) {
+  if (l.v === 2) return false;
+  if (l.folder === OLD_UNCAT) l.folder = UNCAT;
+  if (l.scan) { l.to = { hon: "", name: "", tail: "" }; l.greet = ""; l.close = ""; }
+  else applyParts(l, true);
+  l.font = DEF_FONT; l.size = DEF_SIZE; l.v = 2;
+  return true;
+}
 
 /* ---------------- التخزين ---------------- */
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function loadAll() {
   if (M.ready) return;
-  M.list = ((await db.getAll("letters").catch(() => [])) || []).sort((a, b) => b.updated - a.updated);
+  const all = ((await db.getAll("letters").catch(() => [])) || []);
+  for (const l of all) if (upgrade(l)) await db.put("letters", { ...l, plain: plainAll(l) }).catch(() => {});
+  M.list = all.filter((l) => !l.isTpl).sort((a, b) => b.updated - a.updated);
+  M.tpls = all.filter((l) => l.isTpl).sort((a, b) => b.updated - a.updated);
   M.learn = (await db.getMeta("ltrLearn", {})) || {};
   await loadFonts();
   M.ready = true;
 }
+const plainAll = (l) => [toLine(l.to), l.greet, plainOf(l.html || ""), l.close].filter(Boolean).join("\n");
 async function save(l) {
-  l.updated = Date.now(); l.plain = plainOf(l.html);
+  l.updated = Date.now(); l.plain = plainAll(l);
   await db.put("letters", l);
-  M.list = [l, ...M.list.filter((x) => x.id !== l.id)];
+  if (l.isTpl) M.tpls = [l, ...M.tpls.filter((x) => x.id !== l.id)];
+  else M.list = [l, ...M.list.filter((x) => x.id !== l.id)];
+}
+async function remove(l) {
+  await db.del("letters", l.id);
+  M.list = M.list.filter((x) => x.id !== l.id); M.tpls = M.tpls.filter((x) => x.id !== l.id);
 }
 function newLetter(o = {}) {
-  return { id: uid(), title: "", folder: UNCAT, key: "", html: STARTER, font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
+  return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
+}
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", src: "copy", ...o });
+
+/* ---------------- النماذج الجاهزة ---------------- */
+const BUILTIN = [
+  { id: "b-viol", name: "إشعار منشأة صحية بمخالفة", title: "إشعار بمخالفة", to: { hon: "المكرم", name: "مدير {اسم المنشأة}", tail: "المحترم" }, greet: GREETS[0], close: CLOSES[0],
+    html: `<p style="text-align:justify">إشارة إلى الجولة الرقابية التي نُفّذت على منشأتكم ({اسم المنشأة}) المرخصة برقم ({رقم الترخيص}) بتاريخ {التاريخ الهجري}، فقد رُصدت المخالفة الآتية: {وصف المخالفة}.</p><p style="text-align:justify">وحيث إن ذلك يُعدّ مخالفة لأحكام {النظام أو اللائحة}، فنأمل المبادرة إلى تصحيح الوضع خلال {المدة} من تاريخه، وتزويدنا بما يفيد ذلك.</p>` },
+  { id: "b-docs", name: "طلب تزويد بمستندات", title: "طلب تزويد بمستندات", to: { hon: "المكرم", name: "مدير {اسم المنشأة}", tail: "المحترم" }, greet: GREETS[0], close: CLOSES[2],
+    html: `<p style="text-align:justify">نأمل تزويدنا بالمستندات الآتية خلال {المدة} من تاريخه، وذلك لاستكمال الإجراءات النظامية:</p><ol><li>{المستند الأول}</li><li>{المستند الثاني}</li></ol>` },
+  { id: "b-refer", name: "إحالة محضر مخالفة", title: "إحالة محضر مخالفة", to: { hon: "سعادة", name: "مدير إدارة {اسم الإدارة}", tail: "المحترم" }, greet: GREETS[0], close: CLOSES[1],
+    html: `<p style="text-align:justify">نرفق لسعادتكم محضر المخالفة رقم ({رقم المحضر}) وتاريخ {التاريخ الهجري} المحرر على منشأة ({اسم المنشأة}) المرخصة برقم ({رقم الترخيص})، وذلك للاطلاع واتخاذ ما ترونه حياله وفق الأنظمة والتعليمات.</p>` },
+];
+
+/* ---------------- الخانات التي تُعبّأ ---------------- */
+const TOKEN = /\{([^{}\n]{2,40})\}/g;
+const FIELD_PICKS = ["اسم المنشأة", "رقم الترخيص", "نوع المنشأة", "المدينة", "التاريخ الهجري", "التاريخ الميلادي", "اسم الممارس", "رقم المحضر", "وصف المخالفة", "المدة"];
+const hijri = () => { try { return new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*هـ?$/, "") + "هـ"; } catch { return ""; } };
+const greg = () => { try { return new Date().toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" }) + "م"; } catch { return ""; } };
+function autoVal(name) {
+  if (/تاريخ.*هجري|^التاريخ$/.test(name)) return hijri();
+  if (/تاريخ.*ميلادي/.test(name)) return greg();
+  if (/^(?:اسم\s+)?(?:الموقع|الموقّع|المرسل)$/.test(name)) return M.cur?.sigName || "";
+  return "";
+}
+const FAC_MAP = [[/اسم\s+المنشأ/, "name"], [/ترخيص/, "lic"], [/نوع\s+المنشأ|النشاط/, "type"], [/المدينة|المحافظة/, "city"]];
+const tokensOf = (l) => [...new Set([l.title, toLine(l.to), l.greet, l.html, l.close, l.sigTitle, l.sigName].join("\n").match(TOKEN) || [])].map((t) => t.slice(1, -1));
+function fillTokens(l, vals) {
+  const rep = (s, h) => String(s || "").replace(TOKEN, (m, k) => (vals[k] ? (h ? escH(vals[k]) : vals[k]) : m));
+  l.title = rep(l.title); l.to = { ...l.to, name: rep(l.to?.name) }; l.greet = rep(l.greet); l.close = rep(l.close); l.html = rep(l.html, true);
+  l.sigTitle = rep(l.sigTitle); l.sigName = rep(l.sigName);
+}
+// نافذة تعبئة الخانات: التاريخ يُعبّأ تلقائياً، وبيانات المنشأة من المنشآت المحفوظة
+async function fillForm(l) {
+  const ks = tokensOf(l); if (!ks.length) return false;
+  const facs = ks.some((k) => FAC_MAP.some(([r]) => r.test(k))) ? ((await db.getMeta("facilities").catch(() => null)) || []) : [];
+  return new Promise((res) => {
+    const d = document.createElement("dialog"); d.className = "confirm-dialog ml-fill";
+    d.innerHTML = `<h3>تعبئة خانات الخطاب</h3>
+      ${facs.length ? `<label class="ml-fill-fac">من المنشآت المحفوظة<select><option value="">اختر المنشأة…</option>${facs.map((f, i) => `<option value="${i}">${escH(f.name || "ترخيص " + f.lic)}</option>`).join("")}</select></label>` : ""}
+      <div class="ml-fill-l">${ks.map((k) => `<label>${escH(k)}<input type="text" data-k="${escH(k)}" value="${escH(autoVal(k))}" autocomplete="off"></label>`).join("")}</div>
+      <p class="hint small">الخانات المتروكة فارغة تبقى في الخطاب بين قوسين {…} لتعبئتها لاحقاً.</p>
+      <div class="row"><button class="primary" data-v="1">تعبئة</button><button data-v="0">لاحقاً</button></div>`;
+    d.addEventListener("change", (e) => {
+      if (!e.target.matches(".ml-fill-fac select") || e.target.value === "") return;
+      const f = facs[+e.target.value];
+      d.querySelectorAll("[data-k]").forEach((i) => { const m = FAC_MAP.find(([r]) => r.test(i.dataset.k)); if (m && f[m[1]]) i.value = f[m[1]]; });
+    });
+    d.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]"); if (!b) return;
+      if (b.dataset.v === "1") { const v = {}; d.querySelectorAll("[data-k]").forEach((i) => { if (i.value.trim()) v[i.dataset.k] = i.value.trim(); }); fillTokens(l, v); }
+      d.close(); res(b.dataset.v === "1");
+    });
+    d.addEventListener("cancel", () => res(false)); d.addEventListener("close", () => d.remove());
+    document.body.appendChild(d); d.showModal(); d.querySelector("[data-k]")?.focus();
+  });
+}
+
+/* ---------------- نوافذ صغيرة: قائمة خيارات، وإدخال نص ---------------- */
+function sheet(title, items) {
+  return new Promise((res) => {
+    const d = document.createElement("dialog"); d.className = "ml-sheet";
+    d.innerHTML = `<h3></h3><div class="ml-sheet-l">${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.danger ? "danger" : ""}${it.on ? " on" : ""}">${it.ic ? C.ico(it.ic) : ""}<span></span></button>`).join("")}</div><button type="button" class="ml-sheet-x" data-i="-1">إلغاء</button>`;
+    d.querySelector("h3").textContent = title;
+    d.querySelectorAll(".ml-sheet-l span").forEach((s, i) => { s.textContent = items[i].t; });
+    d.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) { d.close(); res(+b.dataset.i >= 0 ? items[+b.dataset.i].v : null); } else if (e.target === d) { d.close(); res(null); } });
+    d.addEventListener("cancel", () => res(null)); d.addEventListener("close", () => d.remove());
+    document.body.appendChild(d); d.showModal();
+  });
+}
+function askText(title, val, ph = "") {
+  return new Promise((res) => {
+    const d = document.createElement("dialog"); d.className = "confirm-dialog";
+    d.innerHTML = `<h3></h3><input type="text" class="ml-ask"><div class="row"><button class="primary" data-v="1">حفظ</button><button data-v="0">إلغاء</button></div>`;
+    d.querySelector("h3").textContent = title; const i = d.querySelector("input"); i.value = val || ""; i.placeholder = ph;
+    d.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { d.close(); res(b.dataset.v === "1" ? i.value.trim() : null); } });
+    i.addEventListener("keydown", (e) => { if (e.key === "Enter") { d.close(); res(i.value.trim()); } });
+    d.addEventListener("cancel", () => res(null)); d.addEventListener("close", () => d.remove());
+    document.body.appendChild(d); d.showModal(); i.select();
+  });
 }
 
 /* ---------------- الواجهة: القائمة ---------------- */
 const fmtDate = (t) => { try { return new Date(t).toLocaleDateString("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "long", year: "numeric" }); } catch { return new Date(t).toISOString().slice(0, 10); } };
 const nW = (n, w) => (n === 1 ? w[0] : n === 2 ? w[1] : n >= 3 && n <= 10 ? `${n} ${w[2]}` : `${n} ${w[3]}`);
-function setTop(edit) {
-  $("#ml-up").hidden = !edit; $("#ml-ttl").hidden = !!edit;
-  $("#ml .qz-top").classList.toggle("in-ed", !!edit);
-  $("#ml-sub").textContent = edit ? "" : M.list.length ? nW(M.list.length, ["خطاب واحد", "خطابان", "خطابات", "خطاباً"]) : "";
+const KEBAB = `<svg class="sv" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>`;
+function setTop(view) {
+  M.view = view; const inner = view !== "list";
+  $("#ml-up").hidden = !inner; $("#ml-ttl").hidden = inner;
+  const mo = $("#ml-more"); if (mo) mo.hidden = view !== "edit";
+  $("#ml .qz-top").classList.toggle("in-ed", inner);
+  $("#ml-sub").textContent = inner ? "" : M.list.length ? nW(M.list.length, ["خطاب واحد", "خطابان", "خطابات", "خطاباً"]) : "";
 }
 function words(q) { return norm(q).split(" ").filter((w) => w.length > 1).map((w) => w.replace(/^(و?ال)(?=.{3})/, "").replace(/(?<=.{3})ه$/, "")); }
 function snippet(l, ws) {
-  const p = l.plain || (l.scan ? "خطاب محفوظ صورة، افتحه وفرّغه كتابة متى ما احتجت." : ""); if (!ws.length) return escH(p.replace(/\n/g, " ").slice(0, 120));
-  const np = norm(p.replace(/\n/g, " ")), i = Math.max(0, np.indexOf(ws.find((w) => np.includes(w)) || "") - 40);
-  let s = escH(p.replace(/\n/g, " ").slice(i, i + 150));
-  return (i ? "… " : "") + s;
+  const p = (l.plain || (l.scan ? "خطاب محفوظ بصيغة صورة، ويمكن تفريغه نصاً عند فتحه." : "")).replace(/\n/g, " ");
+  if (!ws.length) return escH(p.slice(0, 120));
+  const np = norm(p), i = Math.max(0, np.indexOf(ws.find((w) => np.includes(w)) || "") - 40);
+  return (i ? "… " : "") + escH(p.slice(i, i + 150));
 }
 function drawList() {
-  M.cur = null; setTop(false);
-  const ws = words(M.q);
+  M.cur = null; M.review = null; setTop("list");
+  const ws = words(M.q), ic = C.ico;
   const cnt = new Map(); M.list.forEach((l) => cnt.set(l.folder || UNCAT, (cnt.get(l.folder || UNCAT) || 0) + 1));
   const fl = [...cnt.keys()].sort((a, b) => (a === UNCAT) - (b === UNCAT) || (b === CIRC) - (a === CIRC) || cnt.get(b) - cnt.get(a) || a.localeCompare(b, "ar"));
   if (M.folder && !cnt.has(M.folder)) M.folder = "";
   const hits = M.list.filter((l) => (!M.folder || (l.folder || UNCAT) === M.folder) && (!ws.length || ws.every((w) => norm(`${l.title} ${l.folder} ${l.plain}`).includes(w))));
-  const ic = C.ico;
+  const nT = BUILTIN.length + M.tpls.length;
   $("#ml-body").innerHTML = `
     <div class="ml-new">
-      <label class="ml-act"><input type="file" id="ml-cam" accept="image/*" capture="environment" hidden><span class="ml-act-ic">${ic("camera")}</span><b>تصوير خطاب</b><small>يقرأ النص ويجهّزه للتعديل</small></label>
-      <label class="ml-act"><input type="file" id="ml-file" accept=".pdf,.docx,.txt,image/*,application/pdf" multiple hidden><span class="ml-act-ic">${ic("upload")}</span><b>رفع ملف</b><small>PDF أو Word أو صور</small></label>
-      <button type="button" class="ml-act" id="ml-blank"><span class="ml-act-ic">${ic("pen")}</span><b>خطاب جديد</b><small>صفحة فاضية بالترويسة</small></button>
+      <button type="button" class="ml-act" id="ml-blank"><span class="ml-act-ic">${ic("pen")}</span><b>خطاب جديد</b><small>بالجهة والتحية والختام جاهزة</small></button>
+      <button type="button" class="ml-act" id="ml-tpl"><span class="ml-act-ic">${ic("doc")}</span><b>من نموذج</b><small>${nW(nT, ["نموذج واحد", "نموذجان", "نماذج", "نموذجاً"])} بخانات تُعبّأ</small></button>
+      <label class="ml-act"><input type="file" id="ml-cam" accept="image/*" capture="environment" hidden><span class="ml-act-ic">${ic("camera")}</span><b>تصوير خطاب</b><small>قراءة النص وتجهيزه للتعديل</small></label>
+      <label class="ml-act"><input type="file" id="ml-file" accept=".pdf,.docx,.txt,image/*,application/pdf" multiple hidden><span class="ml-act-ic">${ic("upload")}</span><b>رفع ملفات</b><small>PDF أو Word أو صور، ملف أو أكثر</small></label>
     </div>
     <div id="ml-prog" class="ml-prog" hidden></div>
-    ${M.list.length ? `<input type="search" id="ml-q" class="chk-q ml-q" placeholder="ابحث في خطاباتك بالعنوان أو أي كلمة…" value="${escH(M.q)}" autocomplete="off">
+    ${M.list.length ? `<input type="search" id="ml-q" class="chk-q ml-q" placeholder="البحث في الخطابات بالعنوان أو بأي كلمة…" value="${escH(M.q)}" autocomplete="off">
     <div class="ml-folders">${[["", M.list.length, "كل الخطابات"], ...fl.map((f) => [f, cnt.get(f), f])].map(([f, n, t]) => `<button type="button" class="ml-chip${f === M.folder ? " on" : ""}" data-f="${escH(f)}">${f ? ic(f === CIRC ? "megaphone" : "folder") : ""}<span>${escH(t)}</span><small>${n}</small></button>`).join("")}</div>
     ${M.folder && M.folder !== UNCAT ? `<div class="ml-fbar"><span>${ic("folder")} ${escH(M.folder)}</span><button type="button" id="ml-ren" class="link-btn">تغيير اسم المجلد</button></div>` : ""}
-    <div class="ml-list">${hits.map((l) => `<button type="button" class="ml-card" data-id="${l.id}"><span class="ml-card-ic">${ic("mail")}</span><span class="ml-card-t"><b>${escH(l.title || "خطاب بدون عنوان")}</b><small>${ic("folder")}<span>${escH(l.folder || UNCAT)}</span><span class="ml-dot">·</span><span>${fmtDate(l.updated)}</span></small><span class="ml-snip">${snippet(l, ws)}</span></span></button>`).join("") || `<p class="hint">ما لقيت خطاب بهذي الكلمات${M.folder ? " في هذا المجلد" : ""}.</p>`}</div>
-    <p class="hint small ml-note">${ic("lock")} خطاباتك محفوظة في جهازك فقط، وتدخل في <button type="button" class="link-btn" id="ml-bk">النسخة الاحتياطية</button> للتطبيق.</p>`
-    : `<div class="ml-empty">${ic("mail")}<b>ما عندك خطابات للحين</b><p>صوّر خطاب ورقي أو ارفع ملف PDF أو Word، ويصير نموذج جاهز تعدّل عليه. وكل خطاب ينحفظ تلقائياً في مجلد الجهة اللي رايح لها.</p></div>`}`;
+    <div class="ml-list">${hits.map((l) => `<div class="ml-card" data-id="${l.id}"><button type="button" class="ml-card-main"><span class="ml-card-ic">${ic("mail")}</span><span class="ml-card-t"><b>${escH(l.title || "خطاب دون عنوان")}</b><small>${ic("folder")}<span>${escH(l.folder || UNCAT)}</span><span class="ml-dot">·</span><span>${fmtDate(l.updated)}</span></small><span class="ml-snip">${snippet(l, ws)}</span></span></button><button type="button" class="ml-kebab" data-more="${l.id}" aria-label="خيارات الخطاب">${KEBAB}</button></div>`).join("") || `<p class="hint">لا توجد خطابات تطابق هذه الكلمات${M.folder ? " في هذا المجلد" : ""}.</p>`}</div>
+    <p class="hint small ml-note">${ic("lock")} الخطابات محفوظة في هذا الجهاز فقط، وتُضمَّن في <button type="button" class="link-btn" id="ml-bk">النسخة الاحتياطية</button> للتطبيق. ولحذف خطاب أو نسخه أو حفظه نموذجاً اضغط زر الخيارات ⋮ بجانبه.</p>`
+    : `<div class="ml-empty">${ic("mail")}<b>لا توجد خطابات محفوظة بعد</b><p>ابدأ خطاباً جديداً أو من نموذج جاهز، أو صوّر خطاباً ورقياً، أو ارفع ملف PDF أو Word ليصبح قابلاً للتعديل. ويُحفظ كل خطاب تلقائياً في مجلد الجهة المرسل إليها.</p></div>`}`;
   if (M.q) { const q = $("#ml-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+// قائمة النماذج
+function drawTemplates() {
+  M.cur = null; setTop("tpl"); const ic = C.ico;
+  const card = (t, own) => `<div class="ml-card" data-tpl="${t.id}"><button type="button" class="ml-card-main"><span class="ml-card-ic ml-tpl-ic">${ic("doc")}</span><span class="ml-card-t"><b>${escH(t.name || t.title)}</b><small>${own ? `${ic("user")}<span>نموذج خاص</span>` : `${ic("star")}<span>نموذج جاهز</span>`}${tokensOf(t).length ? `<span class="ml-dot">·</span><span>${nW(tokensOf(t).length, ["خانة واحدة", "خانتان", "خانات", "خانة"])} للتعبئة</span>` : ""}</small><span class="ml-snip">${escH(plainOf(t.html).replace(/\n/g, " ").slice(0, 110))}</span></span></button>${own ? `<button type="button" class="ml-kebab" data-tmore="${t.id}" aria-label="خيارات النموذج">${KEBAB}</button>` : ""}</div>`;
+  $("#ml-body").innerHTML = `<p class="qz-lead ml-lead">اختر نموذجاً لإنشاء خطاب جديد منه. ولحفظ أي خطاب نموذجاً: افتحه ثم اضغط زر الخيارات ⋮ واختر «حفظ نموذجاً».</p>
+    ${M.tpls.length ? `<h4 class="ml-h">نماذجي</h4><div class="ml-list">${M.tpls.map((t) => card(t, true)).join("")}</div>` : ""}
+    <h4 class="ml-h">نماذج جاهزة</h4><div class="ml-list">${BUILTIN.map((t) => card(t, false)).join("")}</div>
+    <p class="hint small ml-note">الكلمات بين قوسين مثل {اسم المنشأة} خانات تُعبّأ عند إنشاء الخطاب، ويمكن إضافتها من زر «خانة» في أدوات التنسيق.</p>`;
+  $("#ml-body").scrollTop = 0;
+}
+async function fromTemplate(t) {
+  const l = copyOf(t, { title: t.title || t.name, src: "tpl" });
+  if (!t.isTpl) { l.sigTitle = localStorage.getItem("sigTitle") || ""; l.sigName = localStorage.getItem("author") || ""; l.folder = UNCAT; }
+  M.cur = l; await fillForm(l);
+  const d = detectFolder(l); if (l.folder === UNCAT) { l.folder = d.folder; l.key = d.key; l.auto = d.folder; }
+  await save(l); openEditor(l);
 }
 
 /* ---------------- الاستيراد ---------------- */
 function prog(msg) { const p = $("#ml-prog"); if (!p) return; p.hidden = !msg; p.innerHTML = msg ? `<span class="ml-spin"></span><span>${escH(msg)}</span>` : ""; }
+// ملف PDF نصي: الأسطر بترتيبها من اليمين، والفقرات من المسافات بين الأسطر وقِصَر السطر الأخير
+async function pdfLines(f, onP) {
+  const lib = await import("../vendor/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
+  const pdf = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
+  const out = [];
+  for (let p = 1; p <= Math.min(pdf.numPages, 12); p++) {
+    onP?.(`قراءة الصفحة ${p} من ${pdf.numPages}`);
+    const page = await pdf.getPage(p), tc = await page.getTextContent();
+    const rows = [];
+    for (const it of tc.items) {
+      const s = (it.str || "").normalize("NFKC").replace(/[‎‏‪-‮⁦-⁩]/g, ""); if (!s.trim()) continue;
+      const h = Math.abs(it.transform[3]) || it.height || 10, y = it.transform[5], x = it.transform[4], w = it.width || 0;
+      let r = rows.find((q) => Math.abs(q.y - y) < Math.max(2, h * 0.45));
+      if (!r) rows.push((r = { y, h, it: [] }));
+      r.it.push({ x, w, s }); r.h = Math.max(r.h, h);
+    }
+    rows.sort((a, b) => b.y - a.y);
+    if (!rows.length) continue;
+    for (const r of rows) { r.it.sort((a, b) => b.x - a.x); r.l = Math.min(...r.it.map((i) => i.x)); r.r = Math.max(...r.it.map((i) => i.x + i.w)); r.t = r.it.reduce((t, i, k) => { if (!k) return i.s; const pv = r.it[k - 1], gap = pv.x - (i.x + i.w); return t + (gap > r.h * 0.12 && !/\s$/.test(t) && !/^\s/.test(i.s) ? " " : "") + i.s; }, "").replace(/\s+/g, " ").trim(); }
+    const L = Math.min(...rows.map((r) => r.l)), R = Math.max(...rows.map((r) => r.r)), W = R - L || 1;
+    const gaps = rows.slice(1).map((r, i) => rows[i].y - r.y).filter((g) => g > 0).sort((a, b) => a - b);
+    const hs = rows.map((r) => r.h).sort((a, b) => a - b), hm = hs[hs.length >> 1] || 10;
+    const gap = gaps.find((g) => g >= hm * 0.9) || 14; // تباعد الأسطر داخل الفقرة: أصغر فاصل معقول
+    rows.forEach((r, i) => {
+      const ws = r.t.split(" ").map((t) => ({ t, low: false }));
+      const centered = r.l - L > W * 0.18 && R - r.r > W * 0.18;
+      ws.br = centered; ws.end = r.l - L > W * 0.25; // سطر قصير ينتهي قبل الحافة اليسرى = آخر الفقرة
+      if (i && rows[i - 1].y - r.y > gap * 1.35) out.push([]);
+      out.push(ws);
+    });
+    out.push([]);
+  }
+  return out;
+}
+// تكبير الصور الصغيرة يحسّن القراءة الضوئية
+async function upscale(src) {
+  const bmp = src instanceof HTMLCanvasElement ? src : await createImageBitmap(src);
+  if (bmp.width >= 1000) return bmp instanceof HTMLCanvasElement ? bmp : (() => { const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); return c; })();
+  const k = Math.min(1.6, 1400 / bmp.width), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+async function ocrLines(src, onP) { const ocr = await import("./ocr.js"); return ocr.ocrCanvasLines(await ocr.prepareImage(await upscale(src), 2600), onP); }
 async function readFile(f, onP) {
   const n = f.name.toLowerCase();
-  if (f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/.test(n)) {
-    const ocr = await import("./ocr.js");
-    return { lines: await ocr.ocrCanvasLines(await ocr.prepareImage(f), onP), src: "ocr" };
-  }
+  if (f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/.test(n)) return { lines: await ocrLines(f, onP), src: "ocr" };
   if (n.endsWith(".docx")) {
     if (!window.mammoth) await new Promise((res, rej) => { const s = document.createElement("script"); s.src = new URL("../vendor/mammoth.browser.min.js", import.meta.url).href; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-    const r = await window.mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() });
+    const r = await window.mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, { ignoreEmptyParagraphs: false });
     return { html: clean(r.value), src: "docx" };
   }
   if (n.endsWith(".pdf")) {
-    let text = ""; try { text = await fileToText(f, onP); } catch {}
-    if (text.replace(/\s/g, "").length > 60 && arabicRatio(text) > 0.3 && !looksGarbled(text)) return { lines: textLines(text), src: "pdf", flat: true };
+    let lines = []; try { lines = await pdfLines(f, onP); } catch {}
+    const text = lines.map((l) => l.map((w) => w.t).join(" ")).join("\n");
+    if (text.replace(/\s/g, "").length > 60 && arabicRatio(text) > 0.3 && !looksGarbled(text)) return { lines, src: "pdf" };
     // ملف مصوّر: قراءة ضوئية صفحة صفحة
     const ocr = await import("./ocr.js");
-    const { canvases } = await ocr.pdfPagesToCanvases(f, { maxPages: 6, onProgress: onP });
-    const lines = [];
-    for (let i = 0; i < canvases.length; i++) lines.push(...(await ocr.ocrCanvasLines(await ocr.prepareImage(canvases[i]), (m) => onP(`صفحة ${i + 1} من ${canvases.length}: ${m}`))), []);
-    return { lines, src: "ocr" };
+    const { canvases } = await ocr.pdfPagesToCanvases(f, { maxPages: 6, scale: 2.6, onProgress: onP });
+    const out = [];
+    for (let i = 0; i < canvases.length; i++) out.push(...(await ocrLines(canvases[i], (m) => onP(`الصفحة ${i + 1} من ${canvases.length}: ${m}`))), []);
+    return { lines: out, src: "ocr" };
   }
-  if (n.endsWith(".doc")) throw new Error("صيغة .doc القديمة غير مدعومة، احفظ الملف بصيغة .docx");
+  if (n.endsWith(".doc")) throw new Error("صيغة .doc القديمة غير مدعومة، يُرجى حفظ الملف بصيغة .docx");
   return { lines: textLines(await f.text()), src: "txt" };
 }
 async function importFiles(files) {
   files = [...files]; if (!files.length) return;
   const imgs = files.filter((f) => f.type.startsWith("image/"));
-  let groups = files.map((f) => [f]);
-  let asImage = false;
+  let groups = files.map((f) => [f]), asImage = false;
   if (imgs.length === files.length) {
-    const tr = await C.askConfirm("تبي أفرّغ كلام الخطاب كتابة في القالب الجاهز عشان تقدر تعدّل عليه؟", { title: "تفريغ الخطاب", ok: "إيه، فرّغه كتابة", no: "لا، احفظه صورة" });
+    const tr = await C.askConfirm("هل تريد تفريغ نص الخطاب كتابةً في القالب ليصبح قابلاً للتعديل؟", { title: "تفريغ الخطاب", ok: "نعم، تفريغه نصاً", no: "حفظه صورة" });
     if (tr === null) return;
     asImage = !tr;
   }
   if (imgs.length > 1 && imgs.length === files.length) {
-    const one = await C.askConfirm(`اخترت ${imgs.length} صور. هل هي صفحات خطاب واحد؟`, { ok: "خطاب واحد", no: "كل صورة خطاب" });
+    const one = await C.askConfirm(`اخترت ${imgs.length} صور. هل هي صفحات خطاب واحد؟`, { ok: "خطاب واحد", no: "كل صورة خطاب مستقل" });
     if (one === null) return;
     if (one) groups = [imgs];
   }
   if (asImage) {
     const made = [];
     for (const g of groups) {
-      prog("تجهيز الصورة...");
+      prog("جارٍ تجهيز الصورة…");
       const pics = []; for (const f of g) { try { pics.push(await toJpeg(f)); } catch {} }
       if (!pics.length) continue;
-      const l = newLetter({ title: "خطاب مصوّر " + fmtDate(Date.now()), html: "", scan: pics, src: "scan" });
+      const l = newLetter({ title: "خطاب مصوّر " + fmtDate(Date.now()), html: "", scan: pics, src: "scan", to: { hon: "", name: "", tail: "" }, greet: "", close: "" });
       await save(l); made.push(l);
     }
     prog("");
     if (made.length === 1) return openEditor(made[0]);
-    M.folder = ""; M.q = ""; drawList(); if (made.length) C.toast(`تم حفظ ${made.length} خطابات مصوّرة`); return;
+    M.folder = ""; M.q = ""; drawList(); if (made.length) C.toast(`حُفظت ${made.length} خطابات مصوّرة.`); return;
   }
   const made = [];
   for (let gi = 0; gi < groups.length; gi++) {
     const g = groups[gi], tag = groups.length > 1 ? `الخطاب ${gi + 1} من ${groups.length}: ` : "";
     try {
-      let lines = [], html = "", src = "", flat = false;
+      let lines = [], html = "", src = "";
       for (let pi = 0; pi < g.length; pi++) {
         const r = await readFile(g[pi], (m) => prog(tag + (g.length > 1 ? `الصفحة ${pi + 1}: ` : "") + m));
-        src = r.src; if (r.html) html += r.html; else { lines.push(...r.lines, []); if (r.flat) flat = true; }
+        src = r.src; if (r.html) html += r.html; else lines.push(...r.lines, []);
       }
-      if (lines.length) html += linesHtml(lines, !flat);
-      if (!plainOf(html).trim()) { C.toast(`ما قدرت أقرأ نص من «${g[0].name}»، جرّب صورة أوضح`, 4000); continue; }
-      const plain = plainOf(html), d = detectFolder(plain);
-      const l = newLetter({ title: guessTitle(plain), folder: d.folder, key: d.key, html, src, auto: d.folder });
-      await save(l); made.push(l);
-    } catch (e) { C.toast(`تعذّر فتح «${g[0].name}»، ${e.message}`, 4500); }
+      if (lines.length) html += linesHtml(lines);
+      if (!plainOf(html).trim()) { C.toast(`تعذّرت قراءة نص من «${g[0].name}»، يُرجى استخدام صورة أوضح.`, 4000); continue; }
+      const l = applyParts(newLetter({ html, src, file: g.map((f) => f.name).join("، ") }), true);
+      l.sigTitle = l.sigTitle || ""; l.title = guessTitle(l);
+      const d = detectFolder(l); l.folder = d.folder; l.key = d.key; l.auto = d.folder;
+      made.push(l);
+    } catch (e) { C.toast(`تعذّر فتح «${g[0].name}»: ${e.message}`, 4500); }
   }
   prog("");
   if (!made.length) return;
-  if (made.length === 1) return openEditor(made[0]);
-  const fs = [...new Set(made.map((l) => l.folder))];
+  if (made.length === 1) { await save(made[0]); return openEditor(made[0]); }
+  drawReview(made);
+}
+// شاشة مراجعة الرفع الجماعي: العنوان والمجلد لكل خطاب قبل الحفظ
+function drawReview(list) {
+  M.review = list; M.cur = null; setTop("review"); const ic = C.ico;
+  const fs = [...new Set([CIRC, ...folders(), ...list.map((l) => l.folder)])].filter((f) => f && f !== UNCAT);
+  $("#ml-body").innerHTML = `<p class="qz-lead ml-lead">قُرئ ${nW(list.length, ["خطاب واحد", "خطابان", "خطابات", "خطاباً"])}. راجع العنوان والمجلد لكل خطاب، ثم اضغط «حفظ».</p>
+    <datalist id="ml-rfl">${fs.map((f) => `<option value="${escH(f)}">`).join("")}</datalist>
+    <div class="ml-rev">${list.map((l, i) => `<div class="ml-rv" data-i="${i}">
+      <label class="ml-rv-ck"><input type="checkbox" checked data-r="on"><span>${ic("mail")} ${escH(l.file || "")}</span></label>
+      <label>العنوان<input type="text" data-r="title" value="${escH(l.title)}" autocomplete="off"></label>
+      <label>المجلد<input type="text" data-r="folder" list="ml-rfl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"></label>
+      ${l.to?.name ? `<p class="ml-rv-to"><b>المرسل إليه:</b> ${escH(toLine(l.to))}</p>` : `<p class="ml-rv-to muted">لم يُعثر على سطر المخاطَب.</p>`}
+      <p class="ml-snip">${escH(plainOf(l.html).replace(/\n/g, " ").slice(0, 160))}</p>
+      ${l.html.includes("ml-un") ? `<p class="ml-rv-warn">${ic("alert")} قراءة ضوئية: فيه كلمات مظللة تحتاج مراجعة بعد الحفظ.</p>` : ""}
+    </div>`).join("")}</div>
+    <div class="ml-rev-acts"><button type="button" id="ml-rsave" class="primary">حفظ الخطابات المحددة (${list.length})</button><button type="button" id="ml-rcancel">إلغاء</button></div>`;
+  $("#ml-body").scrollTop = 0;
+}
+async function saveReview() {
+  const box = $("#ml-body"), list = M.review || []; let n = 0;
+  for (const el of box.querySelectorAll(".ml-rv")) {
+    const l = list[+el.dataset.i]; if (!el.querySelector('[data-r="on"]').checked) continue;
+    l.title = el.querySelector('[data-r="title"]').value.trim() || l.title;
+    const f = el.querySelector('[data-r="folder"]').value.trim() || UNCAT;
+    if (f !== l.folder && l.key) M.learn[l.key] = f;
+    l.folder = f; await save(l); n++;
+  }
+  await db.setMeta("ltrLearn", M.learn);
   M.folder = ""; M.q = ""; drawList();
-  C.toast(`تمت إضافة ${made.length} خطابات، ووُزّعت على ${fs.length === 1 ? "مجلد واحد" : fs.length === 2 ? "مجلدين" : fs.length + " مجلدات"}`, 4000);
+  C.toast(n ? `حُفظ ${nW(n, ["خطاب واحد", "خطابان", "خطابات", "خطاباً"])}.` : "لم يُحفظ أي خطاب.", 3500);
 }
 
 // صورة الخطاب محفوظة بحجم معقول (JPEG)
@@ -305,24 +557,24 @@ async function toJpeg(src) {
 const safePic = (u) => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(String(u || "")) ? u : "");
 // تفريغ خطاب محفوظ صورة إلى نص قابل للتعديل على القالب
 async function transcribe(l) {
-  const ocr = await import("./ocr.js"), lines = [];
+  const lines = [];
   for (let i = 0; i < l.scan.length; i++) {
     const img = new Image(); img.src = l.scan[i]; await img.decode();
     const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
-    lines.push(...(await ocr.ocrCanvasLines(await ocr.prepareImage(c), (m) => { const b = $("#ml-tr"); if (b) b.textContent = (l.scan.length > 1 ? `الصفحة ${i + 1}: ` : "") + m; })), []);
+    lines.push(...(await ocrLines(c, (m) => { const b = $("#ml-tr"); if (b) b.textContent = (l.scan.length > 1 ? `الصفحة ${i + 1}: ` : "") + m; })), []);
   }
-  const html = linesHtml(lines); if (!plainOf(html).trim()) { C.toast("ما قدرت أقرأ نص واضح من الصورة", 4000); return openEditor(l); }
-  const plain = plainOf(html), d = detectFolder(plain);
+  const html = linesHtml(lines); if (!plainOf(html).trim()) { C.toast("تعذّرت قراءة نص واضح من الصورة.", 4000); return openEditor(l); }
   l.html = html; l.photo = l.scan; delete l.scan; l.src = "ocr";
-  if (/^خطاب مصوّر/.test(l.title)) l.title = guessTitle(plain);
-  if (l.folder === UNCAT) { l.folder = d.folder; l.key = d.key; }
-  await save(l); openEditor(l); C.toast("تم التفريغ، راجع الكلمات المظللة");
+  applyParts(l, true);
+  if (/^خطاب مصوّر/.test(l.title)) l.title = guessTitle(l);
+  if (l.folder === UNCAT) { const d = detectFolder(l); l.folder = d.folder; l.key = d.key; }
+  await save(l); openEditor(l); C.toast("اكتمل التفريغ، يُرجى مراجعة الكلمات المظللة.");
 }
 
 /* ---------------- المحرر ---------------- */
 const SVG = (d) => `<svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TB = [
-  ["bold", '<b class="ml-g">غ</b>', "عريض"], ["italic", '<i class="ml-g">م</i>', "مائل"], ["underline", '<u class="ml-g">ت</u>', "تسطير"],
+  ["bold", '<b class="ml-g ml-lat">B</b>', "عريض"], ["italic", '<i class="ml-g ml-lat">I</i>', "مائل"], ["underline", '<u class="ml-g ml-lat">U</u>', "تسطير"],
   ["|"],
   ["justifyRight", SVG('<path d="M4 6h16M9 10h11M4 14h16M9 18h11"/>'), "محاذاة لليمين"], ["justifyCenter", SVG('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'), "توسيط"],
   ["justifyLeft", SVG('<path d="M4 6h16M4 10h11M4 14h16M4 18h11"/>'), "محاذاة لليسار"], ["justifyFull", SVG('<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'), "ضبط"],
@@ -332,45 +584,62 @@ const TB = [
   ["table", SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>'), "إدراج جدول"],
   ["|"],
   ["undo", SVG('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'), "تراجع"], ["redo", SVG('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>'), "إعادة"],
+  ["|"],
+  ["field", `<span class="ml-tbt">${SVG('<path d="M8 4c-2 0-2 2-2 4s-2 4-2 4 2 0 2 4 0 4 2 4M16 4c2 0 2 2 2 4s2 4 2 4-2 0-2 4 0 4-2 4"/>')}خانة</span>`, "إدراج خانة تُعبّأ"],
+  ["article", `<span class="ml-tbt">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h6M8 11h6"/>')}مادة نظامية</span>`, "إدراج مادة نظامية"],
 ];
+const optsHtml = (arr, v, none) => `${none ? `<option value=""${!v ? " selected" : ""}>${none}</option>` : ""}${[...new Set([...(v ? [v] : []), ...arr])].map((x) => `<option${x === v ? " selected" : ""}>${escH(x)}</option>`).join("")}`;
 function edHtml(l) {
-  const fo = allFonts(), fs = folders().filter((f) => f !== UNCAT);
+  const fo = allFonts(), fs = folders().filter((f) => f !== UNCAT), to = l.to || DEF_TO(), ic = C.ico;
+  const rs = recipients(l.id); M.recips = rs;
+  const nTok = tokensOf(l).length;
   return `<div class="ml-ed">
     <div class="ml-meta">
-      ${(() => { const rs = recipients(l.id); M.recips = rs; return rs.length && !l.scan ? `<label>المرسل إليه (من الجهات اللي أرسلت لها سابقاً)<select id="ml-to"><option value="">اختر الجهة…</option>${[...new Set(rs.map((r) => r.folder))].map((f) => `<optgroup label="${escH(f)}">${rs.map((r, i) => (r.folder === f ? `<option value="${i}">${escH(r.line)}</option>` : "")).join("")}</optgroup>`).join("")}</select></label>` : ""; })()}
-      <label>عنوان الخطاب<input id="ml-title" type="text" value="${escH(l.title)}" placeholder="مثال: طلب تزويدنا بتقرير الجولة" autocomplete="off"></label>
+      <label>عنوان الخطاب (الموضوع)<input id="ml-title" type="text" value="${escH(l.title)}" placeholder="مثال: طلب تزويد بتقرير الجولة" autocomplete="off"></label>
       <label>المجلد (الجهة المرسل إليها)<input id="ml-folder" type="text" list="ml-fl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"><datalist id="ml-fl">${[CIRC, ...fs.filter((f) => f !== CIRC)].map((f) => `<option value="${escH(f)}">`).join("")}</datalist></label>
+      ${rs.length && !l.scan ? `<label>اختيار المرسل إليه من الجهات السابقة<select id="ml-to"><option value="">اختر الجهة…</option>${[...new Set(rs.map((r) => r.folder))].map((f) => `<optgroup label="${escH(f)}">${rs.map((r, i) => (r.folder === f ? `<option value="${i}">${escH(r.line)}</option>` : "")).join("")}</optgroup>`).join("")}</select></label>` : ""}
     </div>
-    ${l.scan ? `<div class="ml-trbox"><span>هذا الخطاب محفوظ صورة. تبي تعدّل عليه؟ أفرّغه لك كتابة في القالب الجاهز.</span><button type="button" id="ml-tr" class="primary">📝 فرّغه كتابة للتعديل</button></div>` : ""}
+    ${l.scan ? `<div class="ml-trbox"><span>هذا الخطاب محفوظ بصيغة صورة. ولتعديله يمكن تفريغ نصه كتابةً في القالب.</span><button type="button" id="ml-tr" class="primary">📝 تفريغ النص للتعديل</button></div>` : ""}
+    ${nTok && !l.scan ? `<div class="ml-fbox" id="ml-fbox"><span>${ic("pen")} في الخطاب ${nW(nTok, ["خانة واحدة", "خانتان", "خانات", "خانة"])} للتعبئة.</span><button type="button" id="ml-fill" class="primary">تعبئة الخانات</button></div>` : ""}
     <div class="ml-tb no-ico" role="toolbar" aria-label="أدوات التنسيق"${l.scan ? " hidden" : ""}>
-      <select id="ml-font" aria-label="الخط">${fo.map(([v, t]) => `<option value="${escH(v)}" style="font-family:${escH(v)}"${v === l.font ? " selected" : ""}>${escH(t)}</option>`).join("")}<option value="+">+ تحميل خط من جهازك…</option></select>
+      <select id="ml-font" aria-label="نوع الخط">${fo.map(([v, t]) => `<option value="${escH(v)}" style="font-family:${escH(v)}"${v === l.font ? " selected" : ""}>${escH(t)}</option>`).join("")}<option value="+">+ إضافة خط من الجهاز…</option></select>
       <select id="ml-size" aria-label="حجم الخط">${SIZES.map((s) => `<option value="${s}"${s === l.size ? " selected" : ""}>${s}</option>`).join("")}</select>
-      <label class="ml-color" title="لون الخط"><span class="ml-g" style="border-bottom:3px solid #c0392b">أ</span><input type="color" id="ml-color" value="#1d4f91" aria-label="لون الخط"></label>
-      ${TB.map(([c, h, t]) => (c === "|" ? '<span class="ml-sep"></span>' : `<button type="button" data-c="${c}" title="${t}" aria-label="${t}">${h}</button>`)).join("")}
+      <label class="ml-color" title="لون الخط"><span class="ml-g ml-lat" style="border-bottom:3px solid #c0392b">A</span><input type="color" id="ml-color" value="#1d4f91" aria-label="لون الخط"></label>
+      ${TB.map(([c, h, t]) => (c === "|" ? '<span class="ml-sep"></span>' : `<button type="button" data-c="${c}" title="${t}" aria-label="${t}"${c === "field" || c === "article" ? ' class="ml-tbw"' : ""}>${h}</button>`)).join("")}
       <input type="file" id="ml-fontfile" accept=".ttf,.otf,.woff,.woff2,font/*" hidden>
     </div>
-    ${l.html.includes("ml-un") ? `<p class="ml-unsure" id="ml-unsure"><span>الكلمات المظللة بالأصفر قد تكون قراءتها غير دقيقة، راجعها وصححها.</span><button type="button" class="link-btn" id="ml-unclear">إزالة التظليل</button></p>` : ""}
-    <div class="ml-paper-wrap"><div class="ml-paper">
-      ${l.scan ? `<div class="ml-scan">${l.scan.map((u) => `<img src="${escH(safePic(u))}" alt="صورة الخطاب">`).join("")}</div>` : `<div id="ml-doc" class="ml-doc" contenteditable="true" dir="rtl" spellcheck="true" style="font-family:${escH(l.font)};font-size:${l.size}px">${l.html}</div>`}
-      <div class="ml-sig"><div class="sig-title">${escH(l.sigTitle) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${escH(l.sigName) || "&nbsp;"}</div></div>
+    ${l.html.includes("ml-un") ? `<p class="ml-unsure" id="ml-unsure"><span>الكلمات المظللة بالأصفر قد تكون قراءتها غير دقيقة، يُرجى مراجعتها وتصحيحها.</span><button type="button" class="link-btn" id="ml-unclear">إزالة التظليل</button></p>` : ""}
+    <div class="ml-paper-wrap"><div class="ml-paper" style="font-family:${escH(l.font)}">
+      ${l.scan ? `<div class="ml-scan">${l.scan.map((u) => `<img src="${escH(safePic(u))}" alt="صورة الخطاب">`).join("")}</div>` : `
+      <div class="ml-to ml-fix">
+        <select id="ml-hon" aria-label="لقب المخاطَب">${optsHtml(HONS, to.hon, "دون لقب")}</select>
+        <textarea id="ml-toname" rows="1" placeholder="المرسل إليه: الجهة أو المنصب" aria-label="المرسل إليه">${escH(to.name)}</textarea>
+        <select id="ml-tail" aria-label="ما بعد اسم المخاطَب">${optsHtml(TAILS, to.tail, "دون")}</select>
+      </div>
+      <div class="ml-line ml-fix"><input id="ml-greet" type="text" value="${escH(l.greet)}" placeholder="التحية (اختيارية)" aria-label="التحية"><button type="button" class="ml-lopt" data-opt="greet" aria-label="خيارات التحية">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>
+      <div id="ml-doc" class="ml-doc" contenteditable="true" dir="rtl" spellcheck="true" data-ph="نص الخطاب…" style="font-size:${l.size}pt">${l.html}</div>
+      <div class="ml-line ml-fix"><input id="ml-closing" type="text" value="${escH(l.close)}" placeholder="الختام (اختياري)" aria-label="الختام"><button type="button" class="ml-lopt" data-opt="close" aria-label="خيارات الختام">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>`}
+      <div class="ml-sig ml-fix ml-sig-ed"><input id="ml-sigt" type="text" value="${escH(l.sigTitle)}" placeholder="الصفة" aria-label="الصفة" autocomplete="off"><div class="sig-space"></div><input id="ml-sign" type="text" value="${escH(l.sigName)}" placeholder="الاسم" aria-label="الاسم" autocomplete="name"></div>
     </div></div>
-    <div class="fd-sign-in ml-sign-in"><label>الصفة<input id="ml-sigt" type="text" value="${escH(l.sigTitle)}" placeholder="مثال: مدير إدارة الالتزام" autocomplete="off"></label><label>الاسم<input id="ml-sign" type="text" value="${escH(l.sigName)}" placeholder="اسم من يوقّع الخطاب" autocomplete="name"></label></div>
     <div class="ml-acts">
       <button type="button" id="ml-view" class="primary ml-view">👁️ معاينة الخطاب</button>
       <button type="button" id="ml-share">📤 إرسال إلى</button><button type="button" id="ml-print">🖨️ طباعة</button><button type="button" id="ml-pdf">📄 PDF</button><button type="button" id="ml-word">📝 Word</button>
+      <button type="button" id="ml-astpl">💾 حفظ نموذجاً</button><button type="button" id="ml-dup">📋 نسخة من الخطاب</button>
       <button type="button" id="ml-del" class="ml-del">🗑️ حذف الخطاب</button>
     </div>
-    <p class="hint small ml-saved" id="ml-saved">${l.src === "new" ? "" : "يُحفظ تلقائياً أول بأول."}</p>
+    <p class="hint small ml-saved" id="ml-saved">يُحفظ الخطاب تلقائياً أثناء الكتابة.</p>
   </div>`;
 }
+function grow(t) { if (!t) return; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
 function openEditor(l) {
-  M.cur = l; setTop(true);
+  M.cur = l; setTop("edit");
   $("#ml-body").innerHTML = edHtml(l);
   $("#ml-body").scrollTop = 0; $("#ml").scrollTop = 0;
   const top = $("#ml .qz-top"); $("#ml").style.setProperty("--ml-top", (top?.offsetHeight || 60) + "px");
+  grow($("#ml-toname"));
   if (!l.title && l.src === "new") setTimeout(() => $("#ml-title")?.focus(), 50);
 }
-function queueSave(msg = "تم الحفظ") {
+function queueSave(msg = "حُفظ") {
   const l = M.cur; if (!l) return;
   clearTimeout(M.saveT);
   M.saveT = setTimeout(async () => { await save(l); const s = $("#ml-saved"); if (s) s.textContent = `${msg} ✓`; }, 450);
@@ -379,7 +648,9 @@ function syncDoc() { const d = $("#ml-doc"); if (d && M.cur) { M.cur.html = d.in
 function keepRange() { const s = getSelection(), d = $("#ml-doc"); if (s.rangeCount && d && d.contains(s.anchorNode)) M.range = s.getRangeAt(0).cloneRange(); }
 function useRange() { const d = $("#ml-doc"); if (!d) return null; d.focus({ preventScroll: true }); const s = getSelection(); if (M.range && d.contains(M.range.startContainer)) { s.removeAllRanges(); s.addRange(M.range); } return s.rangeCount ? s.getRangeAt(0) : null; }
 const hasSel = (r) => r && !r.collapsed && $("#ml-doc").contains(r.commonAncestorContainer);
-function cmd(c) {
+async function cmd(c) {
+  if (c === "field") return insertField();
+  if (c === "article") return insertArticle();
   useRange();
   if (c === "table") {
     const row = (tag) => `<tr>${`<${tag}><br></${tag}>`.repeat(3)}</tr>`;
@@ -387,79 +658,183 @@ function cmd(c) {
   } else { document.execCommand("styleWithCSS", false, /^(bold|italic|underline)$/.test(c) ? false : true); document.execCommand(c, false, null); }
   keepRange(); syncDoc();
 }
+async function insertField() {
+  const items = [...FIELD_PICKS.map((f) => ({ v: f, t: f })), { v: "+", t: "اسم آخر…", ic: "pen" }];
+  let f = await sheet("إدراج خانة تُعبّأ لاحقاً", items); if (!f) return;
+  if (f === "+") { f = await askText("اسم الخانة", "", "مثال: رقم السجل التجاري"); if (!f) return; }
+  f = f.replace(/[{}]/g, "").trim().slice(0, 40); if (!f) return;
+  useRange(); document.execCommand("insertText", false, `{${f}}`); keepRange(); syncDoc();
+  refreshFillBox();
+}
+function refreshFillBox() {
+  const l = M.cur; if (!l) return; const n = tokensOf(l).length, b = $("#ml-fbox");
+  if (!n) { b?.remove(); return; }
+  const html = `<span>${C.ico("pen")} في الخطاب ${nW(n, ["خانة واحدة", "خانتان", "خانات", "خانة"])} للتعبئة.</span><button type="button" id="ml-fill" class="primary">تعبئة الخانات</button>`;
+  if (b) b.innerHTML = html; else $(".ml-tb")?.insertAdjacentHTML("beforebegin", `<div class="ml-fbox" id="ml-fbox">${html}</div>`);
+}
+// إدراج مادة نظامية: بحث في المكتبة ثم إدراج النص مع اسم النظام ورقم المادة
+function insertArticle() {
+  if (!C.findArts) return C.toast("المكتبة غير متاحة حالياً.");
+  keepRange();
+  const d = document.createElement("dialog"); d.className = "confirm-dialog ml-artd";
+  d.innerHTML = `<h3>إدراج مادة نظامية</h3><input type="search" class="ml-ask" placeholder="اكتب موضوع المادة أو رقمها، مثال: ترخيص المؤسسة الصحية" autocomplete="off"><div class="ml-arts"><p class="hint small">تظهر النتائج أثناء الكتابة.</p></div>
+    <label class="ml-art-mode"><input type="checkbox" checked> صياغة «نصّت المادة (…) من … على أن» قبل النص</label><div class="row"><button data-v="0">إغلاق</button></div>`;
+  const inp = d.querySelector("input[type=search]"), box = d.querySelector(".ml-arts"); let res = [], t = 0;
+  const run = () => {
+    const q = inp.value.trim(); if (q.length < 2) { box.innerHTML = `<p class="hint small">تظهر النتائج أثناء الكتابة.</p>`; return; }
+    res = C.findArts(q) || [];
+    box.innerHTML = res.length ? res.map((a, i) => `<button type="button" class="ml-art" data-i="${i}"><b>${escH(a.ref)} · ${escH(a.doc)}</b><span>${escH(a.text.replace(/\s+/g, " ").slice(0, 180))}${a.text.length > 180 ? "…" : ""}</span></button>`).join("") : `<p class="hint small">لا توجد نتائج، جرّب كلمات أخرى.</p>`;
+  };
+  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 220); });
+  d.addEventListener("click", (e) => {
+    if (e.target.closest("button[data-v]")) return d.close();
+    const b = e.target.closest(".ml-art"); if (!b) return;
+    const a = res[+b.dataset.i], intro = d.querySelector(".ml-art-mode input").checked;
+    const txt = escH(a.text.trim()).replace(/\n+/g, "<br>");
+    const html = intro ? `<p class="ml-art" style="text-align:justify">${a.page ? `وحيث ورد في ${escH(a.ref)} من ${escH(a.doc)} ما نصه:` : `وحيث نصّت ${escH(a.ref)} من ${escH(a.doc)} على أن:`} «${txt}».</p>` : `<p class="ml-art" style="text-align:justify"><b>${escH(a.ref)} من ${escH(a.doc)}:</b> ${txt}</p>`;
+    d.close(); const r = useRange(), doc = $("#ml-doc");
+    let blk = r?.startContainer; while (blk && blk.parentNode !== doc) blk = blk.parentNode;
+    const tpl = document.createElement("template"); tpl.innerHTML = html; const p = tpl.content.firstElementChild;
+    if (blk && blk.nodeType === 1 && blk.textContent.trim()) blk.after(p);
+    else if (blk && blk.nodeType === 1) blk.replaceWith(p); else doc.append(p);
+    if (!p.nextElementSibling) p.after(Object.assign(document.createElement("p"), { innerHTML: "<br>" }));
+    const s = getSelection(), rr = document.createRange(); rr.selectNodeContents(p.nextElementSibling); rr.collapse(true); s.removeAllRanges(); s.addRange(rr);
+    keepRange(); syncDoc();
+    C.toast(`أُدرجت ${a.ref} في الخطاب.`);
+  });
+  d.addEventListener("close", () => d.remove());
+  document.body.appendChild(d); d.showModal(); inp.focus();
+}
 function setFont(v) {
   const r = useRange();
   if (hasSel(r)) { document.execCommand("styleWithCSS", false, true); document.execCommand("fontName", false, v); syncDoc(); }
-  else { M.cur.font = v; $("#ml-doc").style.fontFamily = v; queueSave(); C.toast("تم تغيير خط الخطاب كامل، ولتغيير جزء حدده أولاً"); }
+  else { M.cur.font = v; $(".ml-paper").style.fontFamily = v; queueSave(); C.toast("غُيّر خط الخطاب كاملاً، ولتغيير جزء منه حدّده أولاً."); }
 }
-function setSize(px) {
+function setSize(pt) {
   const r = useRange(), d = $("#ml-doc");
   if (hasSel(r)) {
     document.execCommand("styleWithCSS", false, false); document.execCommand("fontSize", false, "7");
-    d.querySelectorAll('font[size="7"]').forEach((f) => { const s = document.createElement("span"); s.style.fontSize = px + "px"; s.append(...f.childNodes); f.replaceWith(s); });
-    d.querySelectorAll("span").forEach((s) => { if (s.style.fontSize === "xxx-large" || s.style.fontSize === "-webkit-xxx-large") s.style.fontSize = px + "px"; });
+    d.querySelectorAll('font[size="7"]').forEach((f) => { const s = document.createElement("span"); s.style.fontSize = pt + "pt"; s.append(...f.childNodes); f.replaceWith(s); });
+    d.querySelectorAll("span").forEach((s) => { if (s.style.fontSize === "xxx-large" || s.style.fontSize === "-webkit-xxx-large") s.style.fontSize = pt + "pt"; });
     syncDoc();
-  } else { M.cur.size = px; d.style.fontSize = px + "px"; queueSave(); C.toast("تم تغيير حجم خط الخطاب كامل، ولتغيير جزء حدده أولاً"); }
+  } else { M.cur.size = pt; d.style.fontSize = pt + "pt"; queueSave(); C.toast("غُيّر حجم خط نص الخطاب كاملاً، ولتغيير جزء منه حدّده أولاً."); }
+}
+async function lineOpts(kind) {
+  const l = M.cur, arr = kind === "greet" ? GREETS : CLOSES, cur = kind === "greet" ? l.greet : l.close;
+  const v = await sheet(kind === "greet" ? "التحية" : "الختام", [...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, { v: "\u0000", t: kind === "greet" ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
+  if (v === null) return;
+  const inp = $(kind === "greet" ? "#ml-greet" : "#ml-closing");
+  if (v === "\u0001") { inp.focus(); inp.select(); return; }
+  const val = v === "\u0000" ? "" : v; inp.value = val;
+  l[kind === "greet" ? "greet" : "close"] = val; queueSave();
+}
+async function letterMenu(l) {
+  const own = !!M.list.find((x) => x.id === l.id);
+  const v = await sheet(l.title || "خطاب دون عنوان", [
+    ...(M.view !== "edit" ? [{ v: "open", t: "فتح الخطاب للتعديل", ic: "pen" }] : []),
+    { v: "view", t: "معاينة الخطاب", ic: "eye" },
+    { v: "dup", t: "إنشاء نسخة من الخطاب", ic: "copy" },
+    ...(!l.scan ? [{ v: "tpl", t: "حفظ نموذجاً", ic: "save" }] : []),
+    { v: "move", t: "نقل إلى مجلد", ic: "folder" },
+    ...(own ? [{ v: "del", t: "حذف الخطاب", ic: "trash", danger: true }] : []),
+  ]);
+  if (!v) return;
+  if (v === "open") return openEditor(l);
+  if (v === "view") return preview(l);
+  if (v === "dup") return duplicate(l);
+  if (v === "tpl") return saveAsTpl(l);
+  if (v === "move") return moveLetter(l);
+  if (v === "del") return delLetter(l);
+}
+async function duplicate(l) { const c = copyOf(l, { title: (l.title || "خطاب") + " (نسخة)", scan: l.scan ? [...l.scan] : undefined }); if (!c.scan) delete c.scan; await save(c); openEditor(c); C.toast("أُنشئت نسخة من الخطاب."); }
+async function saveAsTpl(l) {
+  const d = $("#ml-doc"); if (d && M.cur === l) l.html = d.innerHTML;
+  const name = await askText("اسم النموذج", l.title || "", "مثال: إشعار بمخالفة"); if (!name) return;
+  const t = copyOf(l, { isTpl: true, name, src: "tpl" }); await save(t);
+  C.toast(`حُفظ النموذج «${name}»، ويظهر في «من نموذج». ويمكن كتابة خانات مثل {اسم المنشأة} لتُعبّأ عند الاستخدام.`, 5000);
+}
+async function moveLetter(l) {
+  const fs = [...new Set([CIRC, ...folders()])].filter((f) => f !== l.folder);
+  let v = await sheet("نقل الخطاب إلى مجلد", [...fs.map((f) => ({ v: f, t: f, ic: f === CIRC ? "megaphone" : "folder" })), { v: "+", t: "مجلد جديد…", ic: "pen" }]);
+  if (!v) return;
+  if (v === "+") { v = await askText("اسم المجلد الجديد", ""); if (!v) return; }
+  l.folder = v; if (l.key) { M.learn[l.key] = v; db.setMeta("ltrLearn", M.learn); }
+  await save(l); C.toast(`نُقل الخطاب إلى «${v}».`);
+  if (M.view === "edit") { const f = $("#ml-folder"); if (f) f.value = v === UNCAT ? "" : v; } else drawList();
+}
+async function delLetter(l) {
+  if (!(await C.askConfirm(`هل تريد حذف خطاب «${l.title || "دون عنوان"}»؟ لا يمكن استرجاعه بعد الحذف.`, { ok: "حذف", danger: true }))) return;
+  clearTimeout(M.saveT); await remove(l); M.cur = null; C.toast("حُذف الخطاب."); drawList();
 }
 
 /* ---------------- التصدير ---------------- */
+// الخطاب كاملاً: المخاطَب والتحية والختام والتوقيع بخط عريض 18، والمتن بالحجم المختار
 function docHtml(l, forWord) {
   const d = document.createElement("div"); d.innerHTML = l.scan ? l.scan.map((u) => `<img class="ml-pic" src="${escH(safePic(u))}" alt="">`).join("") : l.html;
   d.querySelectorAll("mark.ml-un").forEach((m) => m.replaceWith(...m.childNodes));
+  const fx = `font-weight:bold;font-size:${FIX_SIZE}pt`;
+  let head = "", tail = "";
+  if (!l.scan) {
+    const to = l.to || {};
+    if (to.name) head += `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${to.hon ? escH(to.hon) + " / " : ""}${escH(to.name).replace(/\n/g, "<br>")}</td>${to.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(to.tail)}</td>` : ""}</tr></table>`;
+    if (l.greet) head += `<p style="text-align:center;margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
+    if (l.close) tail += `<p style="text-align:center;margin:12pt 0 0;${fx}">${escH(l.close)}</p>`;
+  }
   const sig = (l.sigTitle || l.sigName) ? (forWord
-    ? `<p style="margin-top:30pt;text-align:left"><b>${escH(l.sigTitle)}</b></p><p style="text-align:left">&nbsp;</p><p style="text-align:left">${escH(l.sigName)}</p>`
-    : `<div class="ml-sig"><div class="sig-title">${escH(l.sigTitle) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${escH(l.sigName) || "&nbsp;"}</div></div>`) : "";
-  return { body: d.innerHTML, sig };
+    ? `<table style="margin:24pt 0 0 0;margin-right:auto;border:none;border-collapse:collapse" align="left"><tr><td style="border:none;text-align:center;${fx}">${escH(l.sigTitle)}<br><br>${escH(l.sigName)}</td></tr></table>`
+    : `<div class="ml-sig" style="${fx}"><div class="sig-title">${escH(l.sigTitle) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${escH(l.sigName) || "&nbsp;"}</div></div>`) : "";
+  return { head, body: d.innerHTML, tail, sig };
 }
 const fname = (l) => (l.title || "خطاب").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "خطاب";
+const pageHtml = (l) => { const { head, body, tail, sig } = docHtml(l); return `<div class="ml-print" dir="rtl" style="font-family:${escH(l.font)}">${head}<div class="ml-doc" style="font-size:${l.size}pt">${body}</div>${tail}${sig}</div>`; };
 async function makePdf(l) {
-  const stage = $("#pdf-stage"), { body, sig } = docHtml(l);
+  const stage = $("#pdf-stage");
   stage.classList.remove("tpl");
-  stage.innerHTML = `<div class="ml-print" dir="rtl"><div class="ml-doc" style="font-family:${escH(l.font)};font-size:${l.size}px">${body}</div>${sig}</div>`;
-  C.toast("جاري إنشاء ملف PDF...", 8000);
+  stage.innerHTML = pageHtml(l);
+  C.toast("جارٍ إنشاء ملف PDF…", 8000);
   try {
     const ex = await import("../vendor/export.bundle.js");
     await document.fonts?.ready;
     return await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => C.toast(m, 8000) });
   } finally { stage.innerHTML = ""; }
 }
-async function exportPdf(l) { try { const b = await makePdf(l); if (await C.download(fname(l) + ".pdf", b)) C.toast("تم حفظ ملف PDF"); } catch (e) { C.toast("تعذّر إنشاء PDF: " + e.message, 4000); } }
+async function exportPdf(l) { try { const b = await makePdf(l); if (await C.download(fname(l) + ".pdf", b)) C.toast("حُفظ ملف PDF."); } catch (e) { C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); } }
 async function exportWord(l) {
-  if (l.scan) return C.toast("هذا الخطاب صورة، صدّره PDF أو فرّغه كتابة أولاً", 4000);
-  const { body, sig } = docHtml(l, true);
-  const fam = l.font.split(",")[0].replace(/'/g, "").trim();
-  const fam2 = fam === "Majalla" ? "Sakkal Majalla" : fam === "KhalidArt" ? "Sakkal Majalla" : fam;
+  if (l.scan) return C.toast("هذا الخطاب محفوظ صورة، يمكن تصديره PDF أو تفريغ نصه أولاً.", 4000);
+  const { head, body, tail, sig } = docHtml(l, true);
+  const fam = (allFonts().find(([v]) => v === l.font)?.[1]) || "Sakkal Majalla";
+  const fam2 = fam === "Khalid Art" ? "Sakkal Majalla" : fam;
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escH(l.title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
 <style>@page WordSection1{size:595.3pt 841.9pt;margin:70pt 56pt 60pt 56pt;}div.WordSection1{page:WordSection1;}
-body{direction:rtl;font-family:"${fam2}";font-size:${Math.round(l.size * 0.75)}pt;line-height:150%;}p{margin:0 0 6pt 0;direction:rtl;}
+body{direction:rtl;font-family:"${fam2}";font-size:${l.size}pt;line-height:150%;}p{margin:0 0 6pt 0;direction:rtl;}
 table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;padding:4pt 6pt;}th{background:#eef3f3;}</style></head>
-<body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${body}${sig}</div></body></html>`;
-  if (await C.download(fname(l) + ".doc", new Blob(["﻿" + html], { type: "application/msword" }))) C.toast("تم حفظ ملف Word");
+<body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${head}${body}${tail}${sig}</div></body></html>`;
+  if (await C.download(fname(l) + ".doc", new Blob(["﻿" + html], { type: "application/msword" }))) C.toast("حُفظ ملف Word.");
 }
 function printLetter(l) {
-  if (C.IN_CLAUDE) { C.toast("الطباعة المباشرة غير متاحة هنا، بيتجهز لك ملف PDF", 4000); return exportPdf(l); }
-  const { body, sig } = docHtml(l);
-  $("#print-area").innerHTML = `<div class="ml-print" dir="rtl"><div class="ml-doc" style="font-family:${escH(l.font)};font-size:${l.size}px">${body}</div>${sig}</div>`;
+  if (C.IN_CLAUDE) { C.toast("الطباعة المباشرة غير متاحة هنا، وسيُجهَّز ملف PDF بدلاً منها.", 4000); return exportPdf(l); }
+  $("#print-area").innerHTML = pageHtml(l);
   const old = document.title; document.title = fname(l);
   window.print(); setTimeout(() => { document.title = old; }, 1000);
 }
 async function shareLetter(l) {
-  let blob; try { blob = await makePdf(l); } catch (e) { return C.toast("تعذّر إنشاء PDF: " + e.message, 4000); }
+  let blob; try { blob = await makePdf(l); } catch (e) { return C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); }
   const file = new File([blob], fname(l) + ".pdf", { type: "application/pdf" });
   if (!C.IN_CLAUDE && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: l.title || "خطاب" }); return; }
     catch (e) { if (e?.name === "AbortError") return; }
   }
-  if (await C.download(file.name, blob)) C.toast("المشاركة غير مدعومة هنا، حُفظ ملف PDF لترسله", 4500);
+  if (await C.download(file.name, blob)) C.toast("المشاركة غير مدعومة هنا، وحُفظ ملف PDF لإرساله.", 4500);
 }
 
 /* ---------------- المعاينة: الخطاب كما سيُطبع، ومنها الإرسال والطباعة ---------------- */
+let PV = null;
 function preview(l) {
-  const { body, sig } = docHtml(l);
-  $("#mlv-title").textContent = l.title || "خطاب بدون عنوان";
-  $("#mlv-page").innerHTML = `<div class="ml-print" dir="rtl"><div class="ml-doc" style="font-family:${escH(l.font)};font-size:${l.size}px">${body}</div>${sig}</div>`;
-  const v = $("#mlv"); v.showModal(); fitPreview();
+  PV = l; const d = $("#ml-doc"); if (d && M.cur === l) l.html = d.innerHTML;
+  $("#mlv-title").textContent = l.title || "خطاب دون عنوان";
+  $("#mlv-page").innerHTML = pageHtml(l);
+  $("#mlv").showModal(); fitPreview();
 }
 function fitPreview() {
   const box = $("#mlv-scroll"), pg = $("#mlv-page"); if (!box || !pg) return;
@@ -467,51 +842,59 @@ function fitPreview() {
   pg.style.transform = `scale(${k})`; pg.parentElement.style.height = Math.ceil(Math.max(1123, pg.scrollHeight) * k) + "px"; pg.parentElement.style.width = Math.ceil(794 * k) + "px";
 }
 
-/* ---------------- نافذة إدخال نص بسيطة ---------------- */
-function askText(title, val) {
-  return new Promise((res) => {
-    const d = document.createElement("dialog"); d.className = "confirm-dialog";
-    d.innerHTML = `<h3></h3><input type="text" class="ml-ask"><div class="row"><button class="primary" data-v="1">حفظ</button><button data-v="0">إلغاء</button></div>`;
-    d.querySelector("h3").textContent = title; const i = d.querySelector("input"); i.value = val || "";
-    d.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { d.close(); res(b.dataset.v === "1" ? i.value.trim() : null); } });
-    i.addEventListener("keydown", (e) => { if (e.key === "Enter") { d.close(); res(i.value.trim()); } });
-    d.addEventListener("cancel", () => res(null)); d.addEventListener("close", () => d.remove());
-    document.body.appendChild(d); d.showModal(); i.select();
-  });
-}
-
 /* ---------------- الأحداث ---------------- */
 function bind() {
   const dlg = $("#ml"), body = $("#ml-body");
   $("#ml-close").addEventListener("click", () => dlg.close());
-  const back = () => { clearTimeout(M.saveT); const l = M.cur; if (l) save(l).then(drawList); else drawList(); };
+  const back = async () => {
+    if (M.view === "review") { if (!(await C.askConfirm("هل تريد إلغاء حفظ الخطابات المقروءة؟", { ok: "إلغاء الحفظ", danger: true }))) return; return drawList(); }
+    clearTimeout(M.saveT); const l = M.cur; if (l) save(l).then(drawList); else drawList();
+  };
   $("#ml-up").addEventListener("click", back);
-  dlg.addEventListener("cancel", (e) => { if (M.cur) { e.preventDefault(); back(); } });
+  $("#ml-more")?.addEventListener("click", () => { const l = M.cur; if (l) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; letterMenu(l); } });
+  dlg.addEventListener("cancel", (e) => { if (M.view !== "list") { e.preventDefault(); back(); } });
   dlg.addEventListener("close", () => { if (M.cur) save(M.cur); });
   body.addEventListener("change", async (e) => {
-    const t = e.target;
+    const t = e.target, l = M.cur;
     if (t.id === "ml-cam" || t.id === "ml-file") { const fs = [...t.files]; t.value = ""; return importFiles(fs); }
-    if (t.id === "ml-fontfile") { const f = t.files[0]; t.value = ""; if (!f) return; const v = await addFont(f); if (!v) return; const l = M.cur; openEditorKeep(l); $("#ml-font").value = v; setFont(v); return; }
-    if (t.id === "ml-font") { if (t.value === "+") { t.value = M.cur.font; return $("#ml-fontfile").click(); } return setFont(t.value); }
+    if (!l) return;
+    if (t.id === "ml-fontfile") { const f = t.files[0]; t.value = ""; if (!f) return; const v = await addFont(f); if (!v) return; openEditorKeep(l); $("#ml-font").value = v; setFont(v); return; }
+    if (t.id === "ml-font") { if (t.value === "+") { t.value = l.font; return $("#ml-fontfile").click(); } return setFont(t.value); }
     if (t.id === "ml-size") return setSize(+t.value);
-    if (t.id === "ml-to") { const r = M.recips?.[+t.value]; if (t.value !== "" && r) setRecipient(r); t.value = ""; return; }
+    if (t.id === "ml-hon" || t.id === "ml-tail") { l.to = { ...l.to, [t.id === "ml-hon" ? "hon" : "tail"]: t.value }; return queueSave(); }
+    if (t.id === "ml-toname") return autoFolder(l);
+    if (t.id === "ml-to") {
+      const r = M.recips?.[+t.value]; t.value = ""; if (!r) return;
+      l.to = { ...r.to }; $("#ml-hon").innerHTML = optsHtml(HONS, l.to.hon, "دون لقب"); $("#ml-tail").innerHTML = optsHtml(TAILS, l.to.tail, "دون");
+      const n = $("#ml-toname"); n.value = l.to.name; grow(n);
+      if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; $("#ml-folder").value = r.folder; }
+      queueSave(); return C.toast("وُضعت الجهة في رأس الخطاب، ونُقل الخطاب إلى مجلدها.");
+    }
     if (t.id === "ml-folder") {
-      const v = t.value.trim() || UNCAT, l = M.cur; l.folder = v;
+      const v = t.value.trim() || UNCAT; l.folder = v; l.auto = "";
       if (l.key) { M.learn[l.key] = v; db.setMeta("ltrLearn", M.learn); }
       return queueSave("نُقل الخطاب إلى المجلد");
     }
   });
+  // المجلد يتبع المرسل إليه ما لم يُغيَّر يدوياً
+  function autoFolder(l) {
+    if (!(l.folder === UNCAT || (l.auto && l.folder === l.auto))) return;
+    const d = detectFolder(l); if (d.folder === UNCAT) return;
+    l.folder = d.folder; l.key = d.key; l.auto = d.folder; const f = $("#ml-folder"); if (f) f.value = d.folder; queueSave(`حُفظ في مجلد «${d.folder}»`);
+  }
   body.addEventListener("input", (e) => {
     const t = e.target, l = M.cur;
     if (t.id === "ml-q") { M.q = t.value; return drawList(); }
     if (!l) return;
     if (t.id === "ml-doc" || t.closest?.("#ml-doc")) return syncDoc();
     if (t.id === "ml-title") { l.title = t.value.trim(); return queueSave(); }
+    if (t.id === "ml-toname") { grow(t); l.to = { ...l.to, name: t.value.trim() }; return queueSave(); }
+    if (t.id === "ml-greet") { l.greet = t.value.trim(); return queueSave(); }
+    if (t.id === "ml-closing") { l.close = t.value.trim(); return queueSave(); }
     if (t.id === "ml-color") { useRange(); document.execCommand("styleWithCSS", false, true); document.execCommand("foreColor", false, t.value); return syncDoc(); }
     if (t.id === "ml-sigt" || t.id === "ml-sign") {
       const v = t.value.trim(), tt = t.id === "ml-sigt";
       l[tt ? "sigTitle" : "sigName"] = v; localStorage.setItem(tt ? "sigTitle" : "author", v);
-      $(`#ml-body .ml-sig .${tt ? "sig-title" : "sig-name"}`).textContent = v || " ";
       return queueSave();
     }
   });
@@ -527,44 +910,60 @@ function bind() {
     const t = e.target;
     const c = t.closest(".ml-tb button[data-c]"); if (c) return cmd(c.dataset.c);
     if (t.closest("#ml-blank")) { const l = newLetter(); await save(l); return openEditor(l); }
+    if (t.closest("#ml-tpl")) return drawTemplates();
     const ch = t.closest(".ml-chip"); if (ch) { M.folder = ch.dataset.f; return drawList(); }
-    const card = t.closest(".ml-card"); if (card) { const l = M.list.find((x) => x.id === card.dataset.id); if (l) openEditor(l); return; }
+    const km = t.closest("[data-more]"); if (km) { const l = M.list.find((x) => x.id === km.dataset.more); if (l) letterMenu(l); return; }
+    const tm = t.closest("[data-tmore]");
+    if (tm) {
+      const tp = M.tpls.find((x) => x.id === tm.dataset.tmore); if (!tp) return;
+      const v = await sheet(tp.name || tp.title, [{ v: "use", t: "إنشاء خطاب من النموذج", ic: "pen" }, { v: "ren", t: "تغيير اسم النموذج", ic: "tag" }, { v: "del", t: "حذف النموذج", ic: "trash", danger: true }]);
+      if (v === "use") return fromTemplate(tp);
+      if (v === "ren") { const n = await askText("اسم النموذج", tp.name); if (n) { tp.name = n; await save(tp); drawTemplates(); } return; }
+      if (v === "del" && (await C.askConfirm(`هل تريد حذف النموذج «${tp.name}»؟`, { ok: "حذف", danger: true }))) { await remove(tp); C.toast("حُذف النموذج."); drawTemplates(); }
+      return;
+    }
+    const tc = t.closest("[data-tpl] .ml-card-main");
+    if (tc) { const id = tc.parentElement.dataset.tpl, tp = M.tpls.find((x) => x.id === id) || BUILTIN.find((x) => x.id === id); if (tp) return fromTemplate(tp); return; }
+    const card = t.closest(".ml-card[data-id] .ml-card-main"); if (card) { const l = M.list.find((x) => x.id === card.parentElement.dataset.id); if (l) openEditor(l); return; }
     if (t.closest("#ml-bk")) return C.onBackup?.();
+    if (t.closest("#ml-rsave")) return saveReview();
+    if (t.closest("#ml-rcancel")) return back();
     if (t.closest("#ml-ren")) {
       const old = M.folder, nv = await askText("اسم المجلد", old); if (!nv || nv === old) return;
       for (const l of M.list.filter((x) => x.folder === old)) { l.folder = nv; if (l.key) M.learn[l.key] = nv; await db.put("letters", l); }
       for (const k in M.learn) if (M.learn[k] === old) M.learn[k] = nv;
-      await db.setMeta("ltrLearn", M.learn); M.folder = nv; C.toast(`تم، المجلد صار «${nv}»`); return drawList();
+      await db.setMeta("ltrLearn", M.learn); M.folder = nv; C.toast(`غُيّر اسم المجلد إلى «${nv}».`); return drawList();
     }
     if (t.closest("#ml-unclear")) { $("#ml-doc").querySelectorAll("mark.ml-un").forEach((m) => m.replaceWith(...m.childNodes)); $("#ml-unsure").remove(); return syncDoc(); }
     const l = M.cur; if (!l) return;
+    const lo = t.closest(".ml-lopt"); if (lo) return lineOpts(lo.dataset.opt);
+    if (t.closest("#ml-fill")) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; if (await fillForm(l)) { autoFolder(l); await save(l); openEditorKeep(l, true); C.toast("عُبّئت الخانات."); } return; }
     if (t.closest("#ml-tr")) { const b = t.closest("#ml-tr"); if (b.disabled) return; b.disabled = true; try { await transcribe(l); } catch (err) { b.disabled = false; C.toast("تعذّر التفريغ: " + err.message, 4000); } return; }
-    if (t.closest("#ml-view")) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; return preview(l); }
+    if (t.closest("#ml-view")) return preview(l);
     if (t.closest("#ml-pdf")) return exportPdf(l);
     if (t.closest("#ml-word")) return exportWord(l);
     if (t.closest("#ml-print")) return printLetter(l);
     if (t.closest("#ml-share")) return shareLetter(l);
-    if (t.closest("#ml-del")) {
-      if (!(await C.askConfirm(`تحذف خطاب «${l.title || "بدون عنوان"}»؟ ما تقدر ترجعه بعد الحذف.`, { ok: "احذف", danger: true }))) return;
-      clearTimeout(M.saveT); await db.del("letters", l.id); M.list = M.list.filter((x) => x.id !== l.id); M.cur = null; C.toast("تم حذف الخطاب"); return drawList();
-    }
+    if (t.closest("#ml-astpl")) return saveAsTpl(l);
+    if (t.closest("#ml-dup")) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; await save(l); return duplicate(l); }
+    if (t.closest("#ml-del")) return delLetter(l);
   });
   // أزرار المعاينة
   const v = $("#mlv");
   v.addEventListener("click", (e) => {
-    const l = M.cur; if (e.target.closest("#mlv-close")) return v.close(); if (!l) return;
+    const l = PV; if (e.target.closest("#mlv-close")) return v.close(); if (!l) return;
     if (e.target.closest("#mlv-share")) return shareLetter(l);
     if (e.target.closest("#mlv-print")) { v.close(); return printLetter(l); }
     if (e.target.closest("#mlv-pdf")) return exportPdf(l);
     if (e.target.closest("#mlv-word")) return exportWord(l);
-    if (e.target.closest("#mlv-edit")) return v.close();
+    if (e.target.closest("#mlv-edit")) { v.close(); if (M.cur !== l) openEditor(l); }
   });
   addEventListener("resize", () => { if (v.open) fitPreview(); });
   // تصحيح كلمة مظللة يزيل تظليلها
   body.addEventListener("keyup", () => { const s = getSelection(); const m = s.anchorNode?.parentElement?.closest?.("mark.ml-un"); if (m && $("#ml-doc")?.contains(m)) m.classList.add("ml-un-fixed"); });
 }
-// بعد إضافة خط: إعادة رسم المحرر بالخط الجديد في القائمة مع الإبقاء على النص
-function openEditorKeep(l) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; const sc = $("#ml").scrollTop; openEditor(l); $("#ml").scrollTop = sc; }
+// إعادة رسم المحرر مع الإبقاء على النص وموضع التمرير
+function openEditorKeep(l, fromModel) { const d = $("#ml-doc"); if (d && !fromModel) l.html = d.innerHTML; const sc = $("#ml").scrollTop; openEditor(l); $("#ml").scrollTop = sc; }
 
 export async function openLetters(ctx) {
   if (!C) { C = ctx; bind(); }

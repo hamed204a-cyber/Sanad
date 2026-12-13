@@ -1,5 +1,5 @@
 import { db } from "./db.js";
-import { SearchIndex, splitArticles, highlight, cleanText, tokenize, origMatcher } from "./text.js";
+import { SearchIndex, splitArticles, highlight, cleanText, tokenize, origMatcher, toWesternDigits, norm as tnorm } from "./text.js";
 import { SYSTEM_PROMPT, buildUserPrompt, buildOfflineMemo, verifyRefs, renderMarkdown, articleLabel, relevantExcerpt, bestClause, textParas, anchorClause, penaltyText } from "./legal.js";
 import { fileToText, arabicRatio, looksGarbled } from "./extract.js";
 import { classify, pinsFor, CATEGORIES } from "./classify.js";
@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.79";
+const APP_VERSION = "1.9.80";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -176,7 +176,7 @@ function tilesArrange(on) {
   TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
   const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
   const bar = document.querySelector(".tile-arr-bar");
-  bar.innerHTML = on ? `<span class="ta-hint">اضغط بلاطة ثم بلاطة ثانية عشان يتبادلون مكانهم.</span><div class="ta-acts"><button type="button" id="ta-reset" class="link-btn">الترتيب الأصلي</button><button type="button" id="ta-done" class="primary">تم</button></div>`
+  bar.innerHTML = on ? `<span class="ta-hint">اضغط بلاطة ثم بلاطة أخرى لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-reset" class="link-btn">الترتيب الأصلي</button><button type="button" id="ta-done" class="primary">تم</button></div>`
     : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب البلاطات</button>`;
   if (on) bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
@@ -194,7 +194,7 @@ document.querySelector(".home-tiles").addEventListener("click", (e) => {
 document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   if (e.target.closest("#tile-arr")) return tilesArrange(true);
   if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب البلاطات"); }
-  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("رجعت البلاطات لترتيبها الأصلي"); }
+  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت البلاطات إلى ترتيبها الأصلي"); }
 });
 tilesFix(); new MutationObserver(tilesFix).observe(document.querySelector(".home-tiles"), { attributes: true, subtree: true, attributeFilter: ["hidden"] });
 
@@ -3224,9 +3224,20 @@ function chkRes() {
     : `<p class="hint">لم أجد بنداً بهذه الكلمات. جرّب كلمة أخرى أو اسم القسم.</p>`;
 }
 $("#chk-open").addEventListener("click", chkOpen);
-// خطاباتي: الوحدة تُحمّل عند أول فتح
+// خطاباتي: الوحدة تُحمّل عند أول فتح. «إدراج مادة نظامية» يبحث في المكتبة (برقم المادة أو بموضوعها)
+function letterArts(q) {
+  const ref = (a) => a.page ? `الصفحة (${a.num})` : a.unit ? `${a.unit} (${a.num})` : `المادة (${a.num})`;
+  const out = (arr) => arr.filter((a) => a && !state.docs.get(a.docId)?.locked).slice(0, 12).map((a) => ({ id: a.id, ref: ref(a), doc: state.docs.get(a.docId)?.title || "", text: String(a.text || ""), page: !!a.page }));
+  const n = toWesternDigits(q).match(/^(?:م|ماده|مادة|المادة|المادّة)?\s*\(?(\d{1,3})\)?\s*(.*)$/);
+  if (n && n[2].trim().length > 1) {
+    const ds = new Set(state.index.search(n[2], { limit: 30 }).map((r) => r.article.docId));
+    const hit = state.articles.filter((a) => !a.page && String(a.num) === n[1] && (ds.has(a.docId) || tnorm(state.docs.get(a.docId)?.title || "").includes(tnorm(n[2]))));
+    if (hit.length) return out(hit);
+  }
+  return out(state.index.search(state.index.correct(q), { limit: 14 }).map((r) => r.article));
+}
 $("#ml-open").addEventListener("click", async () => {
-  try { const m = await import("./letters.js"); await m.openLetters({ toast, ico, download, askConfirm, IN_CLAUDE, onBackup: () => $("#bk-export").click() }); }
+  try { const m = await import("./letters.js"); await m.openLetters({ toast, ico, download, askConfirm, IN_CLAUDE, onBackup: () => $("#bk-export").click(), findArts: letterArts }); }
   catch (e) { toast("تعذّر فتح خطاباتي: " + e.message, 4000); }
 });
 $("#chk-close").addEventListener("click", () => $("#chk").close());
@@ -3452,15 +3463,22 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.80": [
+    ["✉️", "خانات الخطاب المستقلة", "خانة للمرسل إليه (اللقب والجهة و«المحترم»)، وتحتها التحية «السلام عليكم ورحمة الله وبركاته» جاهزة، وفي آخر الخطاب الختام «وتقبلوا أطيب تحياتي»، ويمكن تغيير أي منها أو حذفه من زر القائمة بجانبه. المرسل إليه والتحية والختام والصفة والاسم بخط عريض مقاس 18، والمتن مقاس 16، والخط الثابت Sakkal Majalla."],
+    ["📑", "النماذج والخانات", "«من نموذج»: نماذج جاهزة ونماذج خاصة تحفظها من أي خطاب، وخانات مثل {اسم المنشأة} و{رقم الترخيص} تُعبّأ عند إنشاء الخطاب، والتاريخ يُعبّأ تلقائياً، وبيانات المنشأة من المنشآت المحفوظة."],
+    ["⚖️", "إدراج مادة نظامية", "زر «مادة نظامية» في أدوات التنسيق: ابحث بالموضوع أو برقم المادة واسم النظام، وتُدرج المادة بنصها مع اسم النظام ورقمها."],
+    ["🗂️", "رفع عدة ملفات ومراجعتها", "عند رفع أكثر من ملف تظهر شاشة مراجعة لكل خطاب (العنوان والمجلد والمرسل إليه) قبل الحفظ، مع قراءة أدق لملفات PDF والصور."],
+    ["🗑️", "خيارات الخطاب", "زر الخيارات ⋮ بجانب كل خطاب وفي أعلى المحرر: الحذف، وإنشاء نسخة، والحفظ نموذجاً، والنقل إلى مجلد. وأدوات التنسيق B وI وU، وأسماء الخطوط بأسمائها المعروفة."],
+  ],
   "1.9.79": [
-    ["✉️", "خطاباتي", "مكان خاص لخطاباتك: صوّر خطاب ويتفرّغ كتابة في القالب الجاهز (أو ينحفظ صورة)، أو ارفع PDF وWord، أو ابدأ خطاب جديد. تنسيق مثل الوورد مع اختيار الخطوط وتحميلها، ومربع الصفة والاسم أسفل الخطاب."],
-    ["📁", "مجلدات حسب الجهة", "كل خطاب ينحفظ تلقائياً في مجلد الجهة المرسل إليها من رأس الخطاب، والتعاميم في مجلد خاص، مع بحث بالعنوان أو أي كلمة، وقائمة جاهزة بالجهات اللي أرسلت لها سابقاً."],
-    ["📤", "معاينة وإرسال", "بعد الكتابة: معاينة الخطاب كما سيُطبع، ومنها «إرسال إلى» والطباعة وPDF وWord."],
-    ["🔄", "رتّب البلاطات بيدك", "تحت البلاطات زر «ترتيب البلاطات»: اضغط بلاطة ثم أخرى ويتبادلون مكانهم."],
+    ["✉️", "خطاباتي", "مساحة خاصة للخطابات: تصوير خطاب وتفريغه نصاً في القالب (أو حفظه صورة)، أو رفع ملف PDF أو Word، أو كتابة خطاب جديد، مع أدوات تنسيق وخطوط متعددة، ومربع الصفة والاسم أسفل الخطاب."],
+    ["📁", "مجلدات حسب الجهة", "يُحفظ كل خطاب تلقائياً في مجلد الجهة المرسل إليها، والتعاميم في مجلد مستقل، مع البحث بالعنوان أو بأي كلمة، وقائمة بالجهات التي أُرسل إليها سابقاً."],
+    ["📤", "المعاينة والإرسال", "معاينة الخطاب كما سيُطبع، ومنها الإرسال والطباعة والتصدير بصيغتي PDF وWord."],
+    ["🔄", "ترتيب البلاطات", "زر «ترتيب البلاطات» أسفل البلاطات: اضغط بلاطة ثم أخرى لتبديل موضعيهما."],
   ],
   "1.9.78": [
-    ["📄", "الأصل على صفحة القسم", "زر «الأصل» في متطلبات النقل والتخزين للأجهزة والمستلزمات الطبية صار يفتح ملف الهيئة على صفحة القسم نفسه بدل الصفحة الأولى."],
-    ["📋", "تعرف وين وقفت في دليل الجولة", "البند اللي فتحت مادته يتميّز بإطار ولون عند رجوعك للقائمة، ويرجع طبيعي إذا حدّثت الصفحة."],
+    ["📄", "الأصل على صفحة القسم", "أصبح زر «الأصل» في متطلبات النقل والتخزين للأجهزة والمستلزمات الطبية يفتح ملف الهيئة على صفحة القسم نفسه بدلاً من الصفحة الأولى."],
+    ["📋", "تمييز البنود المفتوحة في دليل الجولة", "يتميّز البند الذي فُتحت مادته بإطار ولون عند العودة إلى القائمة، ويزول التمييز عند تحديث الصفحة."],
   ],
   "1.9.77": [
     ["📋", "دليل الجولة أوضح", "زر الرجوع إلى الأقسام صار زراً بارزاً بلون التطبيق وسهم في دائرة، واسم القسم أكبر مع أيقونته في أعلى الصفحة."],
