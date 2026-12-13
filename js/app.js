@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.78";
+const APP_VERSION = "1.9.79";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -161,6 +161,41 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-home]"))
 // البلاطة الأخيرة تأخذ العرض كاملاً إذا كان عدد البلاطات الظاهرة فردياً
 function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden);
   t.forEach((x) => x.classList.remove("tile-wide")); if (t.length % 2) t[t.length - 1].classList.add("tile-wide"); }
+// ترتيب البلاطات بيد المستخدم: وضع ترتيب، تضغط بلاطة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
+const TILE_KEY = "sanad-tile-order";
+function tilesOrder() {
+  const box = document.querySelector(".home-tiles"); let ids = [];
+  try { ids = JSON.parse(localStorage.getItem(TILE_KEY) || "[]"); } catch {}
+  ids.forEach((id) => { const t = document.getElementById(id); if (t && t.parentElement === box) box.appendChild(t); });
+  // بلاطة جديدة لم تكن في الترتيب المحفوظ تبقى بعد مثيلتها الأصلية تقريباً (آخر القائمة)
+}
+const TILE_DEF = [...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id);
+tilesOrder();
+const TA = { on: false, pick: null };
+function tilesArrange(on) {
+  TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
+  const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
+  const bar = document.querySelector(".tile-arr-bar");
+  bar.innerHTML = on ? `<span class="ta-hint">اضغط بلاطة ثم بلاطة ثانية عشان يتبادلون مكانهم.</span><div class="ta-acts"><button type="button" id="ta-reset" class="link-btn">الترتيب الأصلي</button><button type="button" id="ta-done" class="primary">تم</button></div>`
+    : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب البلاطات</button>`;
+  if (on) bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function tilesSave() { localStorage.setItem(TILE_KEY, JSON.stringify([...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id))); }
+document.querySelector(".home-tiles").addEventListener("click", (e) => {
+  if (!TA.on) return;
+  const t = e.target.closest(".tile"); e.preventDefault(); e.stopImmediatePropagation(); if (!t) return;
+  if (!TA.pick) { TA.pick = t; t.classList.add("ta-pick"); return; }
+  if (TA.pick === t) { t.classList.remove("ta-pick"); TA.pick = null; return; }
+  const a = TA.pick, b = t, mark = document.createElement("i");
+  a.replaceWith(mark); b.replaceWith(a); mark.replaceWith(b);
+  a.classList.remove("ta-pick"); TA.pick = null; tilesSave(); tilesFix();
+  [a, b].forEach((x) => { x.classList.add("ta-swapped"); setTimeout(() => x.classList.remove("ta-swapped"), 500); });
+}, true);
+document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
+  if (e.target.closest("#tile-arr")) return tilesArrange(true);
+  if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب البلاطات"); }
+  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("رجعت البلاطات لترتيبها الأصلي"); }
+});
 tilesFix(); new MutationObserver(tilesFix).observe(document.querySelector(".home-tiles"), { attributes: true, subtree: true, attributeFilter: ["hidden"] });
 
 function updateNet() {
@@ -3417,6 +3452,12 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.79": [
+    ["✉️", "خطاباتي", "مكان خاص لخطاباتك: صوّر خطاب ويتفرّغ كتابة في القالب الجاهز (أو ينحفظ صورة)، أو ارفع PDF وWord، أو ابدأ خطاب جديد. تنسيق مثل الوورد مع اختيار الخطوط وتحميلها، ومربع الصفة والاسم أسفل الخطاب."],
+    ["📁", "مجلدات حسب الجهة", "كل خطاب ينحفظ تلقائياً في مجلد الجهة المرسل إليها من رأس الخطاب، والتعاميم في مجلد خاص، مع بحث بالعنوان أو أي كلمة، وقائمة جاهزة بالجهات اللي أرسلت لها سابقاً."],
+    ["📤", "معاينة وإرسال", "بعد الكتابة: معاينة الخطاب كما سيُطبع، ومنها «إرسال إلى» والطباعة وPDF وWord."],
+    ["🔄", "رتّب البلاطات بيدك", "تحت البلاطات زر «ترتيب البلاطات»: اضغط بلاطة ثم أخرى ويتبادلون مكانهم."],
+  ],
   "1.9.78": [
     ["📄", "الأصل على صفحة القسم", "زر «الأصل» في متطلبات النقل والتخزين للأجهزة والمستلزمات الطبية صار يفتح ملف الهيئة على صفحة القسم نفسه بدل الصفحة الأولى."],
     ["📋", "تعرف وين وقفت في دليل الجولة", "البند اللي فتحت مادته يتميّز بإطار ولون عند رجوعك للقائمة، ويرجع طبيعي إذا حدّثت الصفحة."],
