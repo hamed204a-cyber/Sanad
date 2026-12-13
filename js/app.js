@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.59";
+const APP_VERSION = "1.9.60";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -666,7 +666,7 @@ function renderResults() {
       <div class="body">
         <div class="head"><b>${esc(articleLabel(r.article))}</b>${r.annex ? '<span class="tag">المرفق المختص بالنشاط</span>' : r.penalty ? '<span class="tag">مادة العقوبة، راجِعها</span>' : r.soft ? '<span class="tag">للاستئناس</span>' : r.pinned ? '<span class="tag">مادة أساسية</span>' : ""}<span class="doc">${esc(d?.title || "")}</span></div>
         <p class="txt">${highlight(esc(r.article.text), r.terms)}</p>
-        <button class="more" type="button">عرض النص كاملاً</button>
+        <button class="more" type="button">عرض النص كاملاً</button>${origUrl(r.article) ? `<button class="more orig" type="button">الأصل</button>` : ""}
       </div></div>`;
   }).join("");
   updateAiHint();
@@ -675,6 +675,7 @@ function renderResults() {
 $("#results").addEventListener("click", (e) => {
   const card = e.target.closest(".res"); if (!card) return;
   const r = state.results[+card.dataset.i];
+  if (e.target.classList.contains("orig")) return openOrig(r.article);
   if (e.target.classList.contains("more")) { card.classList.toggle("open"); e.target.textContent = card.classList.contains("open") ? "إخفاء" : "عرض النص كاملاً"; return; }
   r.on = e.target.matches("input") ? e.target.checked : !r.on;
   card.classList.toggle("on", r.on);
@@ -1750,7 +1751,7 @@ function runQuick() {
       <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
-      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="use">استخدمها في التكييف</button></div>
+      <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button>${origUrl(o.a) ? `<button type="button" data-act="orig">الأصل</button>` : ""}<button type="button" data-act="use">استخدمها في التكييف</button></div>
     </div>`;
   }).join("") : scope ? `<p class="hint">لا توجد مادة مطابقة في ${scope.size === 1 ? `«${esc(state.docs.get([...scope][0])?.title || "")}»` : `المصادر المحددة (${scope.size})`}، جرّب كلمات أخرى أو وسّع النطاق.</p>`
     : `<p class="hint">لا توجد مادة مطابقة، جرّب كلمات أخرى.</p>`);
@@ -1794,6 +1795,7 @@ $("#qs-results").addEventListener("click", async (e) => {
   addRecent($("#qs-input").value);
   if (b.dataset.act === "pin") { const on = togglePin(o.a, quickLabel(o)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; return; }
   if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms, o.sent?.x || o.clause?.text);
+  if (b.dataset.act === "orig") return openOrig(o.a);
   if (b.dataset.act === "cite") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
     return copyText(citation(quickLabel(o), ex), "تم نسخ الاستشهاد، الصقه في المذكرة");
@@ -1813,6 +1815,14 @@ $("#qs-results").addEventListener("click", async (e) => {
 });
 
 /* ---------------- نافذة المادة ---------------- */
+// رابط الأصل الرسمي للمادة: ملف PDF مفتوحاً على صفحتها في المرفقات (فارغ إن لم يكن للوثيقة مصدر رسمي)
+function origUrl(a) {
+  const d = a && state.docs.get(a.docId), ou = safeUrl(d?.url || "");
+  if (!ou) return "";
+  const pg = d.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
+  return ou + (pg > 0 ? `#page=${pg}` : "");
+}
+const openOrig = (a) => { const u = origUrl(a); if (u) window.open(u, "_blank", "noopener"); else toast("لا يتوفر ملف رسمي منشور لهذه الوثيقة"); };
 function openArticle(a, docLine, terms, hint, ctx, exact) {
   if (!a) return;
   stopListen();
@@ -1849,15 +1859,15 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد، الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
-  const ou = safeUrl(d?.url || ""), pg = d?.mode === "pages" ? parseInt(String(a.num ?? "").split(" ")[0], 10) : 0;
-  const origLine = ou ? `\n\nالأصل الرسمي: ${ou}${pg > 0 ? `#page=${pg}` : ""}` : "";
+  const ou = origUrl(a);
+  const origLine = ou ? `\n\nالأصل الرسمي: ${ou}` : "";
   $("#art-copy").onclick = () => copyText(`${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}${origLine}`);
   const pinUi = () => { const on = isPinned(a); $("#art-pin").textContent = on ? "★ مثبّتة" : "☆ تثبيت"; $("#art-pin").classList.toggle("on", on); };
   pinUi(); $("#art-pin").onclick = () => { togglePin(a); pinUi(); runQuickRefreshPins(); };
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}${origLine}\n\n— عبر تطبيق سَنَد`);
   // الأصل: ملف PDF الرسمي الذي نُقل منه النص، مفتوحاً على الصفحة نفسها في المرفقات
   $("#art-orig").hidden = !ou;
-  $("#art-orig").onclick = () => { if (ou) window.open(ou + (pg > 0 ? `#page=${pg}` : ""), "_blank", "noopener"); };
+  $("#art-orig").onclick = () => openOrig(a);
   $("#art-sheet").hidden = !(a.docId && a.num);
   $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx, want);
   $("#art-dialog").showModal();
@@ -3306,6 +3316,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.60": [
+    ["📑", "زر الأصل في كل بطاقة", "زر «الأصل» صار في بطاقات البحث السريع ونتائج التكييف، يفتح الملف الرسمي مباشرة، وفي المرفقات على صفحة المادة نفسها."],
+  ],
   "1.9.59": [
     ["📄", "المرفقات بنص الأصل", "نص المرفقات 11 و12 و20 و45 كاملاً من الملفات الرسمية بدل القراءة التالفة، وجداول بخلايا في المرفقات 12 و17 و35 و45، وتصحيحات في المرفقات 2 و16 و62."],
   ],

@@ -129,6 +129,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .res .txt { margin: 4px 0 0; font-family: var(--serif); font-size: 1.05rem; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .res.open .txt { -webkit-line-clamp: unset; display: block; }
 .res .more { border: 0; background: none; color: var(--brand); padding: 0; font-size: .85rem; }
+.res .more.orig { margin-inline-start: 14px; }
 mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 1px; }
 
 /* المذكرة */
