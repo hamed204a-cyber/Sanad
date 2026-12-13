@@ -1,0 +1,30 @@
+import { pipeline, env } from "@huggingface/transformers";
+import { cases } from "./cases.mjs";
+import { TESTS } from "./tests.mjs";
+import { intent } from "/home/user/Sanad/js/chat.js";
+import { dialect } from "/home/user/Sanad/js/dialect.js";
+env.localModelPath = new URL("./models/", import.meta.url).pathname; env.allowRemoteModels = false;
+const MODEL = process.argv[2], PRE = process.argv[3] || "";
+const C = cases.filter((c) => !/^c:[56]:/.test(c.code)).map((c) => process.env.TX === "t" ? { ...c, texts: [c.t] } : process.env.TX === "tf" ? { ...c, texts: c.texts.slice(0, 2) } : c);
+const ok = (got, exp) => exp.includes(got);
+let base = 0;
+for (const [t, e] of TESTS) if (ok(intent(t), e)) base++;
+console.log("baseline intent():", base, "/", TESTS.length);
+if (!MODEL) process.exit();
+const ext = await pipeline("feature-extraction", MODEL, { dtype: "q8" });
+const emb = async (arr) => (await ext(arr.map((s) => PRE + s), { pooling: process.env.POOL || "mean", normalize: true })).tolist();
+const flat = C.flatMap((c, i) => c.texts.map((s) => [i, s]));
+const V = await emb(flat.map((x) => x[1]));
+const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+let top1 = 0, top3 = 0, both = 0; const rows = [];
+for (const [t, e] of TESTS) {
+  const q = (await emb([process.env.DIA ? dialect(t) : t]))[0], best = new Map();
+  flat.forEach(([i], k) => { const s = dot(q, V[k]); if (!(best.get(i) > s)) best.set(i, s); });
+  const r = [...best].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([i, s]) => [C[i].code, s]);
+  const h1 = ok(r[0][0], e), h3 = r.some(([c]) => ok(c, e));
+  top1 += h1; top3 += h3; if (h1 || ok(intent(t), e)) both++; if (!ok(intent(t), e) && h3) globalThis.resc = (globalThis.resc || 0) + 1; if (!intent(t)) globalThis.miss = (globalThis.miss||0)+1;
+  rows.push(`${h1 ? "✓" : h3 ? "~" : "✗"} ${r[0][1].toFixed(3)} gap ${(r[0][1] - r[1][1]).toFixed(3)} | ${t} → ${r.map(([c]) => c).join(", ")} ${intent(t) ? "[intent " + intent(t) + "]" : ""}`);
+}
+console.log(rows.join("\n"));
+console.log("intent missing:", globalThis.miss, "rescued by top3:", globalThis.resc);
+console.log(`${MODEL}: top1 ${top1}, top3 ${top3}, intent-or-model ${both} / ${TESTS.length}`);
