@@ -1,5 +1,7 @@
 // يحفظ التطبيق كاملاً على الجهاز ليعمل بدون إنترنت
 const CACHE = "sanad-v1.9.50";
+// ملفات «الفهم الذكي» (المكتبة والنموذج وتمثيل الحالات) تُحفظ في مخازن مستقلة تبقى بعد التحديثات، فلا يُعاد تنزيلها
+const AI_CACHES = ["sanad-ai-lib", "transformers-cache", "sanad-ai-vecs"];
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
@@ -13,11 +15,15 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && !AI_CACHES.includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return; // طلبات الذكاء الاصطناعي تمر مباشرة
+  if (url.pathname.includes("/vendor/tf/")) {
+    e.respondWith(caches.open("sanad-ai-lib").then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
   if (url.pathname.endsWith(".apk")) return; // ملف التثبيت لا يُخزن (كبير ويتجدد)
   if (url.pathname.endsWith("/data/library.json")) {
     // الشبكة أولاً لتصل تحديثات المكتبة، ثم النسخة المحفوظة

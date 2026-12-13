@@ -8,6 +8,7 @@ import { dialect } from "./dialect.js";
 import { SCENES, TR_GUIDE } from "./train.js";
 import { CHK_SEC } from "./chkdata.js";
 import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter, intent } from "./chat.js";
+import { smartOn, smartReady, smartLoad, smartIndex, smartSuggest, smartRemove } from "./smart.js";
 import { ico, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
@@ -4028,7 +4029,27 @@ function chSend(raw, chip = false) {
   if (k === "penalty" && !CH.last && text.split(/\s+/).length <= 3) return chAdd("bot", "عقوبة أي مخالفة؟ اكتب الواقعة وسأبيّنها لك 🙂");
   if (chatter(text)) return chAdd("bot", "تفضّل 🌿 اكتب الواقعة أو المخالفة، وسأعرض لك المادة.", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
   if (!chip && qsWords(text) < 3) return chAdd("bot", "اكتب الواقعة بجملة لا تقل عن ثلاث كلمات حتى أكون دقيقاً ✍️ مثل:", ["ممارس يعمل بدون ترخيص", "صيدلية بدون صيدلي", "جهاز التعقيم معطّل"]);
-  chSearch(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""));
+  chSmart(text.replace(/^(عندي|لدي|ابي|أبي|ابغى|أبغى|ممكن|بغيت)\s+(سؤال|سوال|استفسار|اسألك|اسالك|أسألك|استفسر)\s+(عن|بخصوص|في|على)\s+/, ""), text);
+}
+/* الفهم الذكي (تجريبي): واقعة لم تُفهم بالقواعد ← أقرب ثلاث حالات مدققة يختار منها المفتش، أو البحث في نصوص المواد.
+   النموذج على الجهاز ولا يجزم: كل اقتراح يفتح حالة مربوطة بموادها مسبقاً. */
+function smartCases() {
+  const out = [];
+  KIT.forEach((sec, x) => { if (x >= 5) return; sec.items.forEach((it, y) => out.push({ code: `c:${x}:${y}`, t: it.t })); });
+  for (const [g, G] of Object.entries(TR_GUIDE)) G.items.forEach((it, j) => out.push({ code: `i:${g}:${j}`, t: it[2] || it[0] }));
+  for (const [k, c] of Object.entries(CH_X)) out.push({ code: `x:${k}`, t: c.q });
+  return out;
+}
+async function chSmart(q, typed) {
+  if (!smartOn()) return chSearch(q);
+  const wait = smartReady() ? null : chAdd("bot", "⏳ لحظة، أفهم الواقعة…");
+  let sug = [];
+  try { await smartIndex(smartCases()); sug = await smartSuggest(dialect(q), 3); } catch { sug = []; }
+  wait?.remove();
+  if (!sug.length) return chSearch(q);
+  CH.typed = typed; CH.sq = q;
+  chAdd("bot", `<p class="ch-intro">لم أجد حالة مطابقة بالنص. هل تقصد إحدى هذه الحالات؟</p><p class="ch-note">✦ اقتراح من الفهم الذكي (تجريبي)، فتحقق من انطباق المادة قبل اعتمادها.</p>`,
+    [...sug.map((s) => ({ t: s.t, m: s.code })), { t: "🔎 لا، ابحث في نصوص المواد", m: "s" }]);
 }
 /* قائمة «حاورني» بالاختيارات: من التحية إلى المادة بضغطات، بدون كتابة.
    كل نهاية مربوطة بنص مدقق مسبقاً: بنود دليل المفتش (حسب القسم أو المرفق) أو حالات الحقيبة (حسب نوع المخالفة). */
@@ -4089,6 +4110,7 @@ function chMenu(m, intro) {
   // نص الواقعة كما كتبها المستخدم يبقى سياقاً للعقوبة (نوع المنشأة في م20) حين تُحوَّل إلى حالة جاهزة
   const typed = CH.typed || ""; CH.typed = "";
   if (k === "main") return chTop(true);
+  if (k === "s") { CH.typed = ""; return chSearch(CH.sq || CH.q); }
   if (k === "q") return chAdd("bot", "حسناً. كيف تريد الوصول إلى المادة؟", [{ t: "🏥 حسب القسم أو المرفق", m: "places" }, { t: "📂 حسب نوع المخالفة", m: "kinds" }, chBack("main")]);
   if (k === "places") return chAdd("bot", "اختر القسم أو المرفق:", [...TR_PLACES.filter(([g]) => TR_GUIDE[g]).map(([g, ic, name]) => ({ t: `${ic} ${name}`, m: "p:" + g })), chBack("q"), CH_HOME]);
   if (k === "p") {
@@ -4171,6 +4193,22 @@ $("#ch-form").addEventListener("submit", (e) => { e.preventDefault(); chSend($("
 $("#ch-log").addEventListener("click", (e) => { const b = e.target.closest(".ch-chips button[data-q]"); if (b) chSend(b.dataset.q, true); });
 $("#ch-clear").addEventListener("click", () => { chBox().innerHTML = ""; Object.assign(CH, { last: null, list: [], idx: 0, q: "" }); chTop(false); });
 micFor($("#ch-mic"), $("#ch-input"), { onDone: (q) => { if (q.length >= 2) chSend(q); } });
+// إعداد الفهم الذكي: التنزيل مرة واحدة بطلب المفتش، والإيقاف يحذف النموذج من الجهاز
+function smartCard() {
+  const on = smartOn(); $("#smart-on").hidden = on; $("#smart-off").hidden = !on;
+  $("#smart-st").textContent = on ? "✅ مفعّل: «حاورني» يقترح أقرب الحالات للواقعة التي لا يفهمها بالقواعد." : "غير مفعّل.";
+}
+$("#smart-on").addEventListener("click", async () => {
+  const b = $("#smart-on"), st = $("#smart-st"); b.disabled = true; st.textContent = "⏳ جاري التنزيل…";
+  try {
+    await smartLoad((p) => { st.textContent = `⏳ جاري التنزيل ${p}%`; });
+    st.textContent = "⏳ تجهيز الحالات على الجهاز…"; await smartIndex(smartCases());
+    localStorage.setItem("smartOn", "1"); toast("تم تفعيل الفهم الذكي في «حاورني»");
+  } catch { toast("تعذّر التنزيل، تأكد من الاتصال وحاول مرة أخرى", 4000); }
+  b.disabled = false; smartCard();
+});
+$("#smart-off").addEventListener("click", async () => { await smartRemove(); smartCard(); toast("تم إيقاف الفهم الذكي وحذف النموذج من الجهاز"); });
+smartCard();
 
 /* ---------------- أسئلة مساعدة: أسئلة يوجّهها المفتش لمسؤول المنشأة ويقيّم إجابته ← التكييف ---------------- */
 // q: السؤال بصياغة رسمية، a: الإجابة المطلوبة نظاماً، ks: المواد، v: صياغة المخالفة إن لم تكن الإجابة مستوفاة
