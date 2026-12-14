@@ -252,7 +252,6 @@ async function loadAll() {
   M.list = all.filter((l) => !l.isTpl).sort((a, b) => b.updated - a.updated);
   M.tpls = all.filter((l) => l.isTpl).sort((a, b) => b.updated - a.updated);
   M.learn = (await db.getMeta("ltrLearn", {})) || {};
-  const st = $("#ltr-show-title"); if (st) { st.checked = showTitle(); st.onchange = () => localStorage.setItem("sanad-ltr-title", st.checked ? "1" : "0"); }
   await loadFonts(); await loadHead();
   M.ready = true;
 }
@@ -260,6 +259,7 @@ const plainAll = (l) => [toLine(l.to), l.greet, plainOf(l.html || ""), l.close].
 async function save(l) {
   l.updated = Date.now(); l.plain = plainAll(l);
   await db.put("letters", l);
+  if (l === M.cur) { M.snapObj = JSON.parse(JSON.stringify(l)); M.snap = snapOf(l); document.querySelector("#ml-saved .ml-unsaved")?.remove(); }
   if (l.isTpl) M.tpls = [l, ...M.tpls.filter((x) => x.id !== l.id)];
   else M.list = [l, ...M.list.filter((x) => x.id !== l.id)];
 }
@@ -380,22 +380,37 @@ function drawList() {
   $("#ml-body").innerHTML = `
     <div class="ml-new">
       <button type="button" class="ml-act" id="ml-blank"><span class="ml-act-ic">${ic("pen")}</span><b>خطاب جديد</b><small>بالجهة والتحية والختام جاهزة</small></button>
-      <button type="button" class="ml-act" id="ml-head"><span class="ml-act-ic">${ic("image")}</span><b>نموذج الجهة</b><small>${M.head?.src ? "مُفعّل: خلفية كل خطاباتك" : "صورة ورقة الجهة خلفيةً لخطاباتك"}</small></button>
       <button type="button" class="ml-act" id="ml-tpl"><span class="ml-act-ic">${ic("doc")}</span><b>من نموذج</b><small>${nW(nT, ["نموذج واحد", "نموذجان", "نماذج", "نموذجاً"])} بخانات تُعبّأ</small></button>
+      <details class="ml-more-acts"><summary>${ic("plus")}<span>المزيد: نموذج الجهة، وتصوير خطاب، ورفع ملفات</span></summary><div class="ml-new">
+      <button type="button" class="ml-act" id="ml-head"><span class="ml-act-ic">${ic("image")}</span><b>نموذج الجهة</b><small>${M.head?.src ? "مُفعّل: خلفية كل خطاباتك" : "صورة ورقة الجهة خلفيةً لخطاباتك"}</small></button>
       <label class="ml-act"><input type="file" id="ml-cam" accept="image/*" capture="environment" hidden><span class="ml-act-ic">${ic("camera")}</span><b>تصوير خطاب</b><small>قراءة النص وتجهيزه للتعديل</small></label>
       <label class="ml-act ml-act-wide"><input type="file" id="ml-file" accept=".pdf,.docx,.txt,image/*,application/pdf" multiple hidden><span class="ml-act-ic">${ic("upload")}</span><b>رفع ملفات</b><small>PDF أو Word أو صور، ملف أو أكثر</small></label>
+      </div></details>
     </div>
     <div id="ml-prog" class="ml-prog" hidden></div>
     ${M.list.length ? `<input type="search" id="ml-q" class="chk-q ml-q" placeholder="البحث في الخطابات بالعنوان أو بأي كلمة…" value="${escH(M.q)}" autocomplete="off">
-    <div class="ml-folders">${[["", M.list.length, "كل الخطابات"], ...fl.map((f) => [f, cnt.get(f), f])].map(([f, n, t]) => `<button type="button" class="ml-chip${f === M.folder ? " on" : ""}" data-f="${escH(f)}">${f ? ic(f === CIRC ? "megaphone" : "folder") : ""}<span>${escH(t)}</span><small>${n}</small></button>`).join("")}</div>
-    ${M.folder && M.folder !== UNCAT ? `<div class="ml-fbar"><span>${ic("folder")} ${escH(M.folder)}</span><button type="button" id="ml-ren" class="link-btn">تغيير اسم المجلد</button></div>` : ""}
+    <button type="button" class="ml-fdrop" id="ml-fdrop" aria-haspopup="listbox">${ic(M.folder ? (M.folder === CIRC ? "megaphone" : "folder") : "mail")}<b>${escH(M.folder || "كل الخطابات")}</b><small>${M.folder ? cnt.get(M.folder) : M.list.length}</small><i>▾</i></button>
+    ${M.folder && M.folder !== UNCAT ? `<div class="ml-fbar"><span></span><button type="button" id="ml-ren" class="link-btn">تغيير اسم المجلد</button></div>` : ""}
     <div class="ml-list">${hits.map((l) => `<div class="ml-card" data-id="${l.id}"><button type="button" class="ml-card-main"><span class="ml-card-ic">${ic("mail")}</span><span class="ml-card-t"><b>${escH(l.title || "خطاب دون عنوان")}</b><small>${ic("folder")}<span>${escH(l.folder || UNCAT)}</span><span class="ml-dot">·</span><span>${fmtDate(l.updated)}</span></small><span class="ml-snip">${snippet(l, ws)}</span></span></button><button type="button" class="ml-kebab" data-more="${l.id}" aria-label="خيارات الخطاب">${KEBAB}</button></div>`).join("") || `<p class="hint">لا توجد خطابات تطابق هذه الكلمات${M.folder ? " في هذا المجلد" : ""}.</p>`}</div>
     <p class="hint small ml-note">${ic("lock")} الخطابات محفوظة في هذا الجهاز فقط، وتُضمَّن في <button type="button" class="link-btn" id="ml-bk">النسخة الاحتياطية</button> للتطبيق. ولحذف خطاب أو إنشاء مسودة منه أو حفظه كنموذج اضغط زر الخيارات ⋮ بجانبه.</p>`
-    : `<div class="ml-empty">${ic("mail")}<b>لا توجد خطابات محفوظة بعد</b><p>ابدأ خطاباً جديداً أو من نموذج جاهز، أو صوّر خطاباً ورقياً، أو ارفع ملف PDF أو Word ليصبح قابلاً للتعديل. ويُحفظ كل خطاب تلقائياً في مجلد الجهة المرسل إليها.</p></div>`}`;
+    : `<div class="ml-empty">${ic("mail")}<b>لا توجد خطابات محفوظة بعد</b><p>ابدأ خطاباً جديداً أو من نموذج جاهز، أو صوّر خطاباً ورقياً، أو ارفع ملف PDF أو Word ليصبح قابلاً للتعديل. ويُحفظ كل خطاب في مجلد الجهة المرسل إليها.</p></div>`}`;
   if (M.q) { const q = $("#ml-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
 // اختيار مجلد الخطاب من قائمة المجلدات، أو إنشاء مجلد جديد باسم
 const showTitle = () => localStorage.getItem("sanad-ltr-title") === "1";
+// الحفظ التلقائي اختياري (مفتاح في الإعدادات)؛ إن كان متوقفاً يُسأل المستخدم عند الخروج: هل تود حفظ المسودة؟
+const autoSave = () => localStorage.getItem("sanad-ltr-auto") === "1";
+const snapOf = (l) => { const { updated, plain, ...r } = l; return JSON.stringify(r); };
+function isDirty() { const l = M.cur; if (!l || M.view !== "edit") return false; const d = $("#ml-doc"); if (d) l.html = d.innerHTML; return snapOf(l) !== M.snap || !M.list.includes(l); }
+function revertCur() { const l = M.cur; if (!l || !M.snapObj) return; for (const k of Object.keys(l)) delete l[k]; Object.assign(l, JSON.parse(JSON.stringify(M.snapObj))); }
+// يعيد true إن جاز الخروج (حُفظ أو تُرك)، وfalse للبقاء في المحرر
+async function askLeave() {
+  if (autoSave() || !isDirty()) return true;
+  const v = await sheet("هل تود حفظ مسودة الخطاب؟", [{ v: "save", t: "حفظ المسودة", ic: "save" }, { v: "drop", t: "الخروج دون حفظ", ic: "x", danger: true }]);
+  if (v === "save") { await save(M.cur); C.toast("حُفظت مسودة الخطاب."); return true; }
+  if (v === "drop") { if (M.list.includes(M.cur)) revertCur(); M.cur = null; return true; }
+  return false;
+}
 function syncFolderUI() {
   const l = M.cur, f = $("#ml-folder"), b = $("#ml-fpick b"); if (!l || !f) return;
   f.value = l.folder === UNCAT ? "" : (l.folder || ""); if (b) b.textContent = l.folder && l.folder !== UNCAT ? l.folder : UNCAT;
@@ -427,7 +442,7 @@ async function fromTemplate(t) {
   if (!t.isTpl) { l.sigTitle = localStorage.getItem("sigTitle") || ""; l.sigName = localStorage.getItem("author") || ""; l.folder = UNCAT; }
   M.cur = l; await fillForm(l);
   const d = detectFolder(l); if (l.folder === UNCAT) { l.folder = d.folder; l.key = d.key; l.auto = d.folder; }
-  await save(l); openEditor(l);
+  if (autoSave()) await save(l); openEditor(l);
 }
 
 /* ---------------- الاستيراد ---------------- */
@@ -740,7 +755,7 @@ function edHtml(l) {
       <button type="button" id="ml-dup" title="مسودة من الخطاب" aria-label="مسودة من الخطاب">${ic("copy")}</button>
       <button type="button" id="ml-del" class="ml-del" title="حذف الخطاب" aria-label="حذف الخطاب">${ic("trash")}</button>
     </div>
-    <p class="hint small ml-saved" id="ml-saved">يُحفظ الخطاب تلقائياً أثناء الكتابة.</p>
+    <p class="hint small ml-saved" id="ml-saved">${autoSave() ? "يُحفظ الخطاب تلقائياً أثناء الكتابة." : `الحفظ التلقائي متوقف (يُفعّل من الإعدادات). <button type="button" id="ml-savenow" class="link-btn">حفظ المسودة الآن</button>`}</p>
   </div>`;
 }
 function grow(t) { if (!t) return; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
@@ -752,6 +767,7 @@ function fitSel(sel) {
   sel.style.width = Math.ceil(m.getBoundingClientRect().width + 10) + "px"; m.remove();
 }
 function openEditor(l) {
+  if (M.cur !== l || M.view !== "edit") { M.snapObj = JSON.parse(JSON.stringify(l)); M.snap = snapOf(l); }
   M.cur = l; setTop("edit"); if (l.html?.includes("ml-sp")) l.html = stripSpell(l.html);
   $("#ml-body").innerHTML = edHtml(l);
   $("#ml-body").scrollTop = 0; $("#ml").scrollTop = 0;
@@ -765,6 +781,7 @@ function queueSave(msg = "حُفظ") {
   const l = M.cur; if (!l) return;
   clearTimeout(M.saveT);
   if (M.view === "edit") queuePages();
+  if (M.view === "edit" && !autoSave()) { const s = $("#ml-saved"); if (s && !s.querySelector(".ml-unsaved")) s.insertAdjacentHTML("afterbegin", `<span class="ml-unsaved">تغييرات غير محفوظة · </span>`); return; }
   M.saveT = setTimeout(async () => { await save(l); const s = $("#ml-saved"); if (s) s.textContent = `${msg} ✓`; }, 450);
 }
 function syncDoc() { const d = $("#ml-doc"); if (d && M.cur) { M.cur.html = d.innerHTML; queueSave(); } }
@@ -1415,15 +1432,17 @@ const hideSugg = () => { const b = $("#ml-sugg"); if (b) b.hidden = true; };
 /* ---------------- الأحداث ---------------- */
 function bind() {
   const dlg = $("#ml"), body = $("#ml-body");
-  $("#ml-close").addEventListener("click", () => dlg.close());
+  $("#ml-close").addEventListener("click", async () => { if (await askLeave()) dlg.close(); });
   const back = async () => {
     if (M.view === "review") { if (!(await C.askConfirm("هل تريد إلغاء حفظ الخطابات المقروءة؟", { ok: "إلغاء الحفظ", danger: true }))) return; return drawList(); }
-    clearTimeout(M.saveT); const l = M.cur; if (l) save(l).then(drawList); else drawList();
+    clearTimeout(M.saveT);
+    if (!autoSave() && M.view === "edit") { if (await askLeave()) drawList(); return; }
+    const l = M.cur; if (l) save(l).then(drawList); else drawList();
   };
   $("#ml-up").addEventListener("click", back);
   $("#ml-more")?.addEventListener("click", () => { const l = M.cur; if (l) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; letterMenu(l); } });
   dlg.addEventListener("cancel", (e) => { if (M.view !== "list") { e.preventDefault(); back(); } });
-  dlg.addEventListener("close", () => { if (M.cur) save(M.cur); });
+  dlg.addEventListener("close", () => { if (M.cur && (autoSave() || M.view !== "edit")) save(M.cur); });
   body.addEventListener("change", async (e) => {
     const t = e.target, l = M.cur;
     if (t.id === "ml-cam" || t.id === "ml-file") { const fs = [...t.files]; t.value = ""; return importFiles(fs); }
@@ -1479,6 +1498,7 @@ function bind() {
     e.preventDefault(); document.execCommand("insertHTML", false, clean(h)); syncDoc();
   });
   body.addEventListener("click", async (e) => {
+    if (e.target.closest("#ml-savenow") && M.cur) { const d = $("#ml-doc"); if (d) M.cur.html = d.innerHTML; await save(M.cur); return C.toast("حُفظت مسودة الخطاب."); }
     const t = e.target;
     const c = t.closest(".ml-tb button[data-c]"); if (c) return cmd(c.dataset.c);
     const sp = t.closest("#ml-doc mark.ml-sp"); if (sp) return spellFix(sp);
@@ -1486,10 +1506,15 @@ function bind() {
     const ap = t.closest("[data-apos]"); if (ap) { const a = M.cur?.atts?.find((x) => x.id === ap.dataset.apos); if (a) { a.pos = a.pos === "before" ? "after" : "before"; drawAtts(); queueSave(); } return; }
     const ad = t.closest("[data-adel]"); if (ad) { const a = M.cur?.atts?.find((x) => x.id === ad.dataset.adel); if (a && (await C.askConfirm(`هل تريد إزالة المرفق «${a.name || "مرفق"}» من هذا الخطاب؟`, { ok: "إزالة", danger: true }))) { M.cur.atts = M.cur.atts.filter((x) => x !== a); drawAtts(); queueSave("أُزيل المرفق"); } return; }
     if (t.closest("#ml-fpick") && M.cur) return pickFolder(M.cur);
-    if (t.closest("#ml-blank")) { const l = newLetter(); await save(l); return openEditor(l); }
+    if (t.closest("#ml-blank")) { const l = newLetter(); if (autoSave()) await save(l); return openEditor(l); }
     if (t.closest("#ml-tpl")) return drawTemplates();
     if (t.closest("#ml-head")) return hfDialog(null, true);
-    const ch = t.closest(".ml-chip"); if (ch) { M.folder = ch.dataset.f; return drawList(); }
+    if (t.closest("#ml-fdrop")) {
+      const cnt = new Map(); M.list.forEach((l) => cnt.set(l.folder || UNCAT, (cnt.get(l.folder || UNCAT) || 0) + 1));
+      const fl = [...cnt.keys()].sort((a, b) => (a === UNCAT) - (b === UNCAT) || (b === CIRC) - (a === CIRC) || cnt.get(b) - cnt.get(a) || a.localeCompare(b, "ar"));
+      const v = await sheet("عرض الخطابات", [{ v: "\u0000", t: `كل الخطابات (${M.list.length})`, ic: "mail", on: !M.folder }, ...fl.map((f) => ({ v: f, t: `${f} (${cnt.get(f)})`, ic: f === CIRC ? "megaphone" : "folder", on: f === M.folder }))]);
+      if (v == null) return; M.folder = v === "\u0000" ? "" : v; return drawList();
+    }
     const km = t.closest("[data-more]"); if (km) { const l = M.list.find((x) => x.id === km.dataset.more); if (l) letterMenu(l); return; }
     const tm = t.closest("[data-tmore]");
     if (tm) {

@@ -2338,3 +2338,19 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .hc-head .tour-open { flex: none; white-space: nowrap; font-size: min(.85rem, 3.6vw); }
 .qz-top > b { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .qz-top .ch-clear { white-space: nowrap; font-size: min(.82rem, 3.5vw); padding-inline: 10px; }
+
+/* «خطاباتي»: المجلدات قائمة منسدلة، وأزرار الإنشاء الإضافية مطوية */
+.ml-fdrop { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 10px; padding: 0 14px; height: 44px; min-height: 0; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; font-size: .92rem; font-weight: 600; text-align: start; }
+.ml-fdrop .sv, .ml-fdrop svg { width: 18px; height: 18px; flex: none; color: var(--brand); }
+.ml-fdrop b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.ml-fdrop small { flex: none; min-width: 24px; padding: 1px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand); font-size: .78rem; text-align: center; }
+.ml-fdrop i { flex: none; font-style: normal; color: var(--muted); }
+.ml-more-acts { grid-column: 1 / -1; }
+.ml-more-acts > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 8px 4px; color: var(--brand); font-size: .84rem; font-weight: 600; cursor: pointer; border-radius: 12px; }
+.ml-more-acts > summary::-webkit-details-marker { display: none; }
+.ml-more-acts > summary .sv, .ml-more-acts > summary svg { width: 16px; height: 16px; flex: none; }
+.ml-more-acts > summary::after { content: ""; margin-inline-start: auto; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.ml-more-acts[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.ml-more-acts > .ml-new { margin: 6px 0 0; }
+.ml-unsaved { color: #b8860b; font-weight: 700; }
+.ml-note .link-btn { display: inline; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
