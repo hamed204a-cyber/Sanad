@@ -399,7 +399,19 @@ async function loadBundled(force = false) {
 }
 
 // وثيقة محمية: داخلية للجهة، فلا تُحمَّل نصوصها في التطبيق ويُدَلّ على مصدرها الرسمي
-const LOCK_NOTE = "لا يمكن الوصول إليه داخل التطبيق، ويمكنك تحميله من الموقع الرسمي لوزارة الصحة.";
+const LOCK_NOTE = "غير مضمّنة في التطبيق. لتفعيلها: أضف نسختك منها إلى المكتبة من «إضافة نظام» بعنوان يتضمن «سياسة الالتزام»، ويستند إليها التطبيق تلقائياً في مسار الإجراء بالتدريب وإجراءات تحصيل الغرامة.";
+// سياسة الالتزام لا يُضمَّن شيء من نصها في التطبيق؛ إن أضافها المستخدم للمكتبة يُستند إليها تلقائياً
+const POL_NOTE = "خطوات الإجراء والإثبات وفق «سياسة الالتزام والضبط والإنفاذ» غير مضمّنة في التطبيق. لتفعيلها أضف نسختك منها إلى المكتبة («إضافة نظام»)، ويستند إليها التطبيق تلقائياً.";
+const polDoc = () => [...state.docs.values()].find((d) => !d.locked && d.source !== "bundled" && /سياسة\s*الالتزام/.test(d.title));
+function polArt(secs) {
+  const d = polDoc(); if (!d) return null;
+  const arts = state.articles.filter((a) => a.docId === d.id);
+  for (const s of secs) {
+    const re = new RegExp("(^|[^\\d.\\/-])" + s.replace(/[./]/g, "[./-]") + "(?![\\d])");
+    const a = arts.find((x) => re.test(String(x.label || "")) || re.test(x.text)); if (a) return a;
+  }
+  return arts[0] || null;
+}
 function renderLibrary() {
   const docs = [...state.docs.values()].sort((a, b) => a.title.localeCompare(b.title, "ar"));
   $("#lib-stats").textContent = `${docs.length} نظام/لائحة · ${nW(state.articles.length, ["مادة واحدة", "مادتان", "مواد", "مادة", "مادة"])}`;
@@ -550,7 +562,7 @@ function preparePreview(text, title) {
 $("#imp-save").addEventListener("click", async () => {
   const p = state.pending; if (!p) return;
   const title = $("#imp-title").value.trim() || p.title;
-  const existing = [...state.docs.values()].find((d) => d.title === title);
+  const existing = [...state.docs.values()].find((d) => d.title === title && !d.locked);
   if (existing && !(await askConfirm(`يوجد نظام بنفس الاسم «${title}». استبداله؟`))) return;
   const id = existing?.id || "u-" + uid();
   await db.saveDocument({ id, title, ref: $("#imp-ref").value.trim() || p.ref, source: "user", addedAt: Date.now() }, p.articles);
@@ -1752,7 +1764,7 @@ const QS_EXPAND = [
     add: "على المؤسسات الصحية التعاون مع المفتشين وتسهيل مهامهم لجان للتفتيش على المؤسسات الصحية الخاصة حق التفتيش على المنشآت الصيدلية",
     target: [["reg-phi", 17], ["law-pharm", 35, /صيدل/], ["law-phi", 17], ["law-phi", 21]], drop: [["law-hp", 23], ["reg-hp", 23], ["reg-phi", 3], ["law-phi", 3]], noAnnex: true },
   // ——— وقائع الممارسة (أسئلة «حاورني» الحوارية) ———
-  // تجارب على المرضى ← العمليات التجريبية وغير المسبوقة خطأ مهني (مزاولة م27/3)، وإجراءات العمليات (سياسة الالتزام 27.6)
+  // تجارب على المرضى ← العمليات التجريبية وغير المسبوقة خطأ مهني (مزاولة م27/3)، وإجراءات العمليات
   { re: /(تجارب|تجربه|تجريبي|تجريبيه)[^.]{0,30}(مريض|مرضى|المرضى|انسان|إنسان|بشر)|(مريض|مرضى|المرضى)[^.]{0,30}(تجارب|تجريبي)/,
     add: "إجراء العمليات الجراحية التجريبية وغير المسبوقة على الإنسان بالمخالفة للقواعد المنظمة لذلك الخطأ المهني الصحي",
     target: [["law-hp", 27], ["law-hp", 31, null, "soft"]], noAnnex: true },
@@ -1789,7 +1801,7 @@ const QS_EXPAND = [
   { re: /(يعالج|يفحص|فحص|كشف|معاين)\S*[^.]{0,20}(مريض[ةه]|امرأ[ةه]|امرا[ةه]|حرم[ةه]|بنت|سيد[ةه]|مراجع[ةه])[^.]{0,25}(بدون|دون|بلا|من غير|بغير|ما في|مافي|لا يوجد) (وجود |حضور )?(ال)?(ممرض|محرم|مرافق|احد|أحد)|خلو[ةه]/,
     add: "يزاول الممارس الصحي مهنته في نطاق احترام كرامة الإنسان مراعيا في عمله العادات والتقاليد السائدة في المملكة احترام حقوق المرضى وذويهم وفقا للمبادئ الشرعية",
     target: [["law-hp", 5], ["reg-hp", 5], ["law-hp", 31, null, "soft"]], noAnnex: true },
-  // شهادة أو مؤهل مزوّر ← تقديم بيانات غير صحيحة للحصول على الترخيص (مزاولة م28/2)، وحظر المزاولة بلا ترخيص (م2)، وإجراءات تهم التزوير (سياسة الالتزام 19.2)
+  // شهادة أو مؤهل مزوّر ← تقديم بيانات غير صحيحة للحصول على الترخيص (مزاولة م28/2)، وحظر المزاولة بلا ترخيص (م2)
   { re: /(مزور|مزوره|مزورة|تزوير|مزيف|مزيفه|مزيفة|مضروب|مضروبه)/,
     add: "قدم بيانات غير مطابقة للحقيقة أو استعمل طرقا غير مشروعة كان من نتيجتها منحه ترخيصا بمزاولة المهن الصحية تهم التزوير",
     target: [["law-hp", 28], ["law-hp", 2]], noAnnex: true },
@@ -4324,20 +4336,29 @@ function trResult(i) {
     ${p.bad ? trPath(p) : ""}
     <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
 }
-// مسار الإجراء والإثبات للمخالفة: من سياسة الالتزام والضبط والإنفاذ ولوائح التفتيش نصاً، بلا تصنيف من عندنا
+// مسار الإجراء والإثبات للمخالفة: من لوائح التفتيش نصاً، ومن سياسة الالتزام إن أضافها المستخدم للمكتبة (pol: أرقام الإجراءات فقط)
 const TR_SRC = {
-  note: { k: "pol-compl|42", f: "مهلة تصحيحية لا تتجاوز 14 يوم", n: "سياسة الالتزام 211.1 و211.7" },
-  risk: { k: "pol-compl|42", f: "يتم التعهد الفوري", n: "سياسة الالتزام 211.4 و211.5" },
-  r24: { k: "pol-compl|2", f: "تتطلب اجراء تحفظي خلال 24 ساعة", n: "سياسة الالتزام 1.25" },
-  grave: { k: "pol-compl|42", f: "المخالفات الجنائية أو الجسيمة", n: "سياسة الالتزام 211.6" },
-  hp28: { k: "pol-compl|3", f: "محضر ضبط مخالفات المادة الثامنة والعشرون الموحد", n: "سياسة الالتزام 2.1" },
-  tasn: { k: "pol-compl|2", f: "بتسنيد الملاحظات المرصودة", n: "سياسة الالتزام 1.40" },
+  note: { pol: ["211.1", "211.7"], t: "الملاحظة والإنذار والتعهد بالتصحيح", n: "سياسة الالتزام 211.1 و211.7" },
+  risk: { pol: ["211.4", "211.5"], t: "إذا كانت المخالفة تمثل خطراً على سلامة المرضى", n: "سياسة الالتزام 211.4 و211.5" },
+  r24: { pol: ["1.25"], t: "محضر التفتيش الذي يتطلب إجراءً تحفظياً", n: "سياسة الالتزام 1.25" },
+  grave: { pol: ["211.6"], t: "المخالفات الجنائية أو الجسيمة", n: "سياسة الالتزام 211.6" },
+  hp28: { pol: ["2.1"], t: "محضر ضبط مخالفات المادة الثامنة والعشرين", n: "سياسة الالتزام 2.1" },
+  tasn: { pol: ["1.40"], t: "تسنيد الملاحظات", n: "سياسة الالتزام 1.40" },
   rec: { k: "reg-phi|17", f: "الاطلاع على السجلات", n: "لائحة المؤسسات م3/17" },
   recPh: { k: "reg-pharm|35", f: "الاطلاع على السجلات", n: "لائحة المنشآت الصيدلانية م3/35" },
-  say: { k: "pol-compl|2", f: "محضر افادة او سماع اقوال", n: "سياسة الالتزام 1.41" },
-  tahr: { k: "pol-compl|2", f: "يتم توثيق تحريز", n: "سياسة الالتزام 1.44" },
+  say: { pol: ["1.41"], t: "محضر الإفادة", n: "سياسة الالتزام 1.41" },
+  tahr: { pol: ["1.44"], t: "التحريز", n: "سياسة الالتزام 1.44" },
   ph35: { k: "reg-pharm|35", f: "يعد عضو التفتيش محضر", n: "لائحة المنشآت الصيدلانية م3/35 (د)" },
 };
+const trSrcArt = (r) => (r.pol ? polArt(r.pol) : trArt(r));
+// إجراءات تحصيل الغرامة في الحاسبة: من سياسة الالتزام إن أضافها المستخدم، وإلا التنويه
+const FN_POL = [["تحصيل الغرامة والإنذار النهائي وإيقاف الخدمات", ["4.2", "4.4", "4.5"], "4/2، 4/4، 4/5، 4/6"], ["التقسيط", ["204"], "الإجراء 204"], ["الإعفاء", ["205"], "الإجراء 205"]];
+function fnPolDraw() {
+  const box = $("#fn-pol"); if (!box) return;
+  box.innerHTML = polDoc() ? FN_POL.map(([t, s, n], i) => `<b>${t}</b> <button type="button" class="link-btn" data-fnpol="${i}">📄 سياسة الالتزام ${n}</button>`).join("<br>") : `<span class="hint">${POL_NOTE.replace("خطوات الإجراء والإثبات", "إجراءات تحصيل الغرامة وتقسيطها والإعفاء منها")}</span>`;
+}
+document.querySelector(".fn-proc")?.addEventListener("toggle", (e) => { if (e.target.open) fnPolDraw(); });
+$("#fn-pol")?.addEventListener("click", (e) => { const b = e.target.closest("[data-fnpol]"); if (!b) return; const r = FN_POL[+b.dataset.fnpol], a = polArt(r[1]); if (a) openArticle(a, null, [], r[1][0]); });
 function trPath(p) {
   const a = trArt(p); if (!a) return "";
   // مرفقات اللائحة التنفيذية لنظام المؤسسات الصحية الخاصة جزء منها، فتأخذ عقوبة م21
@@ -4345,25 +4366,22 @@ function trPath(p) {
   const pen = sheetPenalty(annex ? { ...a, docId: "reg-phi", num: 3 } : a, "");
   // الصيدليات تخضع لنظام المنشآت الصيدلانية، فإجراء الإنذار (211) الخاص بالمؤسسات الصحية الخاصة لا يُعرض لها
   const pharm = pen?.v.id === "pharm37" || /^pharm/.test(TR.sc?.id || ""), h28 = pen?.v.id === "hp28";
-  const src = (key) => { const r = TR_SRC[key]; return trArt(r) ? ` <button type="button" class="tr-src" data-s="${key}">📄 ${esc(r.n)}</button>` : ""; };
+  const src = (key) => { const r = key && TR_SRC[key]; return r && trSrcArt(r) ? ` <button type="button" class="tr-src" data-s="${key}">📄 ${esc(r.n)}</button>` : ""; };
   const li = (txt, key, on) => `<li${on ? ' class="on"' : ""}>${txt}${src(key)}</li>`;
+  const pol = !!polDoc(), pli = (key, on) => (pol ? li(`<b>${esc(TR_SRC[key].t)}</b>`, key, on) : "");
   const facts = p.see + " " + (p.info || "");
-  const steps = pharm
-    ? (h28 ? li("<b>مخالفة جزائية (م28 من نظام مزاولة المهن):</b> يُضبط مرتكبها ويُحال المحضر إلى النيابة العامة وفق محضر ضبط مخالفات المادة الثامنة والعشرون الموحد.", "hp28", true) : "") + li("يعد عضو التفتيش محضراً يثبت فيه الملاحظات والمخالفات، ويرفق به الوثائق التي يحصل عليها، ويثبت الزيارة في سجل الصيدلية قبل إحالتها إلى لجنة المخالفات.", "ph35", !h28)
-    : (h28 ? li("<b>مخالفة جزائية (م28 من نظام مزاولة المهن):</b> يُضبط مرتكبها ويُحال المحضر إلى النيابة العامة وفق محضر ضبط مخالفات المادة الثامنة والعشرون الموحد.", "hp28", true) : "")
-      + li("<b>الأصل:</b> تُسجَّل ملاحظة بمهلة تصحيحية لا تتجاوز 14 يوماً من تاريخ الزيارة، ويوقّع مسؤول المؤسسة على الإنذار والتعهد بالتصحيح.", "note", !h28)
-      + li("<b>إذا كانت تمثل خطراً على سلامة المرضى:</b> تعهّد فوري من مسؤول المؤسسة بإيقاف الممارسة محل الخطر، مع الإجراء الاحترازي عند الحاجة (م23).", "risk")
-      + li("ومحضر التفتيش الذي يتطلب إجراءً تحفظياً يُحال للجان المخالفات خلال 24 ساعة بحد أقصى.", "r24")
-      + li("<b>إذا كانت جنائية أو جسيمة</b> (كتمكين ممارسين من العمل بدون ترخيص) أو مرتبطة بخطأ طبي ألحق ضرراً بمريض: يُستكمل ضبطها وتُحال للجان المختصة مباشرة.", "grave", h28);
-  const proof = li("محضر التفتيش، وتُسنَد الملاحظة على المادة النظامية المرتبطة بمعيار التفتيش.", "tasn")
+  const steps = (h28 ? li("<b>مخالفة جزائية (م28 من نظام مزاولة المهن):</b> يُضبط مرتكبها ويُحال إلى النيابة العامة.", null, true) + pli("hp28") : "")
+    + (pharm ? li("يعد عضو التفتيش محضراً يثبت فيه الملاحظات والمخالفات، ويرفق به الوثائق التي يحصل عليها، ويثبت الزيارة في سجل الصيدلية قبل إحالتها إلى لجنة المخالفات.", "ph35", !h28)
+      : pli("note", !h28) + pli("risk") + pli("r24") + pli("grave", h28));
+  const proof = pli("tasn")
     + (/سجل/.test(facts) ? li("الاطلاع على السجلات.", pharm ? "recPh" : "rec") : "")
-    + (!pharm ? li("محضر إفادة أو سماع أقوال إن دوّنته أثناء الزيارة، ويُرفق مع محضر الزيارة.", "say") : "")
-    + (/دوا|أدوي|ادوي|مستلزم|أدوات|ادوات|منته|مستحضر|رزم|إبر|ابر/.test(facts) ? li("إن تحفظت على أدوية أو مستلزمات أو أدوات مخالفة: يوثَّق تحريزها ويُرفق مع محاضر الزيارة.", "tahr") : "");
+    + (!pharm ? pli("say") : "")
+    + (/دوا|أدوي|ادوي|مستلزم|أدوات|ادوات|منته|مستحضر|رزم|إبر|ابر/.test(facts) ? pli("tahr") : "");
   const penTxt = pen ? `${esc(pen.v.src)}: ${esc(pen.lbl)} ${esc(pen.amt)}${pen.notes.length ? "، " + pen.notes.map(esc).join("، ") : ""}${annex ? " (المرفق جزء من اللائحة التنفيذية للنظام)" : ""}` : "المرجع لا يتضمن نص عقوبة، فتُسنَد الملاحظة على المادة النظامية المرتبطة بالمعيار.";
   return `<details class="tr-path"><summary>⚖️ مسار الإجراء والإثبات</summary>
-    <div class="tr-q">المسار</div><ul>${steps}</ul>
+    <div class="tr-q">المسار</div>${steps ? `<ul>${steps}</ul>` : ""}${pol ? "" : `<p class="hint">${POL_NOTE}</p>`}
     <div class="tr-q">العقوبة</div><p>${penTxt}</p>
-    <div class="tr-q">الإثبات</div><ul>${proof}</ul>
+    ${proof ? `<div class="tr-q">الإثبات</div><ul>${proof}</ul>` : ""}
     <p class="hint">تقدير الخطر والجسامة للمفتش ولجنة المخالفات. التطبيق لا يصنّف المخالفة من عنده.</p></details>`;
 }
 function trSummary() {
@@ -4393,7 +4411,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
-  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trArt(r); return a && openArticle(a, null, [], r.f); }
+  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0]); }
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, null, true); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
