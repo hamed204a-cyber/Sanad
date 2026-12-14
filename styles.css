@@ -2425,3 +2425,6 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .home-tiles { grid-auto-rows: 1fr; grid-auto-flow: row dense; align-items: stretch; }
 .home-tiles .tile { height: 100%; box-sizing: border-box; min-height: 0; }
 .home-tiles .tile-quiz { min-height: 0; }
+
+/* وثيقة للاستئناس لم تسرِ بعد */
+.tag.pend { background: #fff4d6; color: #7a5a00; border: 1px solid #e8c766; }

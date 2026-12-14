@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.1";
+const APP_VERSION = "1.10.2";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -416,7 +416,7 @@ function renderLibrary() {
       <div class="doc-item${d.locked ? " is-lock" : d.id.startsWith("annex-") ? " is-annex" : ""}"><div class="doc-info">
         <div class="doc-t"><b>${esc(d.title)}</b>${d.locked ? ' <span class="chip prot">🔒 محمي</span>' : d.source !== "bundled" ? ' <span class="chip">أضفته أنت</span>' : ""}</div>
         ${d.ref ? `<div class="meta doc-ref">${esc(d.ref).replace(/\u2066(.*?)\u2069/g, '<span class="nw" dir="ltr">$1</span>')}</div>` : ""}
-        ${d.note ? `<div class="doc-note">⚠️ ${esc(d.note)}</div>` : ""}
+        ${docNote(d) ? `<div class="doc-note">⚠️ ${esc(docNote(d))}</div>` : ""}
         <div class="meta doc-src">${srcLine}</div>
         ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
           : `<div class="meta doc-n">${n}${src}</div></div>
@@ -1365,6 +1365,10 @@ $("#cls").addEventListener("click", (e) => {
 
 /* ---------------- البحث السريع: المادة مباشرة ---------------- */
 // الترتيب: المواد الأساسية لنوع المخالفة، ثم أدق بند من المرفق المختص، ثم بقية النتائج
+// وثائق تسري في تاريخ لاحق: تُعرض للاستئناس مع تنبيه، ويزول التنبيه تلقائياً عند نفاذها
+const EFFECTIVE = { "law-cp": "2027-05-26" };
+const pendingDoc = (id) => !!EFFECTIVE[id] && Date.now() < Date.parse(EFFECTIVE[id] + "T00:00:00");
+const docNote = (d) => (EFFECTIVE[d.id] && !pendingDoc(d.id) ? "" : d.note || "");
 function quickResults(q, n = 12, scope = null) {
   const cats = classify(q);
   const out = [], seen = new Set();
@@ -1855,7 +1859,7 @@ function runQuick() {
   box.innerHTML = fix + (state.qs.length ? state.qs.map((o, i) => {
     const ex = qsTidy(o.sent.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), i ? 90 : 200);
     return `<div class="qs-item${i ? " more" : " answer"}" data-i="${i}">
-      <div class="head"><b>${esc(quickLabel(o))}</b><button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
+      <div class="head"><b>${esc(quickLabel(o))}</b>${pendingDoc(o.a.docId) ? '<span class="tag pend">للاستئناس · لم يُعمل به بعد</span>' : ""}<button type="button" class="pin-star${isPinned(o.a) ? " on" : ""}" data-act="pin" aria-label="تثبيت المادة" title="تثبيت المادة">${isPinned(o.a) ? "★" : "☆"}</button>${!i ? `<span class="tag">الأقرب</span>` : o.tag === "عقوبة" ? `<span class="tag">عقوبة</span>` : ""}</div>
       ${(() => { const stop = new Set(["هل","يجوز","أن","ان","على","من","في","إلى","الى","عن","مع","ما","لا","هذه","هذا","التي","الذي","بعد","قبل","عند","او","أو","ولا"]); const body = qsNorm(o.a.text); const words = [...new Set(q0.split(/[\s،؟?.,!]+/).filter((w) => w.length >= 3 && !stop.has(w)))]; const hit = words.filter((w) => body.includes(qsNorm(w))).slice(0, 4); return hit.length ? `<p class="qs-why">طابقت: ${hit.map(esc).join(" · ")}</p>` : ""; })()}
       <p class="txt">${highlight(esc(ex), state.qsTerms)}</p>
       <div class="row wrap qs-act"><button type="button" data-act="copy">نسخ</button><button type="button" data-act="cite">استشهاد</button><button type="button" data-act="share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button><button type="button" data-act="full">النص كاملاً</button><button type="button" data-act="sheet">الورقة</button>${origUrl(o.a) ? `<button type="button" data-act="orig">الأصل</button>` : ""}<button type="button" data-act="use" title="استخدمها في التكييف">للتكييف</button></div>
@@ -2006,7 +2010,7 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   stopListen();
   $("#art-title").textContent = articleLabel(a);
   const d = state.docs.get(a.docId);
-  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? "، " + d.ref : "") : "")) + (a.pagesRef ? `، ص ${a.pagesRef}` : "") + (d?.note ? `، ⚠️ ${d.note}` : "");
+  $("#art-doc").textContent = (docLine || (d ? d.title + (d.ref ? "، " + d.ref : "") : "")) + (a.pagesRef ? `، ص ${a.pagesRef}` : "") + (d && docNote(d) ? `، ⚠️ ${docNote(d)}` : "");
   // الشاهد: الفقرة الأقرب للواقعة تُعرض أعلى المادة وتُظلَّل في النص، فلا يحتاج المفتش لقراءة المادة كلها
   const want = hint || (terms || []).join(" "), flat = a.text.replace(/\s+/g, " ").trim();
   let key = want && flat.length > 260 ? qzPickClause(a.text, want).trim() : "";
@@ -3552,6 +3556,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.2": [
+    ["⚖️", "نظام حماية المستهلك للاستئناس", "أُضيف إلى فئة الغش في التكييف، وهو لم يُعمل به بعد؛ يظهر تنبيه بذلك، ويزول تلقائياً عند نفاذه."],
+    ["🔎", "الغش التجاري يستند إلى النظام", "فئة الغش في التكييف تستند إلى نظام مكافحة الغش التجاري، والنظام متاح بمواده الثلاثين في المكتبة."],
+  ],
   "1.10.1": [
     ["📅", "الأيام الصحية كل سنة", "التواريخ تنتقل للسنة التالية تلقائياً، والأيام المتغيرة (مثل اليوم العالمي للكلى: ثاني خميس من مارس) تُحسب بقاعدتها، مع ذكر السنة في التاريخ."],
   ],
