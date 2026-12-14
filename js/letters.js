@@ -601,9 +601,8 @@ function edHtml(l) {
   const nTok = tokensOf(l).length;
   return `<div class="ml-ed">
     <div class="ml-meta">
-      <label>عنوان الخطاب<small class="ml-why">للحفظ والبحث في «خطاباتي»، ولا يظهر في الخطاب.</small><input id="ml-title" type="text" value="${escH(l.title)}" placeholder="مثال: طلب تزويد بتقرير الجولة" autocomplete="off"></label>
-      <label>المجلد<small class="ml-why">لتنظيم الخطابات المحفوظة بحسب الجهة، ولا يظهر في الخطاب.</small><input id="ml-folder" type="text" list="ml-fl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"><datalist id="ml-fl">${[CIRC, ...fs.filter((f) => f !== CIRC)].map((f) => `<option value="${escH(f)}">`).join("")}</datalist></label>
-      ${rs.length && !l.scan ? `<label>اختيار المرسل إليه من الجهات السابقة<select id="ml-to"><option value="">اختر الجهة…</option>${[...new Set(rs.map((r) => r.folder))].map((f) => `<optgroup label="${escH(f)}">${rs.map((r, i) => (r.folder === f ? `<option value="${i}">${escH(r.line)}</option>` : "")).join("")}</optgroup>`).join("")}</select></label>` : ""}
+      <label title="للحفظ والبحث في «خطاباتي»، ولا يظهر في الخطاب"><span>عنوان الخطاب</span><input id="ml-title" type="text" value="${escH(l.title)}" placeholder="للحفظ فقط، لا يظهر في الخطاب" autocomplete="off"></label>
+      <label title="لتنظيم الخطابات المحفوظة بحسب الجهة، ولا يظهر في الخطاب"><span>المجلد</span><input id="ml-folder" type="text" list="ml-fl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"><datalist id="ml-fl">${[CIRC, ...fs.filter((f) => f !== CIRC)].map((f) => `<option value="${escH(f)}">`).join("")}</datalist></label>
     </div>
     ${l.scan ? `<div class="ml-trbox"><span>هذا الخطاب محفوظ بصيغة صورة. ولتعديله يمكن تفريغ نصه كتابةً في القالب.</span><button type="button" id="ml-tr" class="primary">📝 تفريغ النص للتعديل</button></div>` : ""}
     ${nTok && !l.scan ? `<div class="ml-fbox" id="ml-fbox"><span>${ic("pen")} في الخطاب ${nW(nTok, ["خانة واحدة", "خانتان", "خانات", "خانة"])} للتعبئة.</span><button type="button" id="ml-fill" class="primary">تعبئة الخانات</button></div>` : ""}
@@ -620,6 +619,7 @@ function edHtml(l) {
       <div class="ml-to ml-fix">
         <select id="ml-hon" aria-label="لقب المخاطَب">${optsHtml(HONS, to.hon, "دون لقب", 1)}</select>
         <textarea id="ml-toname" rows="1" placeholder="المرسل إليه: الجهة أو المنصب" aria-label="المرسل إليه">${escH(to.name)}</textarea>
+        ${rs.length ? `<div class="ml-sugg" id="ml-sugg" role="listbox" aria-label="الجهات السابقة" hidden></div>` : ""}
         <select id="ml-tail" aria-label="ما بعد اسم المخاطَب">${optsHtml(TAILS, to.tail, "دون", 1)}</select>
       </div>
       <div class="ml-line ml-fix"><input id="ml-greet" type="text" value="${escH(l.greet)}" placeholder="التحية (اختيارية)" aria-label="التحية"><button type="button" class="ml-lopt" data-opt="greet" aria-label="خيارات التحية">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>
@@ -987,9 +987,9 @@ function attsHtml(l) {
   const a = l.atts || [], ic = C.ico;
   const kind = (x) => (x.kind === "letter" ? "خطاب من خطاباتي" : x.kind === "img" ? "صورة" : `ملف PDF${x.pages ? ` · ${nW(x.pages, ["صفحة واحدة", "صفحتان", "صفحات", "صفحة"])}` : ""}`);
   return `<div class="ml-atts-h"><b>${ic("link")} المرفقات المدمجة</b><button type="button" id="ml-attadd" class="ml-attadd">${ic("plus")} إرفاق خطاب أو ملف</button></div>
-    ${a.length ? `<div class="ml-atts-l">${a.map((x) => `<div class="ml-att" data-att="${x.id}"><span class="ml-att-ic">${ic(x.kind === "letter" ? "mail" : x.kind === "img" ? "image" : "file")}</span><span class="ml-att-t"><b>${escH(x.name || "مرفق")}</b><small>${kind(x)}</small></span><button type="button" class="ml-att-pos" data-apos="${x.id}" title="تغيير موضع المرفق">${x.pos === "before" ? "قبل الخطاب" : "بعد الخطاب"}</button><button type="button" class="ml-att-x" data-adel="${x.id}" aria-label="إزالة المرفق">${ic("x")}</button></div>`).join("")}</div>
-    <p class="hint small">تُدمج المرفقات مع الخطاب في ملف PDF واحد عند الحفظ أو الإرسال أو الطباعة. اضغط «قبل الخطاب» أو «بعد الخطاب» لتغيير موضع المرفق.</p>`
-    : `<p class="hint small">يمكن إرفاق خطاب آخر أو ملف PDF أو صورة ليُدمج مع هذا الخطاب في ملف PDF واحد، قبله أو بعده.</p>`}`;
+    ${a.length ? `<div class="ml-atts-l">${a.map((x) => `<div class="ml-att" data-att="${x.id}"><span class="ml-att-ic">${ic(x.kind === "letter" ? "mail" : x.kind === "img" ? "image" : "file")}</span><span class="ml-att-t"><b>${escH(x.name || "مرفق")}</b><small>${kind(x)}</small></span><button type="button" class="ml-att-pos" data-apos="${x.id}" title="تغيير موضع المرفق">${x.pos === "before" ? "قبل خطابي" : "بعد خطابي"}</button><button type="button" class="ml-att-x" data-adel="${x.id}" aria-label="إزالة المرفق">${ic("x")}</button></div>`).join("")}</div>
+    <p class="hint small">تُدمج المرفقات مع الخطاب في ملف PDF واحد عند الحفظ أو الإرسال أو الطباعة. اضغط «قبل خطابي» أو «بعد خطابي» لتغيير موضع المرفق.</p>`
+    : `<p class="hint small">يمكن إرفاق خطاب آخر أو ملف PDF أو صورة ليُدمج مع هذا الخطاب في ملف PDF واحد، قبل خطابي أو بعد خطابي.</p>`}`;
 }
 function drawAtts() { const b = $("#ml-atts"); if (b && M.cur) b.innerHTML = attsHtml(M.cur); }
 async function addAtt() {
@@ -1002,7 +1002,7 @@ async function addAtt() {
   const r = others.find((x) => x.id === id), pos = await askPos(); if (!pos) return;
   (l.atts ||= []).push({ id: uid(), kind: "letter", ref: id, name: r.title || "خطاب دون عنوان", pos }); drawAtts(); queueSave("أُرفق الخطاب");
 }
-const askPos = () => sheet("موضع المرفق في ملف PDF", [{ v: "after", t: "بعد الخطاب", ic: "download" }, { v: "before", t: "قبل الخطاب", ic: "upload" }]);
+const askPos = () => sheet("موضع المرفق في ملف PDF", [{ v: "after", t: "بعد خطابي", ic: "download" }, { v: "before", t: "قبل خطابي", ic: "upload" }]);
 const readUrl = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
 async function attFiles(files) {
   const l = M.cur; if (!l || !files.length) return;
@@ -1112,7 +1112,7 @@ function preview(l) {
 async function previewAtts(l, pg, A) {
   const { before, after } = attSort(l);
   const block = async (a) => {
-    const d = document.createElement("div"); d.className = "mlv-att"; d.innerHTML = `<div class="mlv-att-h">مرفق${a.pos === "before" ? " (قبل الخطاب)" : ""}: ${escH(a.name || "")}</div>`;
+    const d = document.createElement("div"); d.className = "mlv-att"; // المرفق يُدمج كما هو دون عنوان أو اسم (طلب المستخدم)
     try {
       if (a.kind === "img") d.insertAdjacentHTML("beforeend", `<img src="${escH(safePic(a.data))}" alt="">`);
       else if (a.kind === "pdf") for (const u of await pdfPics(urlBytes(a.data), 794)) d.insertAdjacentHTML("beforeend", `<img src="${u}" alt="">`);
@@ -1130,6 +1130,22 @@ function fitPreview() {
   const k = Math.min(1, (box.clientWidth - 24) / 794);
   pg.style.transform = `scale(${k})`; pg.parentElement.style.height = Math.ceil(Math.max(1123, pg.scrollHeight) * k) + "px"; pg.parentElement.style.width = Math.ceil(794 * k) + "px";
 }
+
+/* المرسل إليه من الجهات السابقة: قائمة تظهر تحت خانة المرسل إليه عند الضغط عليها، وتُصفّى بما يُكتب */
+function pickRecip(l, r) {
+  l.to = { ...r.to }; $("#ml-hon").innerHTML = optsHtml(HONS, l.to.hon, "دون لقب", 1); $("#ml-tail").innerHTML = optsHtml(TAILS, l.to.tail, "دون", 1);
+  const n = $("#ml-toname"); n.value = l.to.name; fitSel($("#ml-hon")); fitSel($("#ml-tail")); grow(n);
+  if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; $("#ml-folder").value = r.folder; }
+  queueSave(); C.toast(r.folder && r.folder !== UNCAT ? "وُضعت الجهة في رأس الخطاب، ونُقل الخطاب إلى مجلدها." : "وُضعت الجهة في رأس الخطاب.");
+}
+function showSugg() {
+  const box = $("#ml-sugg"), n = $("#ml-toname"); if (!box || !n || !M.recips?.length) return;
+  const q = norm(n.value.trim()), hits = M.recips.map((r, i) => ({ r, i })).filter(({ r }) => !q || norm(r.line).includes(q) || norm(r.folder).includes(q)).slice(0, 12);
+  if (!hits.length || (hits.length === 1 && norm(hits[0].r.to.name) === q)) { box.hidden = true; return; }
+  box.innerHTML = `<div class="ml-sugg-h">الجهات السابقة</div>` + hits.map(({ r, i }) => `<button type="button" data-rc="${i}" role="option"><b>${escH(r.line)}</b>${r.folder && r.folder !== UNCAT ? `<small>${escH(r.folder)}</small>` : ""}</button>`).join("");
+  box.hidden = false;
+}
+const hideSugg = () => { const b = $("#ml-sugg"); if (b) b.hidden = true; };
 
 /* ---------------- الأحداث ---------------- */
 function bind() {
@@ -1160,13 +1176,6 @@ function bind() {
     }
     if (t.id === "ml-hon" || t.id === "ml-tail") { fitSel(t); grow($("#ml-toname")); l.to = { ...l.to, [t.id === "ml-hon" ? "hon" : "tail"]: t.value }; return queueSave(); }
     if (t.id === "ml-toname") return autoFolder(l);
-    if (t.id === "ml-to") {
-      const r = M.recips?.[+t.value]; t.value = ""; if (!r) return;
-      l.to = { ...r.to }; $("#ml-hon").innerHTML = optsHtml(HONS, l.to.hon, "دون لقب", 1); $("#ml-tail").innerHTML = optsHtml(TAILS, l.to.tail, "دون", 1);
-      const n = $("#ml-toname"); n.value = l.to.name; fitSel($("#ml-hon")); fitSel($("#ml-tail")); grow(n);
-      if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; $("#ml-folder").value = r.folder; }
-      queueSave(); return C.toast("وُضعت الجهة في رأس الخطاب، ونُقل الخطاب إلى مجلدها.");
-    }
     if (t.id === "ml-folder") {
       const v = t.value.trim() || UNCAT; l.folder = v; l.auto = "";
       if (l.key) { M.learn[l.key] = v; db.setMeta("ltrLearn", M.learn); }
@@ -1179,13 +1188,17 @@ function bind() {
     const d = detectFolder(l); if (d.folder === UNCAT) return;
     l.folder = d.folder; l.key = d.key; l.auto = d.folder; const f = $("#ml-folder"); if (f) f.value = d.folder; queueSave(`حُفظ في مجلد «${d.folder}»`);
   }
+  body.addEventListener("focusin", (e) => { if (e.target.id === "ml-toname") showSugg(); });
+  body.addEventListener("focusout", (e) => { if (e.target.id === "ml-toname") setTimeout(hideSugg, 150); });
+  // pointerdown حتى لا تفقد الخانة التركيز قبل الاختيار
+  body.addEventListener("pointerdown", (e) => { const b = e.target.closest("#ml-sugg [data-rc]"); if (!b) return; e.preventDefault(); const r = M.recips?.[+b.dataset.rc]; hideSugg(); if (r && M.cur) pickRecip(M.cur, r); });
   body.addEventListener("input", (e) => {
     const t = e.target, l = M.cur;
     if (t.id === "ml-q") { M.q = t.value; return drawList(); }
     if (!l) return;
     if (t.id === "ml-doc" || t.closest?.("#ml-doc")) return syncDoc();
     if (t.id === "ml-title") { l.title = t.value.trim(); return queueSave(); }
-    if (t.id === "ml-toname") { grow(t); l.to = { ...l.to, name: t.value.trim() }; return queueSave(); }
+    if (t.id === "ml-toname") { grow(t); l.to = { ...l.to, name: t.value.trim() }; showSugg(); return queueSave(); }
     if (t.id === "ml-greet") { l.greet = t.value.trim(); return queueSave(); }
     if (t.id === "ml-closing") { l.close = t.value.trim(); return queueSave(); }
     if (t.id === "ml-color") { useRange(); document.execCommand("styleWithCSS", false, true); document.execCommand("foreColor", false, t.value); return syncDoc(); }
