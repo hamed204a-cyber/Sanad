@@ -4265,7 +4265,7 @@ function trDraw() {
   }
   $("#tr-n").textContent = `فحصت ${done} من ${spots.length}`; $("#tr-bar").style.width = (done / spots.length * 100) + "%";
   $("#tr-spots").innerHTML = spots.map((p, i) => { const s = TR.st[i]; if (s === "skip") return "";
-    return `<button type="button" class="tr-hs ${s ? (s.ok ? "ok" : "no") + (s.bad ? " bad" : " fine") : "q"}${TR.cur === i ? " cur" : ""}" data-i="${i}" style="left:${(p.x / (sc.w || 366) * 100).toFixed(2)}%;top:${(p.y / (sc.h || 300) * 100).toFixed(2)}%" aria-label="${esc(p.t)}">${s ? (s.bad ? "!" : "✓") : "?"}</button>`; }).join("");
+    return `<button type="button" class="tr-hs ${s ? (s.ok ? "ok" : "no") + (s.bad ? " bad" : " fine") : "q"}${TR.cur === i && !s ? " cur" : ""}" data-i="${i}" style="left:${(p.x / (sc.w || 366) * 100).toFixed(2)}%;top:${(p.y / (sc.h || 300) * 100).toFixed(2)}%" aria-label="${esc(p.t)}">${s ? (s.bad ? "!" : "✓") : "?"}</button>`; }).join("");
   if (TR.cur == null) $("#tr-card").innerHTML = done === spots.length ? trSummary() : `<p class="hint tr-tip">اضغط على أي علامة <b>؟</b> في المشهد لتفحصها.</p>`;
 }
 function trOpenSpot(i) {
