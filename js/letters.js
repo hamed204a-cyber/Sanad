@@ -49,7 +49,7 @@ async function addFont(file) {
 const HONS = ["سعادة", "معالي", "صاحب السمو", "فضيلة", "المكرم", "المكرمة", "الأستاذ", "الدكتور", "السادة"];
 const TAILS = ["المحترم", "المحترمة", "المحترمون", "حفظه الله", "سلمه الله", "وفقه الله"];
 const OTHER = "\u0001"; // خيار «أخرى…» في قائمتي اللقب وما بعد الاسم
-const LHS = ["1.0", "1.15", "1.5", "2.0", "2.5", "3.0"];
+const LHS = ["1.0", "1.15", "1.5", "2.0", "2.5", "3.0"], DEF_LH = "1.5";
 const PGS = [["0", "دون تباعد"], ["4", "4 نقاط"], ["6", "6 نقاط"], ["12", "12 نقطة"], ["18", "18 نقطة"]];
 const ALIGNS = [["right", "محاذاة لليمين"], ["center", "توسيط"], ["left", "محاذاة لليسار"], ["justify", "ضبط"], ["dist", "ضبط مع توزيع السطر الأخير"]];
 const GREETS = ["السلام عليكم ورحمة الله وبركاته", "السلام عليكم ورحمة الله وبركاته، وبعد:", "تحية طيبة، وبعد:"];
@@ -194,7 +194,7 @@ function splitParts(html) {
     if (!tail && !name && nx && !GREET_RX.test(nt) && nt.length < 120) {
       name = nt; const t2 = name.match(TAIL_END); if (t2) { tail = t2[1]; name = name.slice(0, t2.index).trim(); } nx.remove();
     } else if (!tail && nx && TAIL_END.test(" " + nt) && nt.length < 20) { tail = nt.replace(/[،,.]+$/, ""); nx.remove(); }
-    out.to = { hon, name: name.replace(/[\/،,]+$/, "").trim(), tail };
+    out.to = { hon, name: name.replace(/[\/،,]+$/, "").trim(), tail: tail || "المحترم" };
     bs.slice(0, ti).forEach((b) => { if (!txt(b) || LETTERHEAD.test(txt(b))) b.remove(); });
     bs[ti].remove();
   } else bs.slice(0, 6).forEach((b) => { if (/^(?:المملكة\s+العربية|وزارة\s+)/.test(txt(b))) b.remove(); });
@@ -1014,7 +1014,7 @@ async function paraMenu(c) {
     return v && setAlign(v);
   }
   const lhNow = String(b?.style.lineHeight || l.lh || ""), pgNow = b?.style.marginBottom ? parseFloat(b.style.marginBottom) : l.pg;
-  const items = c === "lh" ? LHS.map((v) => ({ v, t: v === "1.0" ? "1.0 (مفرد)" : v === "2.0" ? "2.0 (مزدوج)" : v, on: lhNow && +lhNow === +v })) : PGS.map(([v, t]) => ({ v, t, on: pgNow != null && +pgNow === +v }));
+  const items = c === "lh" ? LHS.map((v) => ({ v, t: v === "1.0" ? "1.0 (مفرد)" : v === "1.5" ? "1.5 (الافتراضي)" : v === "2.0" ? "2.0 (مزدوج)" : v, on: +(lhNow || DEF_LH) === +v })) : PGS.map(([v, t]) => ({ v, t, on: pgNow != null && +pgNow === +v }));
   const v = await sheet((c === "lh" ? "تباعد الأسطر" : "التباعد بين الفقرات") + (sel ? " (للجزء المحدد)" : " (للخطاب كاملاً)"), items);
   if (v != null) setPara(c, +v);
 }
@@ -1113,7 +1113,7 @@ function docHtml(l, forWord) {
   let to = "", greet = "", close = "";
   if (!l.scan) {
     const tb = l.to || {};
-    if (tb.name) to = `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${tb.hon ? escH(tb.hon) + " / " : ""}${tb.name.split("\n").filter((x) => x.trim()).map((x) => `<div style="margin:0 0 4pt">${escH(x.trim())}</div>`).join("")}</td>${tb.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(tb.tail)}</td>` : ""}</tr></table>`;
+    if (tb.name) to = `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${tb.name.split("\n").filter((x) => x.trim()).map((x, i) => `<div style="margin:0 0 4pt">${!i && tb.hon ? escH(tb.hon) + " / " : ""}${escH(x.trim())}</div>`).join("")}</td>${tb.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(tb.tail)}</td>` : ""}</tr></table>`;
     if (l.greet) greet = `<p style="${gStyle(l)};margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
     if (l.close) close = `<p style="text-align:center;margin:12pt 0 0;${fx}">${escH(l.close)}</p>`;
   }
@@ -1329,13 +1329,22 @@ table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;paddin
 <body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${arrange(p, l)}</div></body></html>`;
   if (await C.download(fname(l) + ".doc", new Blob(["﻿" + html], { type: "application/msword" }))) C.toast("حُفظ ملف Word.");
 }
-function printLetter(l) {
+// الطباعة: صفحات ملف PDF نفسه (الرأس والمرفقات كما في المعاينة) في نافذة طباعة الجهاز،
+// ومنها تُختار طابعة الشبكة (واي فاي) أو أي طابعة يعرّفها الجوال (بلوتوث عبر تطبيق الطابعة)، أو الحفظ PDF
+async function printLetter(l) {
   if (C.IN_CLAUDE) { C.toast("الطباعة المباشرة غير متاحة هنا، وسيُجهَّز ملف PDF بدلاً منها.", 4000); return exportPdf(l); }
-  if (l.atts?.length) { C.toast("للخطاب مرفقات مدمجة، وسيُجهَّز ملف PDF واحد يضمها للطباعة منه.", 4500); return exportPdf(l); }
-  if (hfOf(l)) { C.toast("للخطاب رأس صفحة وتذييل، وسيُجهَّز ملف PDF للطباعة منه.", 4500); return exportPdf(l); }
-  $("#print-area").innerHTML = pageHtml(l);
+  C.toast("جارٍ تجهيز الخطاب للطباعة…", 2500);
+  let pics; try { pics = await pdfPics(new Uint8Array(await (await mergedPdf(l)).arrayBuffer()), 1240); }
+  catch (e) { return C.toast("تعذّر تجهيز الطباعة: " + e.message, 4000); }
+  const pa = $("#print-area");
+  pa.innerHTML = pics.map((u) => `<img class="pr-pg" src="${u}" alt="">`).join("");
+  pa.classList.add("pr-pages");
+  const st = document.createElement("style"); st.textContent = "@page{size:A4;margin:0}"; document.head.append(st);
   const old = document.title; document.title = fname(l);
-  window.print(); setTimeout(() => { document.title = old; }, 1000);
+  const done = () => { st.remove(); pa.classList.remove("pr-pages"); document.title = old; removeEventListener("afterprint", done); };
+  addEventListener("afterprint", done);
+  await Promise.all([...pa.querySelectorAll("img")].map((i) => i.decode().catch(() => {})));
+  window.print(); setTimeout(() => { if (document.title !== old) done(); }, 60000);
 }
 async function shareLetter(l) {
   let blob; try { blob = await mergedPdf(l); } catch (e) { return C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); }
