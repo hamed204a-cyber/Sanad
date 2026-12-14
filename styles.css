@@ -2310,7 +2310,12 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .ml-fbtn small { color: var(--muted); }
 /* بطاقات الإعدادات المنسدلة */
 .st-fold:not(.st-open) > :not(.st-h) { display: none !important; }
-.st-h { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 0; -webkit-tap-highlight-color: transparent; }
+.st-h { cursor: pointer; display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-size: .92rem !important; font-weight: 700; line-height: 1.5; margin-bottom: 0; -webkit-tap-highlight-color: transparent; }
+.st-h::before { display: none !important; }
+.st-h .st-t { flex: 1; min-width: 0; }
+.st-h .st-ic { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+.st-h .st-ic svg { width: 15px; height: 15px; }
+.ltr-card .tool-row { align-items: center; }
 .st-h::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
 .st-fold.st-open > .st-h { margin-bottom: 10px; }
 .st-fold.st-open > .st-h::after { transform: translateY(2px) rotate(-135deg); }

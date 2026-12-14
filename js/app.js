@@ -162,9 +162,12 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 $("#fn-open").addEventListener("click", () => show("fines"));
 document.addEventListener("click", (e) => { if (e.target.closest("[data-home]")) show("search"); });
 // الأيقونة الأخيرة تأخذ العرض كاملاً إذا كان عدد الأيقونات الظاهرة فردياً
-// بطاقات الإعدادات: عنوان البطاقة يفتح محتواها منسدلاً، وترجع مطوية عند الخروج من الإعدادات
+const ST_ICO = [["المظهر", "palette"], ["خطاباتي", "mail"], ["أيقونات", "grid"], ["أدوات", "settings"], ["شارك", "share"], ["قفل", "lock"], ["الصياغة", "sparkles"], ["بيانات المفتش", "user"], ["نموذج المذكرة", "image"], ["خط التطبيق", "pen"], ["بدون إنترنت", "wifi"], ["النسخ الاحتياطي", "archive"], ["تثبيت", "download"], ["راسلنا", "chat"]];
+// بطاقات الإعدادات: أيقونة صغيرة قبل العنوان، وعنوان البطاقة يفتح محتواها منسدلاً، وترجع مطوية عند الخروج من الإعدادات
 document.querySelectorAll("#view-settings > .card").forEach((c) => {
   const h = c.querySelector(":scope > h3"); if (!h) return;
+  const ic = ST_ICO.find(([k]) => h.textContent.includes(k))?.[1] || "settings";
+  h.innerHTML = `<span class="st-ic">${ico(ic)}</span><span class="st-t">${h.innerHTML}</span>`; h.dataset.ico = "1";
   c.classList.add("st-fold"); h.classList.add("st-h"); h.tabIndex = 0; h.setAttribute("role", "button"); h.setAttribute("aria-expanded", "false");
   const tg = () => h.setAttribute("aria-expanded", String(c.classList.toggle("st-open")));
   h.addEventListener("click", tg);
@@ -3537,6 +3540,8 @@ const WHATS_NEW = {
   "1.9.95": [
     ["✨", "المرسل إليه", "اللقب يظهر في سطر الجهة نفسه (سعادة / مدير…)، و«المحترم» تُضاف افتراضياً وتبقى قابلة للتغيير."],
     ["✨", "تباعد الأسطر", "التباعد الافتراضي في الخطاب 1.5 كما في Word، مع خيارات 1.0 و1.15 و2.0 وغيرها."],
+    ["✨", "عناوين الإعدادات", "عناوين بطاقات الإعدادات بخط أصغر وأمام كل منها أيقونة صغيرة، وخيار «خانة عنوان الخطاب» بمفتاح تشغيل وإيقاف."],
+    ["🔑", "نسيان الرمز", "في بطاقة «قفل التطبيق برمز» شرح طريقة استرجاع الرمز إذا نسيته."],
     ["✨", "الطباعة المباشرة", "زر «طباعة» يفتح نافذة الطباعة في الجهاز بالخطاب كما في المعاينة، ومنها تُختار الطابعة المتصلة بالواي فاي أو المعرّفة في الجوال."],
   ],
   "1.9.94": [

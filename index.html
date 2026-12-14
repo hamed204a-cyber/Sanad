@@ -367,7 +367,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
     <div class="card ltr-card">
       <h3>خطاباتي</h3>
-      <label class="tool-row"><span class="tool-txt"><b>خانة عنوان الخطاب</b><small>تظهر في المحرر لتسمية الخطاب عند الحفظ، ولا تظهر داخل الخطاب. وإن لم تُكتب يظهر الخطاب باسم «خطاب دون عنوان».</small></span><input type="checkbox" id="ltr-show-title"></label>
+      <label class="tool-row"><span class="tool-txt"><b>خانة عنوان الخطاب</b><small>تظهر في المحرر لتسمية الخطاب عند الحفظ، ولا تظهر داخل الخطاب. وإن لم تُكتب يظهر الخطاب باسم «خطاب دون عنوان».</small></span><input type="checkbox" id="ltr-show-title" class="tool-sw" role="switch" aria-label="إظهار خانة عنوان الخطاب"></label>
     </div>
     <div class="card tiles-card">
       <h3>أيقونات الصفحة الرئيسية</h3>
@@ -382,7 +382,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <h3>شارك سَنَد مع زملائك</h3>
       <div class="qr-box"><div id="qr-img" class="qr-img" aria-label="رمز QR لرابط التطبيق"></div>
         <p class="hint">صوّر الرمز بكاميرا الجوال لفتح التطبيق</p>
-        <button type="button" id="qr-share" class="primary">مشاركة الرمز والرابط (واتساب وغيره)</button></div>
+        <button type="button" id="qr-share" class="primary">مشاركة الرمز</button></div>
       <div class="apk-box">
         <b>نسخة أندرويد (APK)</b>
         <p class="hint">ملف تثبيت جاهز ترسله لزميلك (واتساب أو غيره)، يفتحه على جواله ويثبّته. قد يطلب الجوال السماح بالتثبيت من مصادر غير معروفة. محتوى التطبيق يتحدث تلقائياً من الموقع، ويحتاج إنترنت أول مرة فقط.</p>
@@ -403,6 +403,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         <button id="lock-off" class="bk-t">إيقاف القفل</button>
       </div>
       <p id="lock-rec-status" class="hint small" hidden></p>
+      <p class="hint small lock-forgot-hint"><b>إذا نسيت الرمز:</b> اضغط «نسيت الرمز؟» في شاشة القفل، وأدخل رمز الاسترجاع أو جواب سؤال الأمان، ثم اختر رمزاً جديداً. وإذا نسيت الرمز ولم تتذكر رمز الاسترجاع ولا جواب سؤال الأمان، فلا توجد طريقة أخرى لاسترجاعه، والحل الوحيد إزالة الرمز مع حذف المذكرات المحفوظة على هذا الجهاز (من «لا أستطيع استرجاع الرمز»)، ويبقى بعدها التطبيق والمكتبة والإعدادات، ويمكنك استيراد نسختك الاحتياطية إن كانت لديك.</p>
     </div>
     <div class="card ai-off" hidden>
       <h3>الصياغة التلقائية (اختيارية، يحتاج إنترنت)</h3>
@@ -491,7 +492,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <p class="hint small" id="version-line"></p>
     </div>
     <div class="card contact-card" id="contact">
-      <h3>✉️ راسلنا</h3>
+      <h3>راسلنا</h3>
       <p class="hint">ملاحظة، اقتراح، أو خطأ لقيته؟ يوصلنا على بريد التطبيق، ونقرأ كل رسالة.</p>
       <div class="bk-btns">
         <button type="button" class="bk-p" data-mail="note">📝 أرسل ملاحظة أو اقتراح</button>
