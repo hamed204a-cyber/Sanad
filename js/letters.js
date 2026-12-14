@@ -325,9 +325,10 @@ async function fillForm(l) {
 function sheet(title, items) {
   return new Promise((res) => {
     const d = document.createElement("dialog"); d.className = "ml-sheet";
-    d.innerHTML = `<h3></h3><div class="ml-sheet-l">${items.map((it, i) => `<button type="button" data-i="${i}" class="${it.danger ? "danger" : ""}${it.on ? " on" : ""}">${it.svg || (it.ic ? C.ico(it.ic) : "")}<span></span></button>`).join("")}</div><button type="button" class="ml-sheet-x" data-i="-1">إلغاء</button>`;
+    d.innerHTML = `<h3></h3><div class="ml-sheet-l">${items.map((it, i) => (it.h ? `<div class="ml-sheet-h" data-h="${i}"></div>` : `<button type="button" data-i="${i}" class="${it.danger ? "danger" : ""}${it.on ? " on" : ""}">${it.svg || (it.ic ? C.ico(it.ic) : "")}<span></span></button>`)).join("")}</div><button type="button" class="ml-sheet-x" data-i="-1">إلغاء</button>`;
     d.querySelector("h3").textContent = title;
-    d.querySelectorAll(".ml-sheet-l span").forEach((s, i) => { s.textContent = items[i].t; });
+    d.querySelectorAll(".ml-sheet-l button[data-i]").forEach((b) => { b.querySelector("span").textContent = items[+b.dataset.i].t; });
+    d.querySelectorAll(".ml-sheet-h").forEach((h) => { h.textContent = items[+h.dataset.h].h; });
     d.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (b) { d.close(); res(+b.dataset.i >= 0 ? items[+b.dataset.i].v : null); } else if (e.target === d) { d.close(); res(null); } });
     d.addEventListener("cancel", () => res(null)); d.addEventListener("close", () => d.remove());
     document.body.appendChild(d); d.showModal();
@@ -707,8 +708,8 @@ function edHtml(l) {
       <button type="button" id="ml-view" class="ml-view" title="معاينة الخطاب" aria-label="معاينة الخطاب">${ic("eye")}<small>معاينة</small></button>
       <button type="button" id="ml-print" title="طباعة" aria-label="طباعة">${ic("print")}</button>
       <button type="button" id="ml-share" title="إرسال إلى" aria-label="إرسال إلى">${ic("share")}</button>
-      <button type="button" id="ml-pdf" title="ملف PDF" aria-label="ملف PDF">${ic("file")}</button>
-      <button type="button" id="ml-word" title="ملف Word" aria-label="ملف Word">${ic("doc")}</button>
+      <button type="button" id="ml-pdf" class="ml-txt" title="ملف PDF" aria-label="ملف PDF">PDF</button>
+      <button type="button" id="ml-word" class="ml-txt" title="ملف Word" aria-label="ملف Word">Word</button>
       <button type="button" id="ml-circ" title="تعميم جماعي" aria-label="تعميم جماعي">${ic("users")}</button>
       <button type="button" id="ml-hf" title="رأس الصفحة والتذييل" aria-label="رأس الصفحة والتذييل">${ic("image")}</button>
       <button type="button" id="ml-astpl" title="حفظ كنموذج" aria-label="حفظ كنموذج">${ic("save")}</button>
@@ -1013,14 +1014,14 @@ function setPara(k, v) {
 }
 async function lineOpts(kind) {
   const l = M.cur, greet = kind === "greet", arr = greet ? GREETS : CLOSES, cur = greet ? l.greet : l.close;
-  const POS = [["top", "قبل المرسل إليه (أعلى الخطاب)"], ["mid", "بعد المرسل إليه (الأصل)"], ["end", "بعد المتن"]];
+  const POS = [["top", "قبل المرسل إليه"], ["mid", "بعد المرسل إليه (الأصل)"], ["end", "بعد المتن"]];
   const curPos = l.gPos || "mid";
-  const AL = [["c", "وسط السطر (الأصل)"], ["s", "بداية السطر"], ["x", "إبعاد عن بداية السطر بالسم…"]];
+  const AL = [["c", "وسط السطر (الأصل)"], ["s", "بداية السطر"], ["x", "بُعد محدد عن البداية (سم)…"]];
   const extra = greet ? [
-    ...POS.map(([pv, pt]) => ({ v: "\u0003" + pv, t: "نقل التحية " + pt, on: pv === curPos })),
-    ...AL.map(([av, at]) => ({ v: "\u0004" + av, t: "التحية: " + at, on: av === "c" ? typeof l.gAl !== "number" : av === "s" ? l.gAl === 0 : false })),
+    { h: "الموضع" }, ...POS.map(([pv, pt]) => ({ v: "\u0003" + pv, t: pt, on: pv === curPos })),
+    { h: "المحاذاة" }, ...AL.map(([av, at]) => ({ v: "\u0004" + av, t: at, on: av === "c" ? typeof l.gAl !== "number" : av === "s" ? l.gAl === 0 : false })),
   ] : [];
-  const v = await sheet(greet ? "التحية" : "الختام", [...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, ...extra, { v: "\u0000", t: greet ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
+  const v = await sheet(greet ? "التحية" : "الختام", [{ h: "الصيغة" }, ...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, ...extra, { h: "" }, { v: "\u0000", t: greet ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
   if (v === null) return;
   if (v.startsWith("\u0003")) { l.gPos = v.slice(1); syncDoc(); queueSave(); openEditorKeep(l, true); return; }
   if (v.startsWith("\u0004")) {

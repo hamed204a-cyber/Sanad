@@ -2258,5 +2258,17 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .ml-acts button { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 38px; height: 34px; margin: 0; padding: 0; min-height: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--brand); box-shadow: none; }
 .ml-acts button .sv, .ml-acts button svg { width: 18px; height: 18px; }
 .ml-acts .ml-view { width: auto; padding: 0 10px; border-color: var(--brand); }
-.ml-acts .ml-view small { font-size: .72rem; font-weight: 700; }
+.ml-acts .ml-view small { font-family: var(--font); font-size: .8rem; font-weight: 700; }
 .ml-acts .ml-del { color: #b03a48; border-color: color-mix(in srgb, #b03a48 40%, var(--line)); }
+
+/* القوائم المنبثقة: خط النص العادي، صغيرة وناعمة، وعناوين أقسام خافتة */
+.ml-sheet h3 { font-size: .9rem; font-weight: 700; color: var(--muted); margin: 0 4px 6px; }
+.ml-sheet-l { gap: 1px; }
+.ml-sheet-l button { font-family: var(--font); font-size: .9rem; font-weight: 500; padding: 8px 12px; border-radius: 10px; line-height: 1.5; }
+.ml-sheet-l button.on { font-weight: 700; background: color-mix(in srgb, var(--brand) 8%, var(--card)); }
+.ml-sheet-l button .sv { width: 16px; height: 16px; }
+.ml-sheet-h { font-family: var(--font); font-size: .74rem; font-weight: 700; color: var(--muted); padding: 8px 12px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
+.ml-sheet-h:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+.ml-sheet-h:empty { padding: 0; }
+.ml-sheet-x { font-family: var(--font); font-size: .88rem; padding: 8px !important; margin-top: 6px; }
+.ml-acts .ml-txt { width: auto; padding: 0 10px; font-family: var(--font); font-size: .8rem; font-weight: 700; direction: ltr; }
