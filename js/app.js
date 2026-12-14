@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.99";
+const APP_VERSION = "1.10.0";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -183,7 +183,8 @@ function tilesOrder() {
   const box = document.querySelector(".home-tiles"); let ids = [];
   try { ids = JSON.parse(localStorage.getItem(TILE_KEY) || "[]"); } catch {}
   ids.forEach((id) => { const t = document.getElementById(id); if (t && t.parentElement === box) box.appendChild(t); });
-  // أيقونة جديدة لم تكن في الترتيب المحفوظ تبقى بعد مثيلتها الأصلية تقريباً (آخر القائمة)
+  // أيقونة جديدة لم تكن في الترتيب المحفوظ تنتقل لآخر القائمة (لا تبقى أولها وحدها)
+  if (ids.length) [...box.querySelectorAll(".tile")].filter((t) => !ids.includes(t.id)).forEach((t) => box.appendChild(t));
 }
 const TILE_DEF = [...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id);
 tilesOrder();
@@ -3547,6 +3548,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.0": [
+    ["✨", "أيقونات الرئيسية", "ارتفاع موحّد للأيقونات في كل الصفوف دون فراغات، والأيقونة الجديدة تظهر في آخر القائمة لمن رتّب أيقوناته."],
+    ["📅", "الأيام الصحية", "مظهر أوضح: تبويبات بأيقونات، وبطاقات للمواد والأفكار والضوابط بأيقونة لكل منها، وخط موحّد بأحجام متناسقة."],
+  ],
   "1.9.99": [
     ["📅", "الأيام الصحية", "أيقونة جديدة: التقويم الصحي لوزارة الصحة (القادم منه وكل الأشهر)، والسند النظامي الذي يحث على التوعية ويضبطها، وأفكار لتفعيل كل يوم في منشآت القطاع الصحي الخاص."],
   ],
@@ -4142,27 +4147,27 @@ function hdDraw() {
   const M = HD.m, b = $("#hd-list");
   document.querySelectorAll("#hd-tabs button").forEach((t) => t.classList.toggle("on", t.dataset.t === HD.tab));
   if (HD.tab === "basis") {
-    b.innerHTML = `<p class="hd-note">لا توجد مادة تُلزم منشآت القطاع الصحي الخاص بتفعيل الأيام الصحية بنصها، لكن هذه المواد تحث على التوعية والوقاية، وتضبط طريقتها:</p>
-      <div class="hd-basis">${M.BASIS.map(([k, t, d, h]) => { const a = qzArt(k); return a ? `<button type="button" class="kit-art hd-b" data-k="${esc(k)}" data-h="${esc(h)}"><b>${esc(t)}</b><span>${esc(d)}</span></button>` : ""; }).join("")}</div>`;
+    b.innerHTML = `<p class="hd-note">${ico("info")} لا توجد مادة تُلزم منشآت القطاع الصحي الخاص بتفعيل الأيام الصحية بنصها، لكن هذه المواد تحث على التوعية والوقاية، وتضبط طريقتها:</p>
+      <div class="hd-basis">${M.BASIS.map(([k, t, d, h]) => { const a = qzArt(k); return a ? `<button type="button" class="kit-art hd-b" data-k="${esc(k)}" data-h="${esc(h)}"><span class="hd-ic">${ico(/^annex/.test(k) ? "doc" : "book")}</span><span class="hd-bt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="hd-go">${ico("back")}</span></button>` : ""; }).join("")}</div>`;
     return;
   }
   if (HD.tab === "ideas") {
-    b.innerHTML = `<h4 class="kit-h">أفكار لتفعيل الأيام الصحية في منشآت القطاع الصحي الخاص</h4>
-      <div class="hd-ideas">${M.IDEAS.map(([t, d]) => `<div class="hd-idea"><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join("")}</div>
-      <h4 class="kit-h">ضوابط عند التفعيل</h4><ul class="hd-rules">${M.RULES.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    b.innerHTML = `<h4 class="kit-h hd-h">${ico("bulb")} أفكار لتفعيل الأيام الصحية في منشآت القطاع الصحي الخاص</h4>
+      <div class="hd-ideas">${M.IDEAS.map(([t, d], i) => `<div class="hd-idea"><span class="hd-ic">${ico(["flag", "bell", "thermo", "users", "cap", "pill", "stetho", "archive"][i] || "check")}</span><span class="hd-bt"><b>${esc(t)}</b><span>${esc(d)}</span></span></div>`).join("")}</div>
+      <h4 class="kit-h hd-h">${ico("shield")} ضوابط عند التفعيل</h4><ul class="hd-rules">${M.RULES.map((r) => `<li>${ico("check")}<span>${esc(r)}</span></li>`).join("")}</ul>
       <p class="hint small">الأفكار مقترحات للتوعية، وليست اشتراطات ترخيص؛ والملزم ما ورد في المواد (تبويب «السند النظامي»).</p>`;
     return;
   }
   const list = M.DAYS.map((d) => [d, hdNext(d)]), up = [...list].sort((p, q) => p[1].left - q[1].left).slice(0, 3);
   const mons = HD.mon ? [HD.mon] : [...new Set(M.DAYS.map((d) => d[1]))];
-  b.innerHTML = `<h4 class="kit-h">القادم</h4><div class="hd-up">${up.map(([d]) => hdItem(d)).join("")}</div>
-    <div class="kit-chips hd-mons">${[0, ...new Set(M.DAYS.map((d) => d[1]))].map((m) => `<button type="button" class="kit-chip${HD.mon === m ? " on" : ""}" data-mon="${m}">${m ? HD_MON[m - 1] : "كل الأشهر"}</button>`).join("")}</div>
-    ${mons.map((m) => `<h4 class="kit-h">${HD_MON[m - 1]}</h4><div class="kit-list">${M.DAYS.filter((d) => d[1] === m).map((d) => hdItem(d)).join("")}</div>`).join("")}
+  b.innerHTML = `<h4 class="kit-h hd-h">${ico("clock")} القادم</h4><div class="hd-up">${up.map(([d]) => hdItem(d)).join("")}</div>
+    <div class="hd-mons">${[0, ...new Set(M.DAYS.map((d) => d[1]))].map((m) => `<button type="button" class="${HD.mon === m ? "on" : ""}" data-mon="${m}">${m ? HD_MON[m - 1] : "كل الأشهر"}</button>`).join("")}</div>
+    ${mons.map((m) => `<h4 class="kit-h hd-h hd-mh">${HD_MON[m - 1]}</h4><div class="kit-list">${M.DAYS.filter((d) => d[1] === m).map((d) => hdItem(d)).join("")}</div>`).join("")}
     <p class="hint small hd-src">المصدر: التقويم الصحي لوزارة الصحة لعام ${M.HD_YEAR}. الأيام المعلّمة «يتغير تاريخه سنوياً» تُراجع في <a href="${M.HD_SRC}" target="_blank" rel="noopener">صفحة الأيام الصحية في موقع الوزارة</a>.</p>`;
 }
 async function hdOpen() {
   try { HD.m = HD.m || (await import("./healthdays.js")); } catch { return toast("تعذّر فتح الأيام الصحية."); }
-  $("#hd-body").innerHTML = `<div class="kit-head"><div id="hd-tabs" class="kit-chips" role="tablist"><button type="button" class="kit-chip" data-t="days">التقويم</button><button type="button" class="kit-chip" data-t="basis">السند النظامي</button><button type="button" class="kit-chip" data-t="ideas">أفكار التفعيل</button></div></div><div id="hd-list"></div>`;
+  $("#hd-body").innerHTML = `<div class="kit-head"><div id="hd-tabs" class="hd-tabs" role="tablist"><button type="button" data-t="days">${ico("calendar")}<span>التقويم</span></button><button type="button" data-t="basis">${ico("scale")}<span>السند النظامي</span></button><button type="button" data-t="ideas">${ico("bulb")}<span>أفكار التفعيل</span></button></div></div><div id="hd-list"></div>`;
   hdDraw(); if (!$("#hd").open) $("#hd").showModal();
   const top = $("#hd .qz-top"); if (top) $("#hd").style.setProperty("--qzh", top.offsetHeight + "px");
 }
