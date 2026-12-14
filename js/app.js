@@ -4150,7 +4150,7 @@ function hdNext(d, now = new Date()) {
 }
 const hdKind = (n) => (/^الشهر|^شهر/.test(n) ? "شهر" : /^الأسبوع/.test(n) ? "أسبوع" : "يوم");
 const hdDate = (x) => { const a = x.s, b = x.e, m1 = HD_MON[a.getMonth()], m2 = HD_MON[b.getMonth()]; return +a === +b ? `${a.getDate()} ${m1} ${a.getFullYear()}` : a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${m1} ${a.getFullYear()}` : `${a.getDate()} ${m1} – ${b.getDate()} ${m2} ${b.getFullYear()}`; };
-const hdVar = (d) => (d[6] ? " · يُحسب تاريخه كل سنة" : d[5] ? " · تاريخه تقريبي يتغير سنوياً" : "");
+const hdVar = (d) => (d[6] ? " · يُحسب تاريخه كل سنة" : d[5] ? " · تقريبي: يتأكد منه من وزارة الصحة" : "");
 const hdLeft = (x) => (x.now ? "جارٍ الآن" : x.left === 1 ? "غداً" : x.left === 2 ? "بعد يومين" : x.left <= 10 ? `بعد ${x.left} أيام` : `بعد ${x.left} يوماً`);
 const hdArts = (ks, h) => ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(h || "")}"><b>${esc(artNo(a))}</b> ${esc(kitDocName(a.docId))}</button>`).join("");
 function hdItem(d, open = false) {
@@ -4179,7 +4179,7 @@ function hdDraw() {
   b.innerHTML = `<h4 class="kit-h hd-h">${ico("clock")} القادم</h4><div class="hd-up">${up.map(([d]) => hdItem(d)).join("")}</div>
     <div class="hd-mons">${[0, ...new Set(M.DAYS.map((d) => d[1]))].map((m) => `<button type="button" class="${HD.mon === m ? "on" : ""}" data-mon="${m}">${m ? HD_MON[m - 1] : "كل الأشهر"}</button>`).join("")}</div>
     ${mons.map((m) => `<h4 class="kit-h hd-h hd-mh">${HD_MON[m - 1]}</h4><div class="kit-list">${M.DAYS.filter((d) => d[1] === m).sort((p, q) => hdNext(p).s - hdNext(q).s).map((d) => hdItem(d)).join("")}</div>`).join("")}
-    <p class="hint small hd-src">المصدر: التقويم الصحي لوزارة الصحة لعام ${M.HD_YEAR}. التواريخ الثابتة تتكرر كل سنة، والمتغيرة المعروفة قاعدتها (مثل ثاني خميس من مارس) تُحسب تلقائياً، والمعلّمة «تقريبي» تُراجع في <a href="${M.HD_SRC}" target="_blank" rel="noopener">صفحة الأيام الصحية في موقع الوزارة</a>.</p>`;
+    <p class="hint small hd-src">المصدر: التقويم الصحي لوزارة الصحة لعام ${M.HD_YEAR}. التواريخ الثابتة تتكرر كل سنة، والمتغيرة المعروفة قاعدتها (مثل ثاني خميس من مارس) تُحسب تلقائياً، والمعلّمة «تقريبي» يتأكد منها من <a href="${M.HD_SRC}" target="_blank" rel="noopener">صفحة الأيام الصحية في موقع الوزارة</a>.</p>`;
 }
 async function hdOpen() {
   try { HD.m = HD.m || (await import("./healthdays.js")); } catch { return toast("تعذّر فتح الأيام الصحية."); }
