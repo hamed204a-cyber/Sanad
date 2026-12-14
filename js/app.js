@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.80";
+const APP_VERSION = "1.9.81";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3253,6 +3253,33 @@ function chkRes() {
 }
 $("#chk-open").addEventListener("click", chkOpen);
 // خطاباتي: الوحدة تُحمّل عند أول فتح. «إدراج مادة نظامية» يبحث في المكتبة (برقم المادة أو بموضوعها)
+// تدقيق الخطابات: قاموسه كلمات المكتبة بصيغها المكتوبة (الهمزات والتاء المربوطة)، ومعه المصحح الإملائي للبحث
+let SPELL = null;
+const AR_W = /[\u0621-\u064A\u064B-\u0652\u0640]+/g, AR_MARKS = /[\u064B-\u0652\u0640]/g;
+const SPELL_FIX = { "الى": "إلى", "هاذا": "هذا", "هاذه": "هذه", "ذالك": "ذلك", "لاكن": "لكن", "هاكذا": "هكذا", "اللذي": "الذي", "اللتي": "التي", "انشاالله": "إن شاء الله", "انشاءالله": "إن شاء الله" };
+function spellForms() {
+  if (SPELL) return SPELL;
+  const m = new Map();
+  for (const a of state.articles) for (const w of (a.text || "").replace(AR_MARKS, "").match(AR_W) || []) {
+    if (w.length < 3) continue; const k = tnorm(w); let f = m.get(k); if (!f) m.set(k, (f = new Map())); f.set(w, (f.get(w) || 0) + 1);
+  }
+  SPELL = new Map();
+  for (const [k, f] of m) { let best = null, tot = 0; for (const [w, c] of f) { tot += c; if (!best || c > best[1]) best = [w, c]; } SPELL.set(k, { w: best[0], c: best[1], t: tot, f }); }
+  return SPELL;
+}
+function letterSpell(words) {
+  const F = spellForms(), out = new Map();
+  for (const w of new Set(words)) {
+    const bare = w.replace(AR_MARKS, ""); if (bare.length < 3) continue;
+    if (SPELL_FIX[bare]) { out.set(w, SPELL_FIX[bare]); continue; }
+    const k = tnorm(bare), f = F.get(k);
+    if (f) { if (!f.f.get(bare) && f.c >= 5 && f.c / f.t >= 0.9) out.set(w, f.w); continue; } // همزة أو تاء مربوطة على غير ما في المكتبة
+    if (bare.length < 4) continue;
+    const fix = state.index.correct(bare); if (!fix || tnorm(fix) === k) continue;
+    const g = F.get(tnorm(fix)); if (g && g.t >= 3) out.set(w, g.w);
+  }
+  return out;
+}
 function letterArts(q) {
   const ref = (a) => a.page ? `الصفحة (${a.num})` : a.unit ? `${a.unit} (${a.num})` : `المادة (${a.num})`;
   const out = (arr) => arr.filter((a) => a && !state.docs.get(a.docId)?.locked).slice(0, 12).map((a) => ({ id: a.id, ref: ref(a), doc: state.docs.get(a.docId)?.title || "", text: String(a.text || ""), page: !!a.page }));
@@ -3265,7 +3292,7 @@ function letterArts(q) {
   return out(state.index.search(state.index.correct(q), { limit: 14 }).map((r) => r.article));
 }
 $("#ml-open").addEventListener("click", async () => {
-  try { const m = await import("./letters.js"); await m.openLetters({ toast, ico, download, askConfirm, IN_CLAUDE, onBackup: () => $("#bk-export").click(), findArts: letterArts }); }
+  try { const m = await import("./letters.js"); await m.openLetters({ toast, ico, download, askConfirm, IN_CLAUDE, onBackup: () => $("#bk-export").click(), findArts: letterArts, spell: letterSpell }); }
   catch (e) { toast("تعذّر فتح خطاباتي: " + e.message, 4000); }
 });
 $("#chk-close").addEventListener("click", () => $("#chk").close());
@@ -3491,6 +3518,13 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.81": [
+    ["📄", "حدود صفحة A4", "يظهر في ورقة الخطاب وفي المعاينة خط أحمر واضح عند نهاية كل صفحة وبداية التي تليها، في الموضع نفسه الذي تنقسم عنده صفحات ملف PDF."],
+    ["🔤", "التدقيق الإملائي", "زر «تدقيق» في أدوات التنسيق يضع خطاً متموجاً تحت الكلمات المشكوك فيها، وبالضغط على الكلمة تُستبدل بالصواب في موضعها أو في الخطاب كاملاً. وقاموسه كلمات المكتبة النظامية."],
+    ["📊", "تعديل الجدول", "بالضغط على زر الجدول داخل جدول: إضافة صف أو عمود وحذفهما، وعرض العمود وارتفاع الصف وعرض الجدول، وتظليل صف الترويسة. وعند الإدراج يُختار عدد الأعمدة والصفوف."],
+    ["↔️", "المحاذاة والتباعد", "قائمة المحاذاة فيها الضبط والضبط مع توزيع السطر الأخير، وقائمتان لتباعد الأسطر والتباعد بين الفقرات."],
+    ["✉️", "خانات المخاطَب", "خيار «أخرى…» لكتابة لقب أو عبارة خاصة في خانتي «سعادة» و«المحترم»، وأُضيفت «سلمه الله». ووُضّح أن عنوان الخطاب ومجلده للحفظ ولا يظهران في الخطاب، وصار زر «نسخة» باسم «مسودة من الخطاب»."],
+  ],
   "1.9.80": [
     ["✉️", "خانات الخطاب المستقلة", "خانة للمرسل إليه (اللقب والجهة و«المحترم»)، وتحتها التحية «السلام عليكم ورحمة الله وبركاته» جاهزة، وفي آخر الخطاب الختام «وتقبلوا أطيب تحياتي»، ويمكن تغيير أي منها أو حذفه من زر القائمة بجانبه. المرسل إليه والتحية والختام والصفة والاسم بخط عريض مقاس 18، والمتن مقاس 16، والخط الثابت Sakkal Majalla."],
     ["📑", "النماذج والخانات", "«من نموذج»: نماذج جاهزة ونماذج خاصة تحفظها من أي خطاب، وخانات مثل {اسم المنشأة} و{رقم الترخيص} تُعبّأ عند إنشاء الخطاب، والتاريخ يُعبّأ تلقائياً، وبيانات المنشأة من المنشآت المحفوظة."],
