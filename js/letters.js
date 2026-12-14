@@ -261,7 +261,7 @@ async function remove(l) {
 function newLetter(o = {}) {
   return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
 }
-const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), src: "copy", ...o });
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
 
 /* ---------------- النماذج الجاهزة ---------------- */
 const BUILTIN = [
@@ -627,6 +627,8 @@ function edHtml(l) {
       <div class="ml-line ml-fix"><input id="ml-closing" type="text" value="${escH(l.close)}" placeholder="الختام (اختياري)" aria-label="الختام"><button type="button" class="ml-lopt" data-opt="close" aria-label="خيارات الختام">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>`}
       <div class="ml-sig ml-fix ml-sig-ed"><input id="ml-sigt" type="text" value="${escH(l.sigTitle)}" placeholder="الصفة" aria-label="الصفة" autocomplete="off"><div class="sig-space"></div><input id="ml-sign" type="text" value="${escH(l.sigName)}" placeholder="الاسم" aria-label="الاسم" autocomplete="name"></div>
     </div></div>
+    <div class="ml-atts" id="ml-atts">${attsHtml(l)}</div>
+    <input type="file" id="ml-attfile" accept=".pdf,application/pdf,image/*" multiple hidden>
     <div class="ml-acts">
       <button type="button" id="ml-view" class="primary ml-view">👁️ معاينة الخطاب</button>
       <button type="button" id="ml-share">📤 إرسال إلى</button><button type="button" id="ml-print">🖨️ طباعة</button><button type="button" id="ml-pdf">📄 PDF</button><button type="button" id="ml-word">📝 Word</button>
@@ -914,6 +916,7 @@ async function letterMenu(l) {
     { v: "view", t: "معاينة الخطاب", ic: "eye" },
     { v: "dup", t: "إنشاء مسودة من الخطاب", ic: "copy" },
     ...(!l.scan ? [{ v: "tpl", t: "حفظ كنموذج", ic: "save" }] : []),
+    ...(M.view === "edit" && M.cur === l ? [{ v: "att", t: "إرفاق خطاب أو ملف مدمج", ic: "link" }] : []),
     { v: "move", t: "نقل إلى مجلد", ic: "folder" },
     ...(own ? [{ v: "del", t: "حذف الخطاب", ic: "trash", danger: true }] : []),
   ]);
@@ -923,6 +926,7 @@ async function letterMenu(l) {
   if (v === "dup") return duplicate(l);
   if (v === "tpl") return saveAsTpl(l);
   if (v === "move") return moveLetter(l);
+  if (v === "att") return addAtt();
   if (v === "del") return delLetter(l);
 }
 async function duplicate(l) { const c = copyOf(l, { title: (l.title || "خطاب") + " (مسودة)", scan: l.scan ? [...l.scan] : undefined }); if (!c.scan) delete c.scan; await save(c); openEditor(c); C.toast("أُنشئت مسودة من الخطاب."); }
@@ -977,9 +981,90 @@ async function makePdf(l) {
     return await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => C.toast(m, 8000) });
   } finally { stage.innerHTML = ""; }
 }
-async function exportPdf(l) { try { const b = await makePdf(l); if (await C.download(fname(l) + ".pdf", b)) C.toast("حُفظ ملف PDF."); } catch (e) { C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); } }
+/* ---------------- المرفقات المدمجة: خطاب من «خطاباتي» أو ملف PDF أو صورة، قبل الخطاب أو بعده في ملف PDF واحد ---------------- */
+const attSort = (l) => { const a = l.atts || []; return { before: a.filter((x) => x.pos === "before"), after: a.filter((x) => x.pos !== "before") }; };
+function attsHtml(l) {
+  const a = l.atts || [], ic = C.ico;
+  const kind = (x) => (x.kind === "letter" ? "خطاب من خطاباتي" : x.kind === "img" ? "صورة" : `ملف PDF${x.pages ? ` · ${nW(x.pages, ["صفحة واحدة", "صفحتان", "صفحات", "صفحة"])}` : ""}`);
+  return `<div class="ml-atts-h"><b>${ic("link")} المرفقات المدمجة</b><button type="button" id="ml-attadd" class="ml-attadd">${ic("plus")} إرفاق خطاب أو ملف</button></div>
+    ${a.length ? `<div class="ml-atts-l">${a.map((x) => `<div class="ml-att" data-att="${x.id}"><span class="ml-att-ic">${ic(x.kind === "letter" ? "mail" : x.kind === "img" ? "image" : "file")}</span><span class="ml-att-t"><b>${escH(x.name || "مرفق")}</b><small>${kind(x)}</small></span><button type="button" class="ml-att-pos" data-apos="${x.id}" title="تغيير موضع المرفق">${x.pos === "before" ? "قبل الخطاب" : "بعد الخطاب"}</button><button type="button" class="ml-att-x" data-adel="${x.id}" aria-label="إزالة المرفق">${ic("x")}</button></div>`).join("")}</div>
+    <p class="hint small">تُدمج المرفقات مع الخطاب في ملف PDF واحد عند الحفظ أو الإرسال أو الطباعة. اضغط «قبل الخطاب» أو «بعد الخطاب» لتغيير موضع المرفق.</p>`
+    : `<p class="hint small">يمكن إرفاق خطاب آخر أو ملف PDF أو صورة ليُدمج مع هذا الخطاب في ملف PDF واحد، قبله أو بعده.</p>`}`;
+}
+function drawAtts() { const b = $("#ml-atts"); if (b && M.cur) b.innerHTML = attsHtml(M.cur); }
+async function addAtt() {
+  const l = M.cur; if (!l) return;
+  const v = await sheet("إرفاق مدمج", [{ v: "letter", t: "خطاب من «خطاباتي»", ic: "mail" }, { v: "file", t: "ملف PDF أو صورة من الجهاز", ic: "upload" }]); if (!v) return;
+  if (v === "file") return $("#ml-attfile").click();
+  const others = M.list.filter((x) => x.id !== l.id && !(l.atts || []).some((a) => a.ref === x.id));
+  if (!others.length) return C.toast("لا توجد خطابات أخرى محفوظة لإرفاقها.");
+  const id = await sheet("اختر الخطاب المرفق", others.slice(0, 60).map((x) => ({ v: x.id, t: `${x.title || "خطاب دون عنوان"} · ${x.folder || UNCAT}`, ic: "mail" }))); if (!id) return;
+  const r = others.find((x) => x.id === id), pos = await askPos(); if (!pos) return;
+  (l.atts ||= []).push({ id: uid(), kind: "letter", ref: id, name: r.title || "خطاب دون عنوان", pos }); drawAtts(); queueSave("أُرفق الخطاب");
+}
+const askPos = () => sheet("موضع المرفق في ملف PDF", [{ v: "after", t: "بعد الخطاب", ic: "download" }, { v: "before", t: "قبل الخطاب", ic: "upload" }]);
+const readUrl = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
+async function attFiles(files) {
+  const l = M.cur; if (!l || !files.length) return;
+  const pos = await askPos(); if (!pos) return;
+  let n = 0;
+  for (const f of files) {
+    try {
+      if (f.size > 25 * 1024 * 1024) { C.toast(`الملف «${f.name}» أكبر من 25 ميجا.`, 4000); continue; }
+      if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+        const data = await readUrl(f); let pages = 0;
+        try { const { PDFDocument } = await import("../vendor/pdf-lib.esm.min.js"); pages = (await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true })).getPageCount(); } catch {}
+        (l.atts ||= []).push({ id: uid(), kind: "pdf", data, pages, name: f.name.replace(/\.pdf$/i, ""), pos });
+      } else if (/^image\//.test(f.type)) {
+        (l.atts ||= []).push({ id: uid(), kind: "img", data: await toJpeg(f), name: f.name.replace(/\.[a-z0-9]+$/i, ""), pos });
+      } else { C.toast(`الملف «${f.name}» ليس PDF أو صورة.`, 4000); continue; }
+      n++;
+    } catch (e) { C.toast(`تعذّرت قراءة «${f.name}».`, 4000); }
+  }
+  if (n) { drawAtts(); queueSave(n > 1 ? `أُرفقت ${n} ملفات` : "أُرفق الملف"); }
+}
+const urlBytes = (u) => { const b = atob(u.slice(u.indexOf(",") + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+const attLetter = async (a) => M.list.find((x) => x.id === a.ref) || (await db.get("letters", a.ref).catch(() => null));
+// صفحات ملف PDF صوراً (للمعاينة، أو لملف محمي لا تُنسخ صفحاته)
+async function pdfPics(bytes, w = 1240) {
+  const lib = await import("../vendor/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
+  const pdf = await lib.getDocument({ data: bytes }).promise, out = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const pg = await pdf.getPage(p), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: w / v0.width }), c = document.createElement("canvas");
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: g, viewport: vp }).promise; out.push(c.toDataURL("image/jpeg", 0.88));
+  }
+  return out;
+}
+// ملف PDF واحد: المرفقات «قبل» ثم الخطاب ثم المرفقات «بعد»
+async function mergedPdf(l) {
+  const own = await makePdf(l); if (!l.atts?.length) return own;
+  C.toast("جارٍ دمج المرفقات…", 8000);
+  const { PDFDocument } = await import("../vendor/pdf-lib.esm.min.js");
+  const out = await PDFDocument.create(), W = 595.28, H = 841.89; let miss = 0;
+  const addImg = async (u) => { const im = await out.embedJpg(urlBytes(u)), m = 28, k = Math.min((W - 2 * m) / im.width, (H - 2 * m) / im.height), pg = out.addPage([W, H]); pg.drawImage(im, { x: (W - im.width * k) / 2, y: (H - im.height * k) / 2, width: im.width * k, height: im.height * k }); };
+  const addPdf = async (bytes) => {
+    try { const src = await PDFDocument.load(bytes, { ignoreEncryption: true }); if (src.isEncrypted) throw 0; (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p)); }
+    catch { for (const u of await pdfPics(bytes)) await addImg(u); }
+  };
+  const piece = async (a) => {
+    if (a.kind === "pdf") return addPdf(urlBytes(a.data));
+    if (a.kind === "img") return addImg(a.data);
+    const r = await attLetter(a); if (!r) { miss++; return; }
+    return addPdf(new Uint8Array(await (await makePdf(r)).arrayBuffer()));
+  };
+  const { before, after } = attSort(l);
+  for (const a of before) await piece(a);
+  await addPdf(new Uint8Array(await own.arrayBuffer()));
+  for (const a of after) await piece(a);
+  if (miss) C.toast(`لم يُعثر على ${nW(miss, ["خطاب مرفق واحد", "خطابين مرفقين", "خطابات مرفقة", "خطاباً مرفقاً"])} (ربما حُذف).`, 4000);
+  return new Blob([await out.save()], { type: "application/pdf" });
+}
+async function exportPdf(l) { try { const b = await mergedPdf(l); if (await C.download(fname(l) + ".pdf", b)) C.toast("حُفظ ملف PDF."); } catch (e) { C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); } }
 async function exportWord(l) {
   if (l.scan) return C.toast("هذا الخطاب محفوظ صورة، يمكن تصديره PDF أو تفريغ نصه أولاً.", 4000);
+  if (l.atts?.length) C.toast("المرفقات المدمجة تُضم في ملف PDF فقط، وملف Word للخطاب وحده.", 4000);
   const { head, body, tail, sig } = docHtml(l, true);
   const fam = (allFonts().find(([v]) => v === l.font)?.[1]) || "Sakkal Majalla";
   const fam2 = fam === "Khalid Art" ? "Sakkal Majalla" : fam;
@@ -993,12 +1078,13 @@ table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;paddin
 }
 function printLetter(l) {
   if (C.IN_CLAUDE) { C.toast("الطباعة المباشرة غير متاحة هنا، وسيُجهَّز ملف PDF بدلاً منها.", 4000); return exportPdf(l); }
+  if (l.atts?.length) { C.toast("للخطاب مرفقات مدمجة، وسيُجهَّز ملف PDF واحد يضمها للطباعة منه.", 4500); return exportPdf(l); }
   $("#print-area").innerHTML = pageHtml(l);
   const old = document.title; document.title = fname(l);
   window.print(); setTimeout(() => { document.title = old; }, 1000);
 }
 async function shareLetter(l) {
-  let blob; try { blob = await makePdf(l); } catch (e) { return C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); }
+  let blob; try { blob = await mergedPdf(l); } catch (e) { return C.toast("تعذّر إنشاء ملف PDF: " + e.message, 4000); }
   const file = new File([blob], fname(l) + ".pdf", { type: "application/pdf" });
   if (!C.IN_CLAUDE && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file], title: l.title || "خطاب" }); return; }
@@ -1015,11 +1101,29 @@ function preview(l) {
   $("#mlv-page").innerHTML = pageHtml(l);
   $("#mlv").showModal(); fitPreview();
   // حدود الصفحات في المعاينة كما ستُقسَّم في ملف PDF
-  requestAnimationFrame(() => {
-    const pg = $("#mlv-page"), A = pg?.firstElementChild; if (!A || l.scan) return;
+  requestAnimationFrame(async () => {
+    const pg = $("#mlv-page"), A = pg?.firstElementChild; if (!A) return;
+    if (l.atts?.length) await previewAtts(l, pg, A);
+    if (l.scan) return;
     const k = pg.getBoundingClientRect().width / pg.offsetWidth || 1, off = (A.getBoundingClientRect().top - pg.getBoundingClientRect().top) / k;
     pdfBreaks(A).forEach((y, i) => { const m = document.createElement("div"); m.className = "ml-pbreak"; m.style.top = Math.round(off + y / k) + "px"; m.innerHTML = `<span>نهاية الصفحة ${i + 1} · بداية الصفحة ${i + 2}</span>`; pg.append(m); });
   });
+}
+async function previewAtts(l, pg, A) {
+  const { before, after } = attSort(l);
+  const block = async (a) => {
+    const d = document.createElement("div"); d.className = "mlv-att"; d.innerHTML = `<div class="mlv-att-h">مرفق${a.pos === "before" ? " (قبل الخطاب)" : ""}: ${escH(a.name || "")}</div>`;
+    try {
+      if (a.kind === "img") d.insertAdjacentHTML("beforeend", `<img src="${escH(safePic(a.data))}" alt="">`);
+      else if (a.kind === "pdf") for (const u of await pdfPics(urlBytes(a.data), 794)) d.insertAdjacentHTML("beforeend", `<img src="${u}" alt="">`);
+      else { const r = await attLetter(a); d.insertAdjacentHTML("beforeend", r ? `<div class="mlv-att-l">${pageHtml(r)}</div>` : `<p class="hint">لم يُعثر على الخطاب المرفق.</p>`); }
+    } catch { d.insertAdjacentHTML("beforeend", `<p class="hint">تعذّر عرض المرفق.</p>`); }
+    return d;
+  };
+  for (const a of before) A.before(await block(a));
+  let last = A; for (const a of after) { const b = await block(a); last.after(b); last = b; }
+  await Promise.all([...pg.querySelectorAll("img")].map((i) => (i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))));
+  if (PV === l) fitPreview();
 }
 function fitPreview() {
   const box = $("#mlv-scroll"), pg = $("#mlv-page"); if (!box || !pg) return;
@@ -1043,6 +1147,7 @@ function bind() {
     const t = e.target, l = M.cur;
     if (t.id === "ml-cam" || t.id === "ml-file") { const fs = [...t.files]; t.value = ""; return importFiles(fs); }
     if (!l) return;
+    if (t.id === "ml-attfile") { const fs = [...t.files]; t.value = ""; return attFiles(fs); }
     if (t.id === "ml-fontfile") { const f = t.files[0]; t.value = ""; if (!f) return; const v = await addFont(f); if (!v) return; openEditorKeep(l); $("#ml-font").value = v; setFont(v); return; }
     if (t.id === "ml-font") { if (t.value === "+") { t.value = l.font; return $("#ml-fontfile").click(); } return setFont(t.value); }
     if (t.id === "ml-size") return setSize(+t.value);
@@ -1102,6 +1207,9 @@ function bind() {
     const t = e.target;
     const c = t.closest(".ml-tb button[data-c]"); if (c) return cmd(c.dataset.c);
     const sp = t.closest("#ml-doc mark.ml-sp"); if (sp) return spellFix(sp);
+    if (t.closest("#ml-attadd")) return addAtt();
+    const ap = t.closest("[data-apos]"); if (ap) { const a = M.cur?.atts?.find((x) => x.id === ap.dataset.apos); if (a) { a.pos = a.pos === "before" ? "after" : "before"; drawAtts(); queueSave(); } return; }
+    const ad = t.closest("[data-adel]"); if (ad) { const a = M.cur?.atts?.find((x) => x.id === ad.dataset.adel); if (a && (await C.askConfirm(`هل تريد إزالة المرفق «${a.name || "مرفق"}» من هذا الخطاب؟`, { ok: "إزالة", danger: true }))) { M.cur.atts = M.cur.atts.filter((x) => x !== a); drawAtts(); queueSave("أُزيل المرفق"); } return; }
     if (t.closest("#ml-blank")) { const l = newLetter(); await save(l); return openEditor(l); }
     if (t.closest("#ml-tpl")) return drawTemplates();
     const ch = t.closest(".ml-chip"); if (ch) { M.folder = ch.dataset.f; return drawList(); }
