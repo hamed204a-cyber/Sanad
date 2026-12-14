@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.98";
+const APP_VERSION = "1.9.99";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3547,6 +3547,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.99": [
+    ["📅", "الأيام الصحية", "أيقونة جديدة: التقويم الصحي لوزارة الصحة (القادم منه وكل الأشهر)، والسند النظامي الذي يحث على التوعية ويضبطها، وأفكار لتفعيل كل يوم في منشآت القطاع الصحي الخاص."],
+  ],
   "1.9.98": [
     ["🔎", "دقة البحث", "وقائع عدم توفر غرف العزل (ومنها سالبة الضغط) تُظهر أولاً المادة الملزمة: المادة الحادية عشرة من اللائحة التنفيذية والنظام، أو مرفق الغسيل الكلوي إن ذُكر."],
   ],
@@ -4114,6 +4117,62 @@ function kitOpen() {
   const on = $("#kit-chips .kit-chip.on"); if (on && kitSec >= 0) on.scrollIntoView({ inline: "center", block: "nearest" });
 }
 $("#kit-open").addEventListener("click", kitOpen);
+
+/* ---------------- الأيام الصحية: التقويم الصحي للوزارة، وسنده النظامي، وأفكار تفعيله في القطاع الصحي الخاص ---------------- */
+const HD = { m: null, tab: "days", mon: 0 };
+const HD_MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+// موعد اليوم القادم (أو الجاري): هذه السنة إن لم ينته، وإلا السنة القادمة
+function hdNext(d, now = new Date()) {
+  const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let y = t0.getFullYear(), s = new Date(y, d[1] - 1, d[2]), e = new Date(y + (d[3] < d[1] ? 1 : 0), d[3] - 1, d[4]);
+  if (e < t0) { y++; s = new Date(y, d[1] - 1, d[2]); e = new Date(y + (d[3] < d[1] ? 1 : 0), d[3] - 1, d[4]); }
+  return { s, e, now: s <= t0 && t0 <= e, left: Math.round((s - t0) / 864e5) };
+}
+const hdKind = (n) => (/^الشهر|^شهر/.test(n) ? "شهر" : /^الأسبوع/.test(n) ? "أسبوع" : "يوم");
+const hdDate = (d) => (d[1] === d[3] && d[2] === d[4] ? `${d[2]} ${HD_MON[d[1] - 1]}` : d[1] === d[3] ? `${d[2]}–${d[4]} ${HD_MON[d[1] - 1]}` : `${d[2]} ${HD_MON[d[1] - 1]} – ${d[4]} ${HD_MON[d[3] - 1]}`);
+const hdLeft = (x) => (x.now ? "جارٍ الآن" : x.left === 1 ? "غداً" : x.left === 2 ? "بعد يومين" : x.left <= 10 ? `بعد ${x.left} أيام` : `بعد ${x.left} يوماً`);
+const hdArts = (ks, h) => ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(h || "")}"><b>${esc(artNo(a))}</b> ${esc(kitDocName(a.docId))}</button>`).join("");
+function hdItem(d, open = false) {
+  const x = hdNext(d), sp = HD.m.SPECIAL.find(([re]) => re.test(d[0]));
+  return `<details class="hd-it${x.now ? " now" : ""}"${open ? " open" : ""}><summary><span class="hd-date"><b>${d[2]}</b><small>${HD_MON[d[1] - 1]}</small></span><span class="hd-t"><b>${esc(d[0])}</b><small>${hdKind(d[0])} · ${esc(hdDate(d))}${d[5] ? " · يتغير تاريخه سنوياً" : ""}</small></span><span class="hd-left">${hdLeft(x)}</span></summary>
+    <div class="hd-body">${sp ? `<p class="hd-sp"><b>فكرة خاصة بهذا اليوم:</b> ${esc(sp[1])}</p>${sp[2].length ? `<div class="kit-arts">${hdArts(sp[2], sp[1])}</div>` : ""}` : ""}
+    <p class="hint small">${sp ? "ومعها " : ""}الأفكار العامة: ركن توعوي بمحتوى الوزارة، ورسائل الشاشات والمواعيد، ومحاضرة قصيرة، وتدريب العاملين (في تبويب «أفكار التفعيل»).</p></div></details>`;
+}
+function hdDraw() {
+  const M = HD.m, b = $("#hd-list");
+  document.querySelectorAll("#hd-tabs button").forEach((t) => t.classList.toggle("on", t.dataset.t === HD.tab));
+  if (HD.tab === "basis") {
+    b.innerHTML = `<p class="hd-note">لا توجد مادة تُلزم منشآت القطاع الصحي الخاص بتفعيل الأيام الصحية بنصها، لكن هذه المواد تحث على التوعية والوقاية، وتضبط طريقتها:</p>
+      <div class="hd-basis">${M.BASIS.map(([k, t, d, h]) => { const a = qzArt(k); return a ? `<button type="button" class="kit-art hd-b" data-k="${esc(k)}" data-h="${esc(h)}"><b>${esc(t)}</b><span>${esc(d)}</span></button>` : ""; }).join("")}</div>`;
+    return;
+  }
+  if (HD.tab === "ideas") {
+    b.innerHTML = `<h4 class="kit-h">أفكار لتفعيل الأيام الصحية في منشآت القطاع الصحي الخاص</h4>
+      <div class="hd-ideas">${M.IDEAS.map(([t, d]) => `<div class="hd-idea"><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join("")}</div>
+      <h4 class="kit-h">ضوابط عند التفعيل</h4><ul class="hd-rules">${M.RULES.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      <p class="hint small">الأفكار مقترحات للتوعية، وليست اشتراطات ترخيص؛ والملزم ما ورد في المواد (تبويب «السند النظامي»).</p>`;
+    return;
+  }
+  const list = M.DAYS.map((d) => [d, hdNext(d)]), up = [...list].sort((p, q) => p[1].left - q[1].left).slice(0, 3);
+  const mons = HD.mon ? [HD.mon] : [...new Set(M.DAYS.map((d) => d[1]))];
+  b.innerHTML = `<h4 class="kit-h">القادم</h4><div class="hd-up">${up.map(([d]) => hdItem(d)).join("")}</div>
+    <div class="kit-chips hd-mons">${[0, ...new Set(M.DAYS.map((d) => d[1]))].map((m) => `<button type="button" class="kit-chip${HD.mon === m ? " on" : ""}" data-mon="${m}">${m ? HD_MON[m - 1] : "كل الأشهر"}</button>`).join("")}</div>
+    ${mons.map((m) => `<h4 class="kit-h">${HD_MON[m - 1]}</h4><div class="kit-list">${M.DAYS.filter((d) => d[1] === m).map((d) => hdItem(d)).join("")}</div>`).join("")}
+    <p class="hint small hd-src">المصدر: التقويم الصحي لوزارة الصحة لعام ${M.HD_YEAR}. الأيام المعلّمة «يتغير تاريخه سنوياً» تُراجع في <a href="${M.HD_SRC}" target="_blank" rel="noopener">صفحة الأيام الصحية في موقع الوزارة</a>.</p>`;
+}
+async function hdOpen() {
+  try { HD.m = HD.m || (await import("./healthdays.js")); } catch { return toast("تعذّر فتح الأيام الصحية."); }
+  $("#hd-body").innerHTML = `<div class="kit-head"><div id="hd-tabs" class="kit-chips" role="tablist"><button type="button" class="kit-chip" data-t="days">التقويم</button><button type="button" class="kit-chip" data-t="basis">السند النظامي</button><button type="button" class="kit-chip" data-t="ideas">أفكار التفعيل</button></div></div><div id="hd-list"></div>`;
+  hdDraw(); if (!$("#hd").open) $("#hd").showModal();
+  const top = $("#hd .qz-top"); if (top) $("#hd").style.setProperty("--qzh", top.offsetHeight + "px");
+}
+$("#hd-open").addEventListener("click", hdOpen);
+$("#hd-close").addEventListener("click", () => $("#hd").close());
+$("#hd-body").addEventListener("click", (e) => {
+  const t = e.target.closest("#hd-tabs button"); if (t) { HD.tab = t.dataset.t; hdDraw(); $("#hd").scrollTop = 0; return; }
+  const m = e.target.closest("[data-mon]"); if (m) { HD.mon = +m.dataset.mon; hdDraw(); return; }
+  const a = e.target.closest(".kit-art"); if (a) return openArticle(qzArt(a.dataset.k), null, [], a.dataset.h, a.dataset.h);
+});
 
 /* ---------------- وضع التدريب: جولة افتراضية ---------------- */
 const TR = { sc: null, st: {}, cur: null, score: 0, t0: 0 };

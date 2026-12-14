@@ -130,6 +130,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         <button type="button" id="chat-open" class="tile tile-chat"><span class="tile-ic">💬</span><b>حاورني</b><small>اسألني عن أي مخالفة، بدون إنترنت</small></button>
         <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
         <button type="button" id="fn-open" class="tile tile-fines"><span class="tile-ic">🧮</span><b>حاسبة الغرامات</b><small>الغرامة وسندها والجهة المختصة</small></button>
+        <button type="button" id="hd-open" class="tile tile-hd"><span class="tile-ic">📅</span><b>الأيام الصحية</b><small>التقويم الصحي وأفكار تفعيله في القطاع الخاص</small></button>
         <button type="button" id="ml-open" class="tile tile-ml"><span class="tile-ic">✉️</span><b>خطاباتي</b><small>كتابة الخطابات وتنظيمها حسب الجهة</small></button>
       </div>
       <div class="tile-arr-bar"><button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب الأيقونات</button></div>
@@ -573,6 +574,10 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <dialog id="exam" class="quiz full" aria-label="اختبار الكفاءة المهنية">
   <div class="qz-top"><b id="ex-title">🎓 اختبار الكفاءة المهنية</b><span id="ex-prog"></span><button type="button" id="ex-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="ex-body"></div>
+</dialog>
+<dialog id="hd" class="quiz full" aria-label="الأيام الصحية">
+  <div class="qz-top"><b>📅 الأيام الصحية</b><span></span><button type="button" id="hd-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div id="hd-body"></div>
 </dialog>
 <dialog id="kit" class="quiz full" aria-label="حقيبة المفتش">
   <div class="qz-top"><b>🧰 حقيبة المفتش</b><span></span><button type="button" id="kit-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
