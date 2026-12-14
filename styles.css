@@ -2079,10 +2079,6 @@ html.night .ml-unsure { background: #3a3018; color: #f1dfa6; }
 .ml-sig-ed input { width: 100%; text-align: center; }
 .ml-sig-ed .sig-space { height: 10px; }
 .ml-sign-in { border-radius: 14px; border: 1px solid var(--line); margin: 10px 0; }
-.ml-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.ml-acts button { margin: 0; padding: 9px 4px; font-size: .86rem; min-height: 0; }
-.ml-acts .ml-view { grid-column: 1 / -1; font-size: .9rem; padding: 9px; background: var(--card); color: var(--brand); border: 1.5px solid var(--brand); box-shadow: none; }
-.ml-acts .ml-del { grid-column: 1 / -1; background: transparent; border: 0; color: #b03a48; font-size: .86rem; }
 .ml-saved { text-align: center; margin-top: 6px; }
 .ml-ask { width: 100%; font: inherit; padding: 9px 11px; border: 2px solid var(--line); border-radius: 12px; margin: 6px 0 10px; background: var(--bg); color: var(--ink); }
 /* الطباعة وملف PDF والمعاينة: صفحة A4 */
@@ -2143,8 +2139,6 @@ i.ml-lat { font-family: Georgia, "Times New Roman", serif; }
 .ml-fbox { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; margin-bottom: 10px; border-radius: 14px; background: var(--brand-soft); font-size: .88rem; }
 .ml-fbox .sv { width: 15px; height: 15px; vertical-align: -2px; color: var(--brand); }
 .ml-fbox button { margin: 0; padding: 7px 14px; min-height: 0; font-size: .86rem; }
-.ml-acts .ml-del { border: 1.5px solid color-mix(in srgb, #b03a48 40%, var(--line)); background: color-mix(in srgb, #b03a48 6%, var(--card)); }
-.ml-acts #ml-astpl, .ml-acts #ml-dup { grid-column: auto; }
 .ml-sheet { width: min(520px, 100%); max-width: 100%; margin: auto auto 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); border: 0; border-radius: 20px 20px 0 0; background: var(--card); color: var(--ink); }
 .ml-sheet::backdrop { background: rgba(0,0,0,.4); }
 .ml-sheet h3 { margin: 2px 4px 10px; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2208,7 +2202,6 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .ml-tb, #chk .chk-sqw, .lib-sqw { transition: top .25s ease; }
 
 /* 1.9.81: شرح خانتي العنوان والمجلد، وقوائم المحاذاة والتباعد، والتفاف عنوان مادة الإجابة */
-.ml-acts #ml-astpl, .ml-acts #ml-dup { white-space: normal; line-height: 1.6; padding-block: 10px; }
 .ans-link, .dl-ans .link-btn { white-space: normal !important; overflow-wrap: anywhere; max-width: 100%; }
 /* 1.9.81: حدود صفحات A4 في ورقة المحرر، وخط التدقيق الإملائي، وجداول بعرض وارتفاع */
 .ml-paper { position: relative; }
@@ -2259,3 +2252,11 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .ml-grp { width: min(440px, calc(100% - 24px)); max-width: min(440px, calc(100% - 24px)); }
 .ml-grp-l { display: grid; gap: 4px; margin-bottom: 8px; font-size: .88rem; font-weight: 700; }
 .ml-grp .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* أزرار الخطاب: صف واحد من الرموز الصغيرة الرسمية، وكلمة «معاينة» صغيرة بعد رمزها */
+.ml-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; }
+.ml-acts button { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 38px; height: 34px; margin: 0; padding: 0; min-height: 0; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--brand); box-shadow: none; }
+.ml-acts button .sv, .ml-acts button svg { width: 18px; height: 18px; }
+.ml-acts .ml-view { width: auto; padding: 0 10px; border-color: var(--brand); }
+.ml-acts .ml-view small { font-size: .72rem; font-weight: 700; }
+.ml-acts .ml-del { color: #b03a48; border-color: color-mix(in srgb, #b03a48 40%, var(--line)); }

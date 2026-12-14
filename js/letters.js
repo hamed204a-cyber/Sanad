@@ -704,10 +704,16 @@ function edHtml(l) {
     <div class="ml-atts" id="ml-atts">${attsHtml(l)}</div>
     <input type="file" id="ml-attfile" accept=".pdf,application/pdf,image/*" multiple hidden>
     <div class="ml-acts">
-      <button type="button" id="ml-view" class="ml-view">👁️ معاينة الخطاب</button>
-      <button type="button" id="ml-share">📤 إرسال إلى</button><button type="button" id="ml-print">🖨️ طباعة</button><button type="button" id="ml-pdf">📄 PDF</button><button type="button" id="ml-word">📝 Word</button>
-      <button type="button" id="ml-circ">📣 تعميم جماعي</button><button type="button" id="ml-hf">🗂️ رأس الصفحة والتذييل</button><button type="button" id="ml-astpl">💾 حفظ كنموذج</button><button type="button" id="ml-dup">📋 مسودة من الخطاب</button>
-      <button type="button" id="ml-del" class="ml-del">🗑️ حذف الخطاب</button>
+      <button type="button" id="ml-view" class="ml-view" title="معاينة الخطاب" aria-label="معاينة الخطاب">${ic("eye")}<small>معاينة</small></button>
+      <button type="button" id="ml-print" title="طباعة" aria-label="طباعة">${ic("print")}</button>
+      <button type="button" id="ml-share" title="إرسال إلى" aria-label="إرسال إلى">${ic("share")}</button>
+      <button type="button" id="ml-pdf" title="ملف PDF" aria-label="ملف PDF">${ic("file")}</button>
+      <button type="button" id="ml-word" title="ملف Word" aria-label="ملف Word">${ic("doc")}</button>
+      <button type="button" id="ml-circ" title="تعميم جماعي" aria-label="تعميم جماعي">${ic("users")}</button>
+      <button type="button" id="ml-hf" title="رأس الصفحة والتذييل" aria-label="رأس الصفحة والتذييل">${ic("image")}</button>
+      <button type="button" id="ml-astpl" title="حفظ كنموذج" aria-label="حفظ كنموذج">${ic("save")}</button>
+      <button type="button" id="ml-dup" title="مسودة من الخطاب" aria-label="مسودة من الخطاب">${ic("copy")}</button>
+      <button type="button" id="ml-del" class="ml-del" title="حذف الخطاب" aria-label="حذف الخطاب">${ic("trash")}</button>
     </div>
     <p class="hint small ml-saved" id="ml-saved">يُحفظ الخطاب تلقائياً أثناء الكتابة.</p>
   </div>`;
