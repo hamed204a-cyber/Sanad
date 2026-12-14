@@ -265,7 +265,7 @@ async function remove(l) {
 function newLetter(o = {}) {
   return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
 }
-const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
 
 /* ---------------- النماذج الجاهزة ---------------- */
 const BUILTIN = [
@@ -637,7 +637,7 @@ function edHtml(l) {
     <div class="ml-acts">
       <button type="button" id="ml-view" class="primary ml-view">👁️ معاينة الخطاب</button>
       <button type="button" id="ml-share">📤 إرسال إلى</button><button type="button" id="ml-print">🖨️ طباعة</button><button type="button" id="ml-pdf">📄 PDF</button><button type="button" id="ml-word">📝 Word</button>
-      <button type="button" id="ml-astpl">💾 حفظ كنموذج</button><button type="button" id="ml-dup">📋 مسودة من الخطاب</button>
+      <button type="button" id="ml-hf">🗂️ رأس الصفحة والتذييل</button><button type="button" id="ml-astpl">💾 حفظ كنموذج</button><button type="button" id="ml-dup">📋 مسودة من الخطاب</button>
       <button type="button" id="ml-del" class="ml-del">🗑️ حذف الخطاب</button>
     </div>
     <p class="hint small ml-saved" id="ml-saved">يُحفظ الخطاب تلقائياً أثناء الكتابة.</p>
@@ -759,8 +759,8 @@ async function spellFix(m) {
 }
 
 /* ---------------- حدود صفحات A4: تُحسب من تخطيط ملف PDF نفسه، ويُرسم خط فاصل في موضعها من الورقة ---------------- */
-function pdfBreaks(A) {
-  const top = A.getBoundingClientRect(), c = top.width / 595.28, u = (841.89 - 42 - 52) * c, H = A.scrollHeight;
+function pdfBreaks(A, pT = 42, pB = 52) {
+  const top = A.getBoundingClientRect(), c = top.width / 595.28, u = (841.89 - pT - pB) * c, H = A.scrollHeight;
   const cand = new Set([0]), tw = document.createTreeWalker(A, NodeFilter.SHOW_TEXT), r = document.createRange();
   while (tw.nextNode()) { r.selectNodeContents(tw.currentNode); for (const g of r.getClientRects()) cand.add(Math.ceil(g.bottom - top.top) + 2); }
   A.querySelectorAll("p,li,h1,h2,h3,h4,blockquote,tr,img").forEach((e) => { const g = e.getBoundingClientRect(); cand.add(Math.ceil(g.bottom - top.top) + 1); cand.add(Math.floor(g.top - top.top) - 2); });
@@ -776,7 +776,7 @@ function pageMarks() {
   const d = $("#ml-doc"); unSpell(stage);
   stage.innerHTML = pageHtml({ ...l, html: d ? d.innerHTML : l.html });
   try {
-    const A = stage.firstElementChild, ys = pdfBreaks(A); if (!ys.length) return;
+    const hf = hfOf(l), A = stage.firstElementChild, ys = pdfBreaks(A, hf ? hf.top * 28.35 : 42, hf ? hf.bot * 28.35 : 52); if (!ys.length) return;
     // العناصر المتقابلة بين ملف PDF والورقة في المحرر
     const pr = [], ed = [], lines = paper.querySelectorAll(":scope > .ml-line");
     for (const e of A.children) {
@@ -1006,6 +1006,86 @@ function docHtml(l, forWord) {
 }
 const fname = (l) => (l.title || "خطاب").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "خطاب";
 const pageHtml = (l) => { const { head, body, tail, sig } = docHtml(l); return `<div class="ml-print" dir="rtl" style="font-family:${escH(l.font)};${mgnVars(l)}">${head}<div class="ml-doc" style="font-size:${l.size}pt${docSty(l)}">${body}</div>${tail}${sig}</div>`; };
+/* ---------------- رأس الصفحة والتذييل: صورة واحدة (رأس وتذييل معاً) تتكرر خلف كل صفحة ---------------- */
+const HF_W = 1240, HF_H = 1754; // A4 بدقة عالية
+const HF_DEF = { s: 1, dx: 0, dy: 0, top: 4.5, bot: 3 }; // s: حجم الصورة من عرض الورقة، dx/dy: الإزاحة من الورقة، top/bot: ارتفاع الرأس والتذييل بالسم
+const hfOf = (l) => (l.hf?.src ? { ...HF_DEF, ...l.hf } : null);
+// الورقة كاملة بصورة JPEG، تُبنى عند كل تصدير أو معاينة
+async function hfSheet(h) {
+  const im = new Image(); im.src = h.src; await im.decode();
+  const c = document.createElement("canvas"); c.width = HF_W; c.height = HF_H;
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, HF_W, HF_H);
+  const w = HF_W * h.s, ht = im.naturalHeight * w / im.naturalWidth;
+  g.drawImage(im, (HF_W - w) / 2 + h.dx * HF_W, h.dy * HF_H, w, ht);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+// صورة مرفوعة: تُصغّر إلى عرض الورقة كحد أقصى لتبقى الذاكرة خفيفة
+async function hfPrep(src) {
+  const im = new Image(); im.src = src; await im.decode();
+  const k = Math.min(1, HF_W / im.naturalWidth), c = document.createElement("canvas");
+  c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+// من ملف PDF تُؤخذ الصفحة الأولى (ورقة الجهة صفحة واحدة عادةً)
+async function hfFromFile(f) {
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) { const [p] = await pdfPics(new Uint8Array(await f.arrayBuffer()), HF_W); return p; }
+  return hfPrep(await readUrl(f));
+}
+async function hfDialog(l) {
+  const h = { ...HF_DEF, ...(l.hf || {}) };
+  const d = document.createElement("dialog"); d.className = "confirm-dialog ml-hf";
+  d.innerHTML = `<h3>رأس الصفحة والتذييل</h3>
+    <p class="hint small">صورة ورقة الجهة (رأسها وتذييلها معاً) تتكرر خلف كل صفحة. اسحب الصورة لتضعها في مكانها، والخطوط المتقطعة تبيّن حدّ المتن.</p>
+    <div class="hf-sheet" id="hf-sheet"><i class="hf-line" id="hf-lt"></i><i class="hf-line" id="hf-lb"></i></div>
+    <div class="hf-ctl">
+      <label><span>حجم الصورة <output id="hf-so"></output></span><input type="range" id="hf-s" min="50" max="150" step="1"></label>
+      <div class="hf-nums">
+        <label><span>ارتفاع الرأس (سم)</span><input type="number" id="hf-t" min="0" max="12" step="0.5" inputmode="decimal"></label>
+        <label><span>ارتفاع التذييل (سم)</span><input type="number" id="hf-b" min="0" max="12" step="0.5" inputmode="decimal"></label>
+      </div>
+      <button type="button" id="hf-fit" class="link-btn">ملائم للورقة وإعادة الوضع</button>
+    </div>
+    <input type="file" id="hf-file" accept="image/*,application/pdf" hidden>
+    <div class="row"><button class="primary" data-v="1">حفظ</button><button type="button" id="hf-pick"></button>${l.hf ? '<button type="button" data-v="del" class="danger">إزالة</button>' : ""}<button type="button" data-v="0">إلغاء</button></div>`;
+  const q = (x) => d.querySelector(x), sheet = q("#hf-sheet"), img = document.createElement("img");
+  img.alt = ""; img.draggable = false; sheet.prepend(img);
+  const layout = () => {
+    img.hidden = !h.src;
+    if (h.src) { img.src = h.src; img.style.width = h.s * 100 + "%"; img.style.left = ((1 - h.s) / 2 + h.dx) * 100 + "%"; img.style.top = h.dy * 100 + "%"; }
+    q("#hf-lt").style.top = (h.top / 29.7) * 100 + "%"; q("#hf-lb").style.top = ((29.7 - h.bot) / 29.7) * 100 + "%";
+    q("#hf-s").value = Math.round(h.s * 100); q("#hf-so").textContent = Math.round(h.s * 100) + "%";
+    q("#hf-pick").textContent = h.src ? "تغيير الصورة" : "رفع صورة أو PDF";
+  };
+  q("#hf-t").value = h.top; q("#hf-b").value = h.bot;
+  // السحب: الصورة تتحرك مع الإصبع أو المؤشر
+  let drag = null;
+  img.addEventListener("pointerdown", (e) => { e.preventDefault(); img.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, dx: h.dx, dy: h.dy }; });
+  img.addEventListener("pointermove", (e) => { if (!drag) return; const r = sheet.getBoundingClientRect(); h.dx = drag.dx + (e.clientX - drag.x) / r.width; h.dy = drag.dy + (e.clientY - drag.y) / r.height; layout(); });
+  const end = () => { drag = null; }; img.addEventListener("pointerup", end); img.addEventListener("pointercancel", end);
+  q("#hf-s").addEventListener("input", (e) => { h.s = +e.target.value / 100; layout(); });
+  q("#hf-t").addEventListener("input", (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { h.top = Math.min(12, Math.max(0, v)); layout(); } });
+  q("#hf-b").addEventListener("input", (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { h.bot = Math.min(12, Math.max(0, v)); layout(); } });
+  q("#hf-fit").addEventListener("click", () => { h.s = 1; h.dx = 0; h.dy = 0; layout(); });
+  const file = q("#hf-file");
+  q("#hf-pick").addEventListener("click", () => file.click());
+  file.addEventListener("change", async () => {
+    const f = file.files?.[0]; file.value = ""; if (!f) return;
+    try { h.src = await hfFromFile(f); h.s = 1; h.dx = 0; h.dy = 0; layout(); }
+    catch (e) { C.toast("تعذّر قراءة الملف: " + e.message, 4000); }
+  });
+  d.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-v]"); if (!b) return;
+    if (b.dataset.v === "1") {
+      if (h.src) { l.hf = { src: h.src, s: h.s, dx: h.dx, dy: h.dy, top: h.top, bot: h.bot }; queueSave("حُفظ رأس الصفحة والتذييل."); C.toast("حُفظ رأس الصفحة والتذييل، وسيظهر في الخطاب وملف PDF والطباعة.", 4000); }
+      else { delete l.hf; queueSave(); }
+    } else if (b.dataset.v === "del") { delete l.hf; queueSave("أُزيل رأس الصفحة والتذييل."); C.toast("أُزيل رأس الصفحة والتذييل."); }
+    else return;
+    d.close();
+  });
+  d.addEventListener("cancel", () => d.close()); d.addEventListener("close", () => d.remove());
+  document.body.appendChild(d); layout(); d.showModal();
+}
 async function makePdf(l) {
   const stage = $("#pdf-stage");
   stage.classList.remove("tpl");
@@ -1014,7 +1094,9 @@ async function makePdf(l) {
   try {
     const ex = await import("../vendor/export.bundle.js");
     await document.fonts?.ready;
-    return await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => C.toast(m, 8000) });
+    const hf = hfOf(l);
+    const page = hf ? { dataUrl: await hfSheet(hf), top: hf.top * 28.35, bottom: hf.bot * 28.35 } : undefined;
+    return await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => C.toast(m, 8000), page });
   } finally { stage.innerHTML = ""; }
 }
 /* ---------------- المرفقات المدمجة: خطاب من «خطاباتي» أو ملف PDF أو صورة، قبل الخطاب أو بعده في ملف PDF واحد ---------------- */
@@ -1115,6 +1197,7 @@ table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;paddin
 function printLetter(l) {
   if (C.IN_CLAUDE) { C.toast("الطباعة المباشرة غير متاحة هنا، وسيُجهَّز ملف PDF بدلاً منها.", 4000); return exportPdf(l); }
   if (l.atts?.length) { C.toast("للخطاب مرفقات مدمجة، وسيُجهَّز ملف PDF واحد يضمها للطباعة منه.", 4500); return exportPdf(l); }
+  if (hfOf(l)) { C.toast("للخطاب رأس صفحة وتذييل، وسيُجهَّز ملف PDF للطباعة منه.", 4500); return exportPdf(l); }
   $("#print-area").innerHTML = pageHtml(l);
   const old = document.title; document.title = fname(l);
   window.print(); setTimeout(() => { document.title = old; }, 1000);
@@ -1141,8 +1224,10 @@ function preview(l) {
     const pg = $("#mlv-page"), A = pg?.firstElementChild; if (!A) return;
     if (l.atts?.length) await previewAtts(l, pg, A);
     if (l.scan) return;
+    const hf = hfOf(l);
+    if (hf) { const im = document.createElement("img"); im.className = "mlv-hf"; im.alt = ""; im.src = await hfSheet(hf); pg.prepend(im); Object.assign(A.style, { paddingTop: hf.top * 37.8 + "px", paddingBottom: hf.bot * 37.8 + "px", position: "relative", zIndex: "1", background: "transparent" }); }
     const k = pg.getBoundingClientRect().width / pg.offsetWidth || 1, off = (A.getBoundingClientRect().top - pg.getBoundingClientRect().top) / k;
-    pdfBreaks(A).forEach((y, i) => { const m = document.createElement("div"); m.className = "ml-pbreak"; m.style.top = Math.round(off + y / k) + "px"; m.innerHTML = `<span>نهاية الصفحة ${i + 1} · بداية الصفحة ${i + 2}</span>`; pg.append(m); });
+    pdfBreaks(A, hf ? hf.top * 28.35 : 42, hf ? hf.bot * 28.35 : 52).forEach((y, i) => { const m = document.createElement("div"); m.className = "ml-pbreak"; m.style.top = Math.round(off + y / k) + "px"; m.innerHTML = `<span>نهاية الصفحة ${i + 1} · بداية الصفحة ${i + 2}</span>`; pg.append(m); });
   });
 }
 async function previewAtts(l, pg, A) {
@@ -1294,6 +1379,7 @@ function bind() {
     if (t.closest("#ml-word")) return exportWord(l);
     if (t.closest("#ml-print")) return printLetter(l);
     if (t.closest("#ml-share")) return shareLetter(l);
+    if (t.closest("#ml-hf")) return hfDialog(l);
     if (t.closest("#ml-astpl")) return saveAsTpl(l);
     if (t.closest("#ml-dup")) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; await save(l); return duplicate(l); }
     if (t.closest("#ml-del")) return delLetter(l);

@@ -2237,3 +2237,17 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .mlv-att img + img { margin-top: 24px; }
 .ml-atts-l { grid-template-columns: minmax(0, 1fr); }
 .ml-att { min-width: 0; }
+
+/* رأس الصفحة والتذييل: نافذة الضبط، وورقة A4 المصغّرة فيها الصورة والخطوط المتقطعة */
+.ml-hf { width: min(420px, calc(100% - 24px)); max-width: min(420px, calc(100% - 24px)); }
+.ml-hf .hint { margin: 0 0 10px; }
+.hf-sheet { position: relative; width: 240px; max-width: 100%; aspect-ratio: 1240 / 1754; margin: 0 auto 12px; background: #fff; border: 1px solid #c9d3d1; overflow: hidden; touch-action: none; user-select: none; }
+.hf-sheet img { position: absolute; cursor: move; touch-action: none; user-select: none; -webkit-user-drag: none; max-width: none; }
+.hf-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--brand); pointer-events: none; }
+.hf-ctl { display: grid; gap: 10px; }
+.hf-ctl label { display: grid; gap: 4px; font-size: .88rem; font-weight: 700; }
+.hf-ctl input[type=range] { width: 100%; accent-color: var(--brand); }
+.hf-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hf-nums input { width: 100%; font: inherit; padding: 8px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); text-align: center; }
+.ml-hf .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mlv-hf { position: absolute; top: 0; left: 0; width: 100%; height: auto; z-index: 0; pointer-events: none; }
