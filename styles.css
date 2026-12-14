@@ -2292,3 +2292,10 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .hc-fold[open] > summary h3::after { transform: translateY(2px) rotate(-135deg); }
 .hc-fold[open] > summary { margin-bottom: 12px; }
 .app-foot[hidden] { display: none !important; }
+
+/* 1.9.93: بلاطة «نموذج الجهة» وبلاطة «رفع ملفات» تأخذ الصف كاملاً */
+.ml-act-wide { grid-column: 1 / -1; }
+/* 1.9.93: المعاينة صفحات PDF حقيقية (بالخلفية وحدود الصفحات كما ستُطبع) */
+.mlv-page.mlv-real { padding: 0; min-height: 0; background: transparent; box-shadow: none; }
+.mlv-pdfpg { display: block; width: 794px; height: auto; margin: 0 0 18px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+.mlv-wait { color: #fff; text-align: center; padding: 40px 0; font-size: .95rem; }

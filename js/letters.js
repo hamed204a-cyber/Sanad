@@ -4,7 +4,7 @@ import { arabicRatio, looksGarbled } from "./extract.js";
 
 let C = null; // أدوات التطبيق: toast, esc, ico, download, askConfirm, IN_CLAUDE, onBackup, findArts
 const $ = (s, r = document) => r.querySelector(s);
-const M = { list: [], tpls: [], cur: null, view: "list", folder: "", q: "", fonts: [], learn: {}, range: null, saveT: 0, ready: false, review: null };
+const M = { list: [], tpls: [], cur: null, view: "list", folder: "", q: "", fonts: [], learn: {}, range: null, saveT: 0, ready: false, review: null, head: null };
 const UNCAT = "دون تصنيف", CIRC = "التعاميم", OLD_UNCAT = "بدون تصنيف";
 
 /* ---------------- الخطوط والمقاسات ---------------- */
@@ -25,6 +25,8 @@ const mgn = (l) => ({ r: l.mr ?? DEF_MGN, l: l.ml ?? DEF_MGN });
 const mgnVars = (l) => { const m = mgn(l); return `--ml-mr:${m.r};--ml-ml:${m.l}`; };
 const allFonts = () => [...FONTS, ...M.fonts.map((f) => [`'${f.fam}', Majalla, serif`, f.name])];
 
+// نموذج الجهة العام: صورة ورقة الجهة تكون خلفية كل الخطابات (ما لم يكن للخطاب رأس خاص، أو بدونه)
+async function loadHead() { M.head = (await db.getMeta("ltrHead", null).catch(() => null)) || null; }
 async function loadFonts() {
   M.fonts = (await db.getMeta("ltrFonts", [])) || [];
   for (const f of M.fonts) { try { const ff = new FontFace(f.fam, f.data); await ff.load(); document.fonts.add(ff); } catch {} }
@@ -248,7 +250,7 @@ async function loadAll() {
   M.list = all.filter((l) => !l.isTpl).sort((a, b) => b.updated - a.updated);
   M.tpls = all.filter((l) => l.isTpl).sort((a, b) => b.updated - a.updated);
   M.learn = (await db.getMeta("ltrLearn", {})) || {};
-  await loadFonts();
+  await loadFonts(); await loadHead();
   M.ready = true;
 }
 const plainAll = (l) => [toLine(l.to), l.greet, plainOf(l.html || ""), l.close].filter(Boolean).join("\n");
@@ -375,9 +377,10 @@ function drawList() {
   $("#ml-body").innerHTML = `
     <div class="ml-new">
       <button type="button" class="ml-act" id="ml-blank"><span class="ml-act-ic">${ic("pen")}</span><b>خطاب جديد</b><small>بالجهة والتحية والختام جاهزة</small></button>
+      <button type="button" class="ml-act" id="ml-head"><span class="ml-act-ic">${ic("image")}</span><b>نموذج الجهة</b><small>${M.head?.src ? "مُفعّل: خلفية كل خطاباتك" : "صورة ورقة الجهة خلفيةً لخطاباتك"}</small></button>
       <button type="button" class="ml-act" id="ml-tpl"><span class="ml-act-ic">${ic("doc")}</span><b>من نموذج</b><small>${nW(nT, ["نموذج واحد", "نموذجان", "نماذج", "نموذجاً"])} بخانات تُعبّأ</small></button>
       <label class="ml-act"><input type="file" id="ml-cam" accept="image/*" capture="environment" hidden><span class="ml-act-ic">${ic("camera")}</span><b>تصوير خطاب</b><small>قراءة النص وتجهيزه للتعديل</small></label>
-      <label class="ml-act"><input type="file" id="ml-file" accept=".pdf,.docx,.txt,image/*,application/pdf" multiple hidden><span class="ml-act-ic">${ic("upload")}</span><b>رفع ملفات</b><small>PDF أو Word أو صور، ملف أو أكثر</small></label>
+      <label class="ml-act ml-act-wide"><input type="file" id="ml-file" accept=".pdf,.docx,.txt,image/*,application/pdf" multiple hidden><span class="ml-act-ic">${ic("upload")}</span><b>رفع ملفات</b><small>PDF أو Word أو صور، ملف أو أكثر</small></label>
     </div>
     <div id="ml-prog" class="ml-prog" hidden></div>
     ${M.list.length ? `<input type="search" id="ml-q" class="chk-q ml-q" placeholder="البحث في الخطابات بالعنوان أو بأي كلمة…" value="${escH(M.q)}" autocomplete="off">
@@ -1105,7 +1108,10 @@ const pageHtml = (l) => { const p = docHtml(l); return `<div class="ml-print" di
 /* ---------------- رأس الصفحة والتذييل: صورة واحدة (رأس وتذييل معاً) تتكرر خلف كل صفحة ---------------- */
 const HF_W = 1240, HF_H = 1754; // A4 بدقة عالية
 const HF_DEF = { s: 1, dx: 0, dy: 0, top: 4.5, bot: 3 }; // s: حجم الصورة من عرض الورقة، dx/dy: الإزاحة من الورقة، top/bot: ارتفاع الرأس والتذييل بالسم
-const hfOf = (l) => (l.hf?.src ? { ...HF_DEF, ...l.hf } : null);
+// l.hf === false: الخطاب بدون رأس، وإن لم يكن له رأس خاص فيأخذ نموذج الجهة العام
+const hfOf = (l) => { const h = l.hf === false ? null : (l.hf?.src ? l.hf : M.head); return h?.src ? { ...HF_DEF, ...h } : null; };
+// هل الصورة بمقاس A4 (الطول/العرض ≈ 1.414)؟
+async function isA4(src) { const im = new Image(); im.src = src; await im.decode(); return Math.abs(im.naturalHeight / im.naturalWidth - Math.SQRT2) < 0.04; }
 // الورقة كاملة بصورة JPEG، تُبنى عند كل تصدير أو معاينة
 async function hfSheet(h) {
   const im = new Image(); im.src = h.src; await im.decode();
@@ -1128,11 +1134,13 @@ async function hfFromFile(f) {
   if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) { const [p] = await pdfPics(new Uint8Array(await f.arrayBuffer()), HF_W); return p; }
   return hfPrep(await readUrl(f));
 }
-async function hfDialog(l) {
-  const h = { ...HF_DEF, ...(l.hf || {}) };
+async function hfDialog(l, g = false) {
+  const cur = g ? M.head : (l.hf === false ? null : (l.hf?.src ? l.hf : M.head));
+  const h = { ...HF_DEF, ...(cur || {}) };
+  const own = !g && !!l.hf?.src;
   const d = document.createElement("dialog"); d.className = "confirm-dialog ml-hf";
-  d.innerHTML = `<h3>رأس الصفحة والتذييل</h3>
-    <p class="hint small">صورة ورقة الجهة (رأسها وتذييلها معاً) تتكرر خلف كل صفحة. اسحب الصورة لتضعها في مكانها، والخطوط المتقطعة تبيّن حدّ المتن.</p>
+  d.innerHTML = `<h3>${g ? "نموذج الجهة" : "رأس الصفحة والتذييل"}</h3>
+    <p class="hint small">${g ? "صورة ورقة الجهة تكون خلفية كل خطاباتك، وتتكرر خلف كل صفحة. إذا كان مقاسها A4 توضع كاملةً خلف الصفحة، ويبدأ كل خطاب في صفحته الثانية بعد نهاية الأولى دون تداخل. اسحب الصورة لتضعها في مكانها، والخطوط المتقطعة تبيّن حدّ المتن." : "صورة ورقة الجهة (رأسها وتذييلها معاً) تتكرر خلف كل صفحة. اسحب الصورة لتضعها في مكانها، والخطوط المتقطعة تبيّن حدّ المتن."}</p>
     <div class="hf-sheet" id="hf-sheet"><i class="hf-line" id="hf-lt"></i><i class="hf-line" id="hf-lb"></i></div>
     <div class="hf-ctl">
       <label><span>حجم الصورة <output id="hf-so"></output></span><input type="range" id="hf-s" min="50" max="150" step="1"></label>
@@ -1143,7 +1151,7 @@ async function hfDialog(l) {
       <button type="button" id="hf-fit" class="link-btn">ملائم للورقة وإعادة الوضع</button>
     </div>
     <input type="file" id="hf-file" accept="image/*,application/pdf" hidden>
-    <div class="row"><button class="primary" data-v="1">حفظ</button><button type="button" id="hf-pick"></button>${l.hf ? '<button type="button" data-v="del" class="danger">إزالة</button>' : ""}<button type="button" data-v="0">إلغاء</button></div>`;
+    <div class="row"><button class="primary" data-v="1">حفظ</button><button type="button" id="hf-pick"></button>${g ? (M.head ? '<button type="button" data-v="del" class="danger">إزالة النموذج</button>' : "") : (own ? '<button type="button" data-v="del" class="danger">إزالة</button>' : M.head ? '<button type="button" data-v="del" class="danger">بدون رأس لهذا الخطاب</button>' : "")}<button type="button" data-v="0">إلغاء</button></div>`;
   const q = (x) => d.querySelector(x), sheet = q("#hf-sheet"), img = document.createElement("img");
   img.alt = ""; img.draggable = false; sheet.prepend(img);
   const layout = () => {
@@ -1167,15 +1175,25 @@ async function hfDialog(l) {
   q("#hf-pick").addEventListener("click", () => file.click());
   file.addEventListener("change", async () => {
     const f = file.files?.[0]; file.value = ""; if (!f) return;
-    try { h.src = await hfFromFile(f); h.s = 1; h.dx = 0; h.dy = 0; layout(); }
+    try {
+      h.src = await hfFromFile(f); h.s = 1; h.dx = 0; h.dy = 0; layout();
+      if (await isA4(h.src)) C.toast("الصورة بمقاس A4، فوُضعت كاملةً خلف الصفحة.", 4000);
+    }
     catch (e) { C.toast("تعذّر قراءة الملف: " + e.message, 4000); }
   });
   d.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]"); if (!b) return;
+    const saveG = async (v) => { M.head = v; await db.setMeta("ltrHead", v); drawList(); };
     if (b.dataset.v === "1") {
-      if (h.src) { l.hf = { src: h.src, s: h.s, dx: h.dx, dy: h.dy, top: h.top, bot: h.bot }; queueSave("حُفظ رأس الصفحة والتذييل."); C.toast("حُفظ رأس الصفحة والتذييل، وسيظهر في الخطاب وملف PDF والطباعة.", 4000); }
-      else { delete l.hf; queueSave(); }
-    } else if (b.dataset.v === "del") { delete l.hf; queueSave("أُزيل رأس الصفحة والتذييل."); C.toast("أُزيل رأس الصفحة والتذييل."); }
+      const v = h.src ? { src: h.src, s: h.s, dx: h.dx, dy: h.dy, top: h.top, bot: h.bot } : null;
+      if (g) { saveG(v); C.toast(v ? "حُفظ نموذج الجهة، وتظهر صورته خلفية خطاباتك." : "أُزيل نموذج الجهة.", 4500); }
+      else if (v) { l.hf = v; queueSave("حُفظ رأس الصفحة والتذييل."); C.toast("حُفظ رأس الصفحة والتذييل، وسيظهر في الخطاب وملف PDF والطباعة.", 4000); }
+      else { if (M.head) l.hf = false; else delete l.hf; queueSave(); }
+    } else if (b.dataset.v === "del") {
+      if (g) { saveG(null); C.toast("أُزيل نموذج الجهة."); }
+      else if (M.head) { l.hf = false; queueSave("لن يظهر رأس الصفحة في هذا الخطاب."); }
+      else { delete l.hf; queueSave("أُزيل رأس الصفحة والتذييل."); C.toast("أُزيل رأس الصفحة والتذييل."); }
+    }
     else return;
     d.close();
   });
@@ -1309,22 +1327,22 @@ async function shareLetter(l) {
 }
 
 /* ---------------- المعاينة: الخطاب كما سيُطبع، ومنها الإرسال والطباعة ---------------- */
-let PV = null;
+let PV = null, PV_SEQ = 0;
+// المعاينة هي ملف PDF نفسه صفحةً صفحة، فلا يختلف شكلها عمّا سيُرسل أو يُطبع
 function preview(l) {
   PV = l; const d = $("#ml-doc"); if (d && M.cur === l) l.html = d.innerHTML;
   $("#mlv-title").textContent = l.title || "خطاب دون عنوان";
-  $("#mlv-page").innerHTML = pageHtml(l);
+  const pg = $("#mlv-page"), my = ++PV_SEQ;
+  pg.classList.add("mlv-real"); pg.innerHTML = `<p class="mlv-wait">جارٍ تجهيز المعاينة…</p>`;
   $("#mlv").showModal(); fitPreview();
-  // حدود الصفحات في المعاينة كما ستُقسَّم في ملف PDF
-  requestAnimationFrame(async () => {
-    const pg = $("#mlv-page"), A = pg?.firstElementChild; if (!A) return;
-    if (l.atts?.length) await previewAtts(l, pg, A);
-    if (l.scan) return;
-    const hf = hfOf(l);
-    if (hf) { const im = document.createElement("img"); im.className = "mlv-hf"; im.alt = ""; im.src = await hfSheet(hf); pg.prepend(im); Object.assign(A.style, { paddingTop: hf.top * 37.8 + "px", paddingBottom: hf.bot * 37.8 + "px", position: "relative", zIndex: "1", background: "transparent" }); }
-    const k = pg.getBoundingClientRect().width / pg.offsetWidth || 1, off = (A.getBoundingClientRect().top - pg.getBoundingClientRect().top) / k;
-    pdfBreaks(A, hf ? hf.top * 28.35 : 42, hf ? hf.bot * 28.35 : 52).forEach((y, i) => { const m = document.createElement("div"); m.className = "ml-pbreak"; m.style.top = Math.round(off + y / k) + "px"; m.innerHTML = `<span>نهاية الصفحة ${i + 1} · بداية الصفحة ${i + 2}</span>`; pg.append(m); });
-  });
+  (async () => {
+    try {
+      const pdf = await mergedPdf(l); if (my !== PV_SEQ) return;
+      const pics = await pdfPics(new Uint8Array(await pdf.arrayBuffer()), 1240); if (my !== PV_SEQ) return;
+      pg.innerHTML = pics.map((u, i) => `<img class="mlv-pdfpg" alt="صفحة ${i + 1}" src="${u}">`).join("");
+      fitPreview();
+    } catch (e) { if (my === PV_SEQ) { pg.innerHTML = `<p class="mlv-wait">تعذّر تجهيز المعاينة: ${escH(e.message)}</p>`; fitPreview(); } }
+  })();
 }
 async function previewAtts(l, pg, A) {
   const { before, after } = attSort(l);
@@ -1444,6 +1462,7 @@ function bind() {
     const ad = t.closest("[data-adel]"); if (ad) { const a = M.cur?.atts?.find((x) => x.id === ad.dataset.adel); if (a && (await C.askConfirm(`هل تريد إزالة المرفق «${a.name || "مرفق"}» من هذا الخطاب؟`, { ok: "إزالة", danger: true }))) { M.cur.atts = M.cur.atts.filter((x) => x !== a); drawAtts(); queueSave("أُزيل المرفق"); } return; }
     if (t.closest("#ml-blank")) { const l = newLetter(); await save(l); return openEditor(l); }
     if (t.closest("#ml-tpl")) return drawTemplates();
+    if (t.closest("#ml-head")) return hfDialog(null, true);
     const ch = t.closest(".ml-chip"); if (ch) { M.folder = ch.dataset.f; return drawList(); }
     const km = t.closest("[data-more]"); if (km) { const l = M.list.find((x) => x.id === km.dataset.more); if (l) letterMenu(l); return; }
     const tm = t.closest("[data-tmore]");
