@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.91";
+const APP_VERSION = "1.9.92";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -147,6 +147,7 @@ function show(view, fromPop) {
   if (!fromPop) viewStep(view);
   document.querySelectorAll(".tabs button").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("active", on); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
+  const foot = document.querySelector(".app-foot"); if (foot) foot.hidden = !(view === "search" || view === "settings");
   if (view === "library") renderLibrary();
   if (view === "history") renderHistory();
   if (view === "fines") renderFines();
@@ -3520,6 +3521,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.92": [
+    ["✨", "التذييل", "حقوق التطبيق وإخلاء المسؤولية تظهر في الصفحة الرئيسية والإعدادات فقط، لتتسع بقية الصفحات للمحتوى."],
+  ],
   "1.9.91": [
     ["✨", "كيف تستخدم سَنَد؟", "بطاقة «كيف تستخدم سَنَد؟» في الصفحة الرئيسية أصبحت مطوية، وتظهر خطواتها عند الضغط على عنوانها."],
   ],

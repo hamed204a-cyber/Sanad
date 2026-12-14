@@ -2291,3 +2291,4 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .hc-fold > summary h3::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
 .hc-fold[open] > summary h3::after { transform: translateY(2px) rotate(-135deg); }
 .hc-fold[open] > summary { margin-bottom: 12px; }
+.app-foot[hidden] { display: none !important; }
