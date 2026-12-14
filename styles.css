@@ -2251,3 +2251,11 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .hf-nums input { width: 100%; font: inherit; padding: 8px 10px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); text-align: center; }
 .ml-hf .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .mlv-hf { position: absolute; top: 0; left: 0; width: 100%; height: auto; z-index: 0; pointer-events: none; }
+
+/* التعميم الجماعي: جدول المرسل إليهم في المحرر، ونافذة المجموعة */
+.ml-annex-ed { margin: 14px 0 6px; padding: 10px 12px; border: 1.5px dashed var(--brand); border-radius: 12px; font-size: .9rem; color: #111; }
+.ml-annex-h { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ml-annex-ed ol { margin: 0; padding-inline-start: 22px; }
+.ml-grp { width: min(440px, calc(100% - 24px)); max-width: min(440px, calc(100% - 24px)); }
+.ml-grp-l { display: grid; gap: 4px; margin-bottom: 8px; font-size: .88rem; font-weight: 700; }
+.ml-grp .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
