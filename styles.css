@@ -2322,3 +2322,19 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 
 /* طباعة الخطاب صفحاتٍ من ملف PDF نفسه */
 @media print { #print-area.pr-pages { padding: 0; } #print-area.pr-pages img.pr-pg { display: block; width: 210mm; height: 297mm; object-fit: contain; break-after: page; page-break-after: always; margin: 0; } #print-area.pr-pages img.pr-pg:last-child { break-after: auto; page-break-after: auto; } }
+
+/* الإعدادات: لا يخرج زر أو نص عن إطار بطاقته مهما كبر الخط */
+#view-settings .card { min-width: 0; overflow-wrap: anywhere; }
+#view-settings .card .row.wrap > *, #view-settings .card .bk-btns > * { max-width: 100%; min-width: 0; }
+#view-settings .card button:not(.tool-sw):not(.seg button), #view-settings .card .btn-like { white-space: normal; height: auto; min-height: 44px; line-height: 1.45; text-align: center; }
+/* منع الانكسار والخروج عن الإطار في الشاشات الصغيرة والخط الكبير */
+.net { white-space: nowrap; flex: none; }
+.fn-groups button { white-space: normal; min-width: 0; padding-inline: 8px; font-size: min(.85rem, 3.7vw); line-height: 1.35; }
+.nt-row { flex-wrap: wrap; }
+.nt-times { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; min-width: 0; }
+.nt-times input { flex: 1 1 7.5em; min-width: 0; max-width: 11em; }
+.hc-head { flex-wrap: wrap; row-gap: 2px; }
+.hc-fold > summary h3 { flex: 1 1 auto; white-space: nowrap; min-width: 0; }
+.hc-head .tour-open { flex: none; white-space: nowrap; font-size: min(.85rem, 3.6vw); }
+.qz-top > b { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.qz-top .ch-clear { white-space: nowrap; font-size: min(.82rem, 3.5vw); padding-inline: 10px; }
