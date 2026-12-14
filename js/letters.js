@@ -22,7 +22,10 @@ const DEF_FONT = FONTS[0][0], DEF_SIZE = 16, FIX_SIZE = 18;
 // هوامش الصفحة يميناً ويساراً بالسنتيمتر (عرض A4 = 21 سم)
 const DEF_MGN = 1.7, MGN_MIN = 0.5, MGN_MAX = 5;
 const mgn = (l) => ({ r: l.mr ?? DEF_MGN, l: l.ml ?? DEF_MGN });
-const mgnVars = (l) => { const m = mgn(l); return `--ml-mr:${m.r};--ml-ml:${m.l}`; };
+const mgnVars = (l) => { const m = mgn(l); return `--ml-mr:${m.r};--ml-ml:${m.l};--ml-sh:${l.sh || 0}`; };
+// موضع بداية الخطاب: إزاحة بالسنتيمتر (موجبة تنزل النص، سالبة ترفعه) عن الحد العلوي الافتراضي
+const SH_MIN = -4, SH_MAX = 10, SH_STEP = 0.5;
+const topCm = (l, hf) => Math.max(0.3, (hf ? hf.top : 42 / 28.35) + (l.sh || 0));
 const allFonts = () => [...FONTS, ...M.fonts.map((f) => [`'${f.fam}', Majalla, serif`, f.name])];
 
 // نموذج الجهة العام: صورة ورقة الجهة تكون خلفية كل الخطابات (ما لم يكن للخطاب رأس خاص، أو بدونه)
@@ -270,7 +273,7 @@ async function remove(l) {
 function newLetter(o = {}) {
   return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
 }
-const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.gAl != null ? { gAl: l.gAl } : {}), ...(l.annex ? { annex: l.annex } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.sh ? { sh: l.sh } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.gAl != null ? { gAl: l.gAl } : {}), ...(l.annex ? { annex: l.annex } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
 
 /* ---------------- النماذج الجاهزة ---------------- */
 const BUILTIN = [
@@ -627,7 +630,7 @@ const TB = [
   ["align", SVG('<path d="M4 6h16M4 10h16M4 14h16M9 18h11"/>'), "المحاذاة والضبط"],
   ["lh", SVG('<path d="M11 6h10M11 12h10M11 18h10"/><path d="m3 8 3-3 3 3M3 16l3 3 3-3M6 5v14"/>'), "تباعد الأسطر"],
   ["pg", SVG('<path d="M10 4h11M10 8h11M10 16h11M10 20h11"/><path d="M3 10.5 5.5 12 3 13.5"/><path d="M8 12H3"/>'), "التباعد بين الفقرات"],
-  ["mgn", SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7.5 3v18M16.5 3v18"/><path d="M10.5 9h3M10.5 12h3M10.5 15h3"/>'), "هوامش الصفحة"],
+  ["mgn", SVG('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7.5 3v18M16.5 3v18"/><path d="M10.5 9h3M10.5 12h3M10.5 15h3"/>'), "هوامش الصفحة وموضع بداية الخطاب"],
   ["|"],
   ["insertOrderedList", SVG('<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v4M4 9h3M4 15.5c0-.8.7-1.5 1.5-1.5S7 14.7 7 15.5c0 1-3 1.5-3 3.5h3"/>'), "قائمة مرقمة"],
   ["insertUnorderedList", SVG('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="5" cy="18" r="1.3"/>'), "قائمة نقطية"],
@@ -893,7 +896,7 @@ function pageMarks() {
   const d = $("#ml-doc"); unSpell(stage);
   stage.innerHTML = pageHtml({ ...l, html: d ? d.innerHTML : l.html });
   try {
-    const hf = hfOf(l), A = stage.firstElementChild, ys = pdfBreaks(A, hf ? hf.top * 28.35 : 42, hf ? hf.bot * 28.35 : 52); if (!ys.length) return;
+    const hf = hfOf(l), A = stage.firstElementChild, ys = pdfBreaks(A, topCm(l, hf) * 28.35, hf ? hf.bot * 28.35 : 52); if (!ys.length) return;
     // العناصر المتقابلة بين ملف PDF والورقة في المحرر
     const pr = [], ed = [], lines = paper.querySelectorAll(":scope > .ml-line");
     for (const e of A.children) {
@@ -919,13 +922,19 @@ function pageMarks() {
 /* ---------------- هوامش الصفحة: الأيمن والأيسر بالسنتيمتر، مع خيار التساوي ---------------- */
 function marginsBox() {
   const l = M.cur, m0 = mgn(l), paper = $(".ml-paper");
-  const show = (r, lf) => { paper?.style.setProperty("--ml-mr", r); paper?.style.setProperty("--ml-ml", lf); };
+  let sh = l.sh || 0;
+  const show = (r, lf) => { paper?.style.setProperty("--ml-mr", r); paper?.style.setProperty("--ml-ml", lf); paper?.style.setProperty("--ml-sh", sh); };
   const d = document.createElement("dialog"); d.className = "confirm-dialog ml-mgn";
-  d.innerHTML = `<h3>هوامش الصفحة</h3><p class="hint small">بالسنتيمتر، من ${MGN_MIN} إلى ${MGN_MAX} (عرض الصفحة 21 سم).</p>
+  d.innerHTML = `<h3>هوامش الصفحة</h3>
+    <div class="ml-sh"><b>موضع بداية الخطاب</b><small>ينزل النص كاملاً من سطر المرسل إليه («سعادة…») أو يرتفع، بخطوة نصف سنتيمتر.</small>
+      <div class="ml-sh-row"><button type="button" data-sh="-1">${SVG('<path d="m6 15 6-6 6 6"/>')} رفع</button><output id="mg-sh"></output><button type="button" data-sh="1">${SVG('<path d="m6 9 6 6 6-6"/>')} تنزيل</button></div></div>
+    <p class="hint small"><b>الهامشان الأيمن والأيسر</b> بالسنتيمتر، من ${MGN_MIN} إلى ${MGN_MAX} (عرض الصفحة 21 سم).</p>
     <div class="ml-mgn-row"><label><span>الهامش الأيمن</span><input type="number" id="mg-r" inputmode="decimal" min="${MGN_MIN}" max="${MGN_MAX}" step="0.1"></label><label><span>الهامش الأيسر</span><input type="number" id="mg-l" inputmode="decimal" min="${MGN_MIN}" max="${MGN_MAX}" step="0.1"></label></div>
     <label class="ml-mgn-eq"><input type="checkbox" id="mg-eq"> متساويان من الجهتين</label>
     <div class="row"><button class="primary" data-v="1">حفظ</button><button data-v="def">الافتراضي (${DEF_MGN} سم)</button><button data-v="0">إلغاء</button></div>`;
-  const ir = d.querySelector("#mg-r"), il = d.querySelector("#mg-l"), eq = d.querySelector("#mg-eq");
+  const ir = d.querySelector("#mg-r"), il = d.querySelector("#mg-l"), eq = d.querySelector("#mg-eq"), so = d.querySelector("#mg-sh");
+  const shTxt = () => { so.textContent = !sh ? "الموضع الافتراضي" : `${sh > 0 ? "منزل" : "مرفوع"} ${String(Math.abs(sh)).replace(".", "٫")} سم`; };
+  shTxt();
   ir.value = m0.r; il.value = m0.l; eq.checked = m0.r === m0.l;
   const val = (i) => { const v = parseFloat(String(i.value).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace("٫", ".").replace(",", ".")); return Number.isFinite(v) ? Math.round(Math.min(MGN_MAX, Math.max(MGN_MIN, v)) * 10) / 10 : null; };
   const live = (src) => { if (eq.checked) (src === ir ? il : ir).value = src.value; const r = val(ir), lf = val(il); if (r != null && lf != null) show(r, lf); };
@@ -936,12 +945,17 @@ function marginsBox() {
     if (done) return; done = true;
     if (v === "1") {
       const r = val(ir), lf = val(il); if (r == null || lf == null) { done = false; return C.toast("أدخل رقماً للهامشين."); }
-      l.mr = r; l.ml = eq.checked ? r : lf; C.toast(l.mr === l.ml ? `الهامشان ${l.mr} سم من الجهتين.` : `الهامش الأيمن ${l.mr} سم والأيسر ${l.ml} سم.`);
-    } else if (v === "def") { delete l.mr; delete l.ml; C.toast(`أُعيدت الهوامش الافتراضية (${DEF_MGN} سم).`); }
+      l.mr = r; l.ml = eq.checked ? r : lf; if (sh) l.sh = sh; else delete l.sh; C.toast(l.mr === l.ml ? `الهامشان ${l.mr} سم من الجهتين.` : `الهامش الأيمن ${l.mr} سم والأيسر ${l.ml} سم.`);
+    } else if (v === "def") { delete l.mr; delete l.ml; delete l.sh; C.toast(`أُعيدت الهوامش وموضع البداية الافتراضية (${DEF_MGN} سم).`); }
+    if (v !== "1" && v !== "def") sh = l.sh || 0;
     if (v === "1" || v === "def") queueSave();
     const m = mgn(l); show(m.r, m.l); d.close(); queuePages();
   };
-  d.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) finish(b.dataset.v); });
+  d.addEventListener("click", (e) => {
+    const k = e.target.closest("button[data-sh]");
+    if (k) { sh = Math.round(Math.min(SH_MAX, Math.max(SH_MIN, sh + SH_STEP * +k.dataset.sh)) * 10) / 10; shTxt(); const m = mgn(l); show(val(ir) ?? m.r, val(il) ?? m.l); return; }
+    const b = e.target.closest("button[data-v]"); if (b) finish(b.dataset.v);
+  });
   d.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input[type=number]")) { e.preventDefault(); finish("1"); } });
   d.addEventListener("cancel", () => finish("0")); d.addEventListener("close", () => d.remove());
   document.body.appendChild(d); d.showModal(); ir.select();
@@ -1151,6 +1165,7 @@ const hfOf = (l) => { const h = l.hf === false ? null : (l.hf?.src ? l.hf : M.he
 // هل الصورة بمقاس A4 (الطول/العرض ≈ 1.414)؟
 async function isA4(src) { const im = new Image(); im.src = src; await im.decode(); return Math.abs(im.naturalHeight / im.naturalWidth - Math.SQRT2) < 0.04; }
 // الورقة كاملة بصورة JPEG، تُبنى عند كل تصدير أو معاينة
+const blankSheet = () => { const c = document.createElement("canvas"); c.width = HF_W; c.height = HF_H; const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, HF_W, HF_H); return c.toDataURL("image/jpeg", 0.9); };
 async function hfSheet(h) {
   const im = new Image(); im.src = h.src; await im.decode();
   const c = document.createElement("canvas"); c.width = HF_W; c.height = HF_H;
@@ -1247,7 +1262,7 @@ async function makePdf(l) {
     const ex = await import("../vendor/export.bundle.js");
     await document.fonts?.ready;
     const hf = hfOf(l);
-    const page = hf ? { dataUrl: await hfSheet(hf), top: hf.top * 28.35, bottom: hf.bot * 28.35 } : undefined;
+    const page = hf || l.sh ? { dataUrl: hf ? await hfSheet(hf) : blankSheet(), top: topCm(l, hf) * 28.35, bottom: hf ? hf.bot * 28.35 : 52 } : undefined;
     return await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => C.toast(m, 8000), page });
   } finally { stage.innerHTML = ""; }
 }
@@ -1340,7 +1355,7 @@ async function exportWord(l) {
   const fam2 = fam === "Khalid Art" ? "Sakkal Majalla" : fam;
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escH(l.title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page WordSection1{size:595.3pt 841.9pt;margin:70pt ${l.mr != null ? (l.mr * 28.35).toFixed(1) : 56}pt 60pt ${l.ml != null ? (l.ml * 28.35).toFixed(1) : 56}pt;}div.WordSection1{page:WordSection1;}
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:${Math.max(10, 70 + (l.sh || 0) * 28.35).toFixed(1)}pt ${l.mr != null ? (l.mr * 28.35).toFixed(1) : 56}pt 60pt ${l.ml != null ? (l.ml * 28.35).toFixed(1) : 56}pt;}div.WordSection1{page:WordSection1;}
 body{direction:rtl;font-family:"${fam2}";font-size:${l.size}pt;line-height:${l.lh ? Math.round(l.lh * 100) : 150}%;}p{margin:0 0 ${l.pg ?? 6}pt 0;direction:rtl;}
 table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;padding:4pt 6pt;}th{background:#eef3f3;}</style></head>
 <body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${arrange(p, l)}</div></body></html>`;

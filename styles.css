@@ -1317,8 +1317,9 @@ dialog.train, dialog.full { background: var(--bg) !important; backdrop-filter: n
 .tool-txt small { color: var(--muted); font-size: .8rem; line-height: 1.75; }
 .tool-sw { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 26px; margin: 4px 0 0; border-radius: 99px; background: var(--line, #cfd8d8); position: relative; cursor: pointer; transition: background .2s; }
 .tool-sw::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: inset-inline-start .2s; }
-#tool-cam.tool-sw { background: #c9d3d3 !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
-#tool-cam.tool-sw:checked { background: var(--brand) !important; }
+.tool-sw { background: #c9d3d3 !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; min-height: 0 !important; }
+.tool-sw:checked { background: var(--brand) !important; }
+html.night .tool-sw:not(:checked), html[data-theme="dark"] .tool-sw:not(:checked) { background: #4a5656 !important; }
 .tool-sw:checked::after { inset-inline-start: 23px; }
 .tile[hidden] { display: none !important; }
 
@@ -2354,3 +2355,12 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .ml-more-acts > .ml-new { margin: 6px 0 0; }
 .ml-unsaved { color: #b8860b; font-weight: 700; }
 .ml-note .link-btn { display: inline; padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; font-size: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* موضع بداية الخطاب (1.9.96) */
+.ml-paper { padding-top: max(6px, calc(30px + var(--ml-sh, 0) * (100cqw - 12px) / 21)); }
+.ml-sh { display: grid; gap: 4px; margin: 4px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft, rgba(0,0,0,.04)); }
+.ml-sh small { opacity: .75; font-size: .8rem; line-height: 1.5; }
+.ml-sh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.ml-sh-row button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 12px; font-size: .86rem; }
+.ml-sh-row button .sv { width: 16px; height: 16px; }
+.ml-sh-row output { flex: 1; text-align: center; font-weight: 700; font-size: .86rem; }
