@@ -265,7 +265,7 @@ async function remove(l) {
 function newLetter(o = {}) {
   return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
 }
-const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.cPos ? { cPos: l.cPos } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
 
 /* ---------------- النماذج الجاهزة ---------------- */
 const BUILTIN = [
@@ -599,11 +599,28 @@ const TB = [
   ["spell", `<span class="ml-tbt">${SVG('<path d="m4 15 4-10 4 10M5.5 11.5h5"/><path d="m13 17 3 3 5-6"/>')}تدقيق</span>`, "تدقيق إملائي"],
   ["article", `<span class="ml-tbt">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h6M8 11h6"/>')}مادة نظامية</span>`, "إدراج مادة نظامية"],
 ];
+// ترتيب أجزاء الخطاب في المحرر مثل ما سيُطبع (التحية والختام قابلان للنقل)
+const edOrder = (l, p) => { const g = l.gPos || "mid", c = l.cPos || "mid";
+  return { before: (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.doc + (g === "end" ? p.greet : "") + (c === "mid" ? p.close : ""), after: c === "sig" ? p.close : "" }; };
 const optsHtml = (arr, v, none, other) => `${none ? `<option value=""${!v ? " selected" : ""}>${none}</option>` : ""}${[...new Set([...(v ? [v] : []), ...arr])].map((x) => `<option${x === v ? " selected" : ""}>${escH(x)}</option>`).join("")}${other ? `<option value="${OTHER}">أخرى…</option>` : ""}`;
 function edHtml(l) {
   const fo = allFonts(), fs = folders().filter((f) => f !== UNCAT), to = l.to || DEF_TO(), ic = C.ico;
   const rs = recipients(l.id); M.recips = rs;
   const nTok = tokensOf(l).length;
+  const eds = {
+    to: `      <div class="ml-to ml-fix">
+        <select id="ml-hon" aria-label="لقب المخاطَب">${optsHtml(HONS, to.hon, "دون لقب", 1)}</select>
+        <textarea id="ml-toname" rows="1" placeholder="المرسل إليه: الجهة أو المنصب" aria-label="المرسل إليه">${escH(to.name)}</textarea>
+        ${rs.length ? `<div class="ml-sugg" id="ml-sugg" role="listbox" aria-label="الجهات السابقة" hidden></div>` : ""}
+        <select id="ml-tail" aria-label="ما بعد اسم المخاطَب">${optsHtml(TAILS, to.tail, "دون", 1)}</select>
+      </div>
+`,
+    greet: `      <div class="ml-line ml-fix"><input id="ml-greet" type="text" value="${escH(l.greet)}" placeholder="التحية (اختيارية)" aria-label="التحية"><button type="button" class="ml-lopt" data-opt="greet" aria-label="خيارات التحية">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>
+`,
+    doc: `      <div id="ml-doc" class="ml-doc" contenteditable="true" dir="rtl" spellcheck="true" data-ph="نص الخطاب…" style="font-size:${l.size}pt${docSty(l)}">${l.html}</div>
+`,
+    close: `      <div class="ml-line ml-fix"><input id="ml-closing" type="text" value="${escH(l.close)}" placeholder="الختام (اختياري)" aria-label="الختام"><button type="button" class="ml-lopt" data-opt="close" aria-label="خيارات الختام">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>`,
+  };
   return `<div class="ml-ed">
     <div class="ml-meta">
       <label title="للحفظ والبحث في «خطاباتي»، ولا يظهر في الخطاب"><span>عنوان الخطاب</span><input id="ml-title" type="text" value="${escH(l.title)}" placeholder="للحفظ فقط، لا يظهر في الخطاب" autocomplete="off"></label>
@@ -621,16 +638,9 @@ function edHtml(l) {
     ${l.html.includes("ml-un") ? `<p class="ml-unsure" id="ml-unsure"><span>الكلمات المظللة بالأصفر قد تكون قراءتها غير دقيقة، يُرجى مراجعتها وتصحيحها.</span><button type="button" class="link-btn" id="ml-unclear">إزالة التظليل</button></p>` : ""}
     <div class="ml-paper-wrap"><div class="ml-paper" style="font-family:${escH(l.font)};${mgnVars(l)}">
       ${l.scan ? `<div class="ml-scan">${l.scan.map((u) => `<img src="${escH(safePic(u))}" alt="صورة الخطاب">`).join("")}</div>` : `
-      <div class="ml-to ml-fix">
-        <select id="ml-hon" aria-label="لقب المخاطَب">${optsHtml(HONS, to.hon, "دون لقب", 1)}</select>
-        <textarea id="ml-toname" rows="1" placeholder="المرسل إليه: الجهة أو المنصب" aria-label="المرسل إليه">${escH(to.name)}</textarea>
-        ${rs.length ? `<div class="ml-sugg" id="ml-sugg" role="listbox" aria-label="الجهات السابقة" hidden></div>` : ""}
-        <select id="ml-tail" aria-label="ما بعد اسم المخاطَب">${optsHtml(TAILS, to.tail, "دون", 1)}</select>
-      </div>
-      <div class="ml-line ml-fix"><input id="ml-greet" type="text" value="${escH(l.greet)}" placeholder="التحية (اختيارية)" aria-label="التحية"><button type="button" class="ml-lopt" data-opt="greet" aria-label="خيارات التحية">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>
-      <div id="ml-doc" class="ml-doc" contenteditable="true" dir="rtl" spellcheck="true" data-ph="نص الخطاب…" style="font-size:${l.size}pt${docSty(l)}">${l.html}</div>
-      <div class="ml-line ml-fix"><input id="ml-closing" type="text" value="${escH(l.close)}" placeholder="الختام (اختياري)" aria-label="الختام"><button type="button" class="ml-lopt" data-opt="close" aria-label="خيارات الختام">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>`}
+      ${edOrder(l, eds).before}`}
       <div class="ml-sig ml-fix ml-sig-ed"><input id="ml-sigt" type="text" value="${escH(l.sigTitle)}" placeholder="الصفة" aria-label="الصفة" autocomplete="off"><div class="sig-space"></div><input id="ml-sign" type="text" value="${escH(l.sigName)}" placeholder="الاسم" aria-label="الاسم" autocomplete="name"></div>
+      ${edOrder(l, eds).after}
     </div></div>
     <div class="ml-atts" id="ml-atts">${attsHtml(l)}</div>
     <input type="file" id="ml-attfile" accept=".pdf,application/pdf,image/*" multiple hidden>
@@ -938,8 +948,11 @@ function setPara(k, v) {
 }
 async function lineOpts(kind) {
   const l = M.cur, arr = kind === "greet" ? GREETS : CLOSES, cur = kind === "greet" ? l.greet : l.close;
-  const v = await sheet(kind === "greet" ? "التحية" : "الختام", [...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, { v: "\u0000", t: kind === "greet" ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
+  const POS = kind === "greet" ? [["top", "قبل المرسل إليه (أعلى الخطاب)"], ["mid", "بعد المرسل إليه (الأصل)"], ["end", "بعد المتن"]] : [["mid", "قبل التوقيع (الأصل)"], ["sig", "بعد التوقيع"]];
+  const curPos = (kind === "greet" ? l.gPos : l.cPos) || POS[kind === "greet" ? 1 : 0][0];
+  const v = await sheet(kind === "greet" ? "التحية" : "الختام", [...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, ...POS.map(([pv, pt]) => ({ v: "\u0003" + pv, t: "نقل " + (kind === "greet" ? "التحية" : "الختام") + " " + pt, on: pv === curPos })), { v: "\u0000", t: kind === "greet" ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
   if (v === null) return;
+  if (v.startsWith("\u0003")) { l[kind === "greet" ? "gPos" : "cPos"] = v.slice(1); syncDoc(); queueSave(); openEditorKeep(l, true); return; }
   const inp = $(kind === "greet" ? "#ml-greet" : "#ml-closing");
   if (v === "\u0001") { inp.focus(); inp.select(); return; }
   const val = v === "\u0000" ? "" : v; inp.value = val;
@@ -992,20 +1005,22 @@ function docHtml(l, forWord) {
   const d = document.createElement("div"); d.innerHTML = l.scan ? l.scan.map((u) => `<img class="ml-pic" src="${escH(safePic(u))}" alt="">`).join("") : l.html;
   d.querySelectorAll("mark.ml-un, mark.ml-sp").forEach((m) => m.replaceWith(...m.childNodes));
   const fx = `font-weight:bold;font-size:${FIX_SIZE}pt`;
-  let head = "", tail = "";
+  let to = "", greet = "", close = "";
   if (!l.scan) {
-    const to = l.to || {};
-    if (to.name) head += `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${to.hon ? escH(to.hon) + " / " : ""}${escH(to.name).replace(/\n/g, "<br>")}</td>${to.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(to.tail)}</td>` : ""}</tr></table>`;
-    if (l.greet) head += `<p style="text-align:center;margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
-    if (l.close) tail += `<p style="text-align:center;margin:12pt 0 0;${fx}">${escH(l.close)}</p>`;
+    const tb = l.to || {};
+    if (tb.name) to = `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${tb.hon ? escH(tb.hon) + " / " : ""}${escH(tb.name).replace(/\n/g, "<br>")}</td>${tb.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(tb.tail)}</td>` : ""}</tr></table>`;
+    if (l.greet) greet = `<p style="text-align:center;margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
+    if (l.close) close = `<p style="text-align:center;margin:12pt 0 0;${fx}">${escH(l.close)}</p>`;
   }
   const sig = (l.sigTitle || l.sigName) ? (forWord
     ? `<table style="margin:24pt 0 0 0;margin-right:auto;border:none;border-collapse:collapse" align="left"><tr><td style="border:none;text-align:center;${fx}">${escH(l.sigTitle)}<br><br>${escH(l.sigName)}</td></tr></table>`
     : `<div class="ml-sig" style="${fx}"><div class="sig-title">${escH(l.sigTitle) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${escH(l.sigName) || "&nbsp;"}</div></div>`) : "";
-  return { head, body: d.innerHTML, tail, sig };
+  return { to, greet, body: d.innerHTML, close, sig };
 }
 const fname = (l) => (l.title || "خطاب").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "خطاب";
-const pageHtml = (l) => { const { head, body, tail, sig } = docHtml(l); return `<div class="ml-print" dir="rtl" style="font-family:${escH(l.font)};${mgnVars(l)}">${head}<div class="ml-doc" style="font-size:${l.size}pt${docSty(l)}">${body}</div>${tail}${sig}</div>`; };
+// ترتيب أجزاء الخطاب: التحية قبل المرسل إليه أو بعده أو بعد المتن، والختام قبل التوقيع أو بعده
+const arrange = (p, l) => { const g = l.gPos || "mid", c = l.cPos || "mid"; return (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.body + (g === "end" ? p.greet : "") + (c === "mid" ? p.close : "") + p.sig + (c === "sig" ? p.close : ""); };
+const pageHtml = (l) => { const p = docHtml(l); return `<div class="ml-print" dir="rtl" style="font-family:${escH(l.font)};${mgnVars(l)}">${arrange({ ...p, body: `<div class="ml-doc" style="font-size:${l.size}pt${docSty(l)}">${p.body}</div>` }, l)}</div>`; };
 /* ---------------- رأس الصفحة والتذييل: صورة واحدة (رأس وتذييل معاً) تتكرر خلف كل صفحة ---------------- */
 const HF_W = 1240, HF_H = 1754; // A4 بدقة عالية
 const HF_DEF = { s: 1, dx: 0, dy: 0, top: 4.5, bot: 3 }; // s: حجم الصورة من عرض الورقة، dx/dy: الإزاحة من الورقة، top/bot: ارتفاع الرأس والتذييل بالسم
@@ -1183,7 +1198,7 @@ async function exportPdf(l) { try { const b = await mergedPdf(l); if (await C.do
 async function exportWord(l) {
   if (l.scan) return C.toast("هذا الخطاب محفوظ صورة، يمكن تصديره PDF أو تفريغ نصه أولاً.", 4000);
   if (l.atts?.length) C.toast("المرفقات المدمجة تُضم في ملف PDF فقط، وملف Word للخطاب وحده.", 4000);
-  const { head, body, tail, sig } = docHtml(l, true);
+  const p = docHtml(l, true);
   const fam = (allFonts().find(([v]) => v === l.font)?.[1]) || "Sakkal Majalla";
   const fam2 = fam === "Khalid Art" ? "Sakkal Majalla" : fam;
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escH(l.title)}</title>
@@ -1191,7 +1206,7 @@ async function exportWord(l) {
 <style>@page WordSection1{size:595.3pt 841.9pt;margin:70pt ${l.mr != null ? (l.mr * 28.35).toFixed(1) : 56}pt 60pt ${l.ml != null ? (l.ml * 28.35).toFixed(1) : 56}pt;}div.WordSection1{page:WordSection1;}
 body{direction:rtl;font-family:"${fam2}";font-size:${l.size}pt;line-height:${l.lh ? Math.round(l.lh * 100) : 150}%;}p{margin:0 0 ${l.pg ?? 6}pt 0;direction:rtl;}
 table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;padding:4pt 6pt;}th{background:#eef3f3;}</style></head>
-<body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${head}${body}${tail}${sig}</div></body></html>`;
+<body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${arrange(p, l)}</div></body></html>`;
   if (await C.download(fname(l) + ".doc", new Blob(["﻿" + html], { type: "application/msword" }))) C.toast("حُفظ ملف Word.");
 }
 function printLetter(l) {
