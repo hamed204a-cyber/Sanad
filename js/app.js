@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.89";
+const APP_VERSION = "1.9.90";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3520,6 +3520,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.90": [
+    ["✨", "خانة البحث", "خانة البحث في الصفحة الرئيسية أصبحت بلا خلفية، وأقل ارتفاعاً، وأعرض لتستفيد من عرض الشاشة."],
+    ["✨", "ترتيب الأيقونات", "زر «ترتيب الأيقونات» أصبح أصغر وأهدأ."],
+  ],
   "1.9.89": [
     ["✨", "قوائم الخيارات", "قوائم الخيارات في «خطاباتي» صارت بخط النص العادي وحجم أصغر، ومقسّمة بعناوين صغيرة (الصيغة، الموضع، المحاذاة). وزرّا PDF وWord بالكتابة."],
   ],  "1.9.88": [
