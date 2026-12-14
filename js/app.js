@@ -2681,13 +2681,13 @@ async function qrPng() {
   g.fillStyle = "#0f3d3a"; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(pad + k * cell, pad + r * cell, cell, cell);
   await document.fonts?.ready;
   g.textAlign = "center"; g.direction = "rtl"; g.fillStyle = "#00817a"; g.font = 'bold 36px "Majalla", system-ui, sans-serif';
-  g.fillText("سَنَد للمفتش الصحي، الكل في واحد.. استرشادي", W / 2, W + 40);
+  g.fillText("سَنَد، الكل في واحد.. استرشادي", W / 2, W + 40);
   g.fillStyle = "#555"; g.font = '30px "Majalla", system-ui, sans-serif'; g.fillText("امسح الرمز بكاميرا الجوال لفتح التطبيق", W / 2, W + 88);
   g.direction = "ltr"; g.font = "22px system-ui, sans-serif"; g.fillStyle = "#777"; g.fillText(appUrl(), W / 2, W + 128);
   return new Promise((ok) => c.toBlob(ok, "image/png"));
 }
 $("#qr-share").addEventListener("click", async () => {
-  const url = appUrl(), text = `سَنَد للمفتش الصحي، الكل في واحد.. استرشادي\nافتح الرابط وثبّته من المتصفح:\n${url}`;
+  const url = appUrl(), text = `سَنَد، الكل في واحد.. استرشادي\nافتح الرابط وثبّته من المتصفح:\n${url}`;
   try {
     const file = new File([await qrPng()], "sanad-qr.png", { type: "image/png" });
     if (!IN_CLAUDE && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
@@ -2697,7 +2697,7 @@ $("#qr-share").addEventListener("click", async () => {
 });
 
 $("#apk-share").addEventListener("click", async () => {
-  const text = "سَنَد للمفتش الصحي، الكل في واحد.. استرشادي\nملف تثبيت أندرويد: افتحه على الجوال واضغط «تثبيت».";
+  const text = "سَنَد، الكل في واحد.. استرشادي\nملف تثبيت أندرويد: افتحه على الجوال واضغط «تثبيت».";
   try {
     toast("جاري تجهيز الملف...");
     const r = await fetch("sanad.apk"); if (!r.ok) throw new Error(r.status);
