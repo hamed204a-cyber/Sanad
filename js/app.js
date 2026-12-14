@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.82";
+const APP_VERSION = "1.9.83";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -155,19 +155,19 @@ function show(view, fromPop) {
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
-// حاسبة الغرامات صارت بلاطة في الرئيسية (لا تبويب)، ومنها زر للرجوع للرئيسية
+// حاسبة الغرامات صارت أيقونة في الرئيسية (لا تبويب)، ومنها زر للرجوع للرئيسية
 $("#fn-open").addEventListener("click", () => show("fines"));
 document.addEventListener("click", (e) => { if (e.target.closest("[data-home]")) show("search"); });
-// البلاطة الأخيرة تأخذ العرض كاملاً إذا كان عدد البلاطات الظاهرة فردياً
+// الأيقونة الأخيرة تأخذ العرض كاملاً إذا كان عدد الأيقونات الظاهرة فردياً
 function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden && !x.classList.contains("tile-off"));
   t.forEach((x) => x.classList.remove("tile-wide")); if (t.length % 2) t[t.length - 1].classList.add("tile-wide"); }
-// ترتيب البلاطات بيد المستخدم: وضع ترتيب، تضغط بلاطة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
+// ترتيب الأيقونات بيد المستخدم: وضع ترتيب، تضغط أيقونة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
 const TILE_KEY = "sanad-tile-order";
 function tilesOrder() {
   const box = document.querySelector(".home-tiles"); let ids = [];
   try { ids = JSON.parse(localStorage.getItem(TILE_KEY) || "[]"); } catch {}
   ids.forEach((id) => { const t = document.getElementById(id); if (t && t.parentElement === box) box.appendChild(t); });
-  // بلاطة جديدة لم تكن في الترتيب المحفوظ تبقى بعد مثيلتها الأصلية تقريباً (آخر القائمة)
+  // أيقونة جديدة لم تكن في الترتيب المحفوظ تبقى بعد مثيلتها الأصلية تقريباً (آخر القائمة)
 }
 const TILE_DEF = [...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id);
 tilesOrder();
@@ -176,8 +176,8 @@ function tilesArrange(on) {
   TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
   const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
   const bar = document.querySelector(".tile-arr-bar");
-  bar.innerHTML = on ? `<span class="ta-hint">اضغط بلاطة ثم بلاطة أخرى لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
-    : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب البلاطات</button>`;
+  bar.innerHTML = on ? `<span class="ta-hint">اضغط أيقونة ثم أيقونة أخرى لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
+    : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب الأيقونات</button>`;
   if (on) bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function tilesSave() { localStorage.setItem(TILE_KEY, JSON.stringify([...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id))); }
@@ -193,10 +193,10 @@ document.querySelector(".home-tiles").addEventListener("click", (e) => {
 }, true);
 document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   if (e.target.closest("#tile-arr")) return tilesArrange(true);
-  if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب البلاطات"); }
-  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); TA.pick?.classList.remove("ta-pick"); TA.pick = null; const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت البلاطات إلى ترتيبها الأصلي"); }
+  if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب الأيقونات"); }
+  if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); TA.pick?.classList.remove("ta-pick"); TA.pick = null; const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت الأيقونات إلى ترتيبها الأصلي"); }
 });
-// إظهار البلاطات وإخفاؤها من الإعدادات (المخفية بيد المستخدم تأخذ .tile-off، و hidden تبقى لما يخفيه التطبيق نفسه مثل الكاميرا)
+// إظهار الأيقونات وإخفاؤها من الإعدادات (المخفية بيد المستخدم تأخذ .tile-off، و hidden تبقى لما يخفيه التطبيق نفسه مثل الكاميرا)
 const TILE_OFF = "sanad-tile-off";
 const tilesOff = () => { try { return new Set(JSON.parse(localStorage.getItem(TILE_OFF) || "[]")); } catch { return new Set(); } };
 function tilesVis() {
@@ -210,7 +210,7 @@ $("#tile-vis")?.addEventListener("change", (e) => {
   const c = e.target.closest("[data-tile]"); if (!c) return; const off = tilesOff();
   if (c.checked) off.delete(c.dataset.tile); else off.add(c.dataset.tile);
   localStorage.setItem(TILE_OFF, JSON.stringify([...off])); tilesVis();
-  toast(c.checked ? "ستظهر البلاطة في الصفحة الرئيسية" : "أُخفيت البلاطة من الصفحة الرئيسية");
+  toast(c.checked ? "ستظهر الأيقونة في الصفحة الرئيسية" : "أُخفيت الأيقونة من الصفحة الرئيسية");
 });
 tilesVis(); new MutationObserver(tilesFix).observe(document.querySelector(".home-tiles"), { attributes: true, subtree: true, attributeFilter: ["hidden"] });
 
@@ -1912,7 +1912,7 @@ const origLocal = async (u) => {
   return ORIG_MAP[u] ? "orig/" + ORIG_MAP[u] : "";
 };
 setTimeout(() => origLocal(""), 3000); // تحميل الفهرس مبكراً حتى يُفتح رابط الجهة مباشرة عند الضغط
-const PV = { pdf: null, src: "", ext: "", pg: 1, zoom: 1, busy: false, want: 0 };
+const PV = { pdf: null, task: null, src: "", ext: "", pg: 1, zoom: 1, busy: false, want: 0 };
 async function pvRender() {
   const cv = $("#pv-cv"), body = $("#pv-body");
   if (!PV.pdf) return;
@@ -1943,9 +1943,11 @@ async function pvOpen(local, ext, pg, title) {
     if (PV.src !== local) {
       const lib = await import("../vendor/pdf.min.mjs");
       lib.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
-      if (PV.pdf) PV.pdf.destroy();
-      PV.pdf = null; PV.src = "";
-      PV.pdf = await lib.getDocument({ url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, disableFontFace: true }).promise;
+      // إغلاق الملف السابق عبر مهمة التحميل (لا يوجد destroy على المستند في هذا الإصدار، فكان فتح ملف ثانٍ يفشل دائماً)
+      const old = PV.task; PV.task = null; PV.pdf = null; PV.src = "";
+      if (old) await old.destroy().catch(() => {});
+      PV.task = lib.getDocument({ url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, disableFontFace: true });
+      PV.pdf = await PV.task.promise;
       PV.src = local;
     }
     PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
@@ -2317,7 +2319,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-mail]"); if (!b) return;
   const bug = b.dataset.mail === "bug";
   const subject = bug ? "سَنَد، بلاغ عن خطأ" : "سَنَد، ملاحظة";
-  const body = (bug ? "ماذا حدث؟\n\nأين بالتحديد (أي شاشة أو بلاطة)؟\n\nما الذي كنت تتوقع حدوثه؟\n" : "ملاحظتي:\n") + mailInfo();
+  const body = (bug ? "ماذا حدث؟\n\nأين بالتحديد (أي شاشة أو أيقونة)؟\n\nما الذي كنت تتوقع حدوثه؟\n" : "ملاحظتي:\n") + mailInfo();
   location.href = `mailto:${CONTACT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 });
 $("#contact-copy").addEventListener("click", async () => {
@@ -2661,7 +2663,7 @@ const TOUR = [
   { ic: tabIcon("search"), t: "ابحث عن المادة", p: "اكتب المخالفة بكلماتك أو قلها بالصوت 🎤، ويظهر لك نص المادة المنطبقة. ثبّت ☆ المواد التي تستخدمها كثيراً، وستجدها مع «آخر ما فتحت» في الصفحة الرئيسية." },
   { ic: emo("📖"), t: "أدوات المادة", p: "عند فتح المادة تُظلَّل كلمات بحثك، وتكبّر النص بزر أ+. ويمكنك الاستماع 🔊 لنصها، أو نسخها كاستشهاد جاهز «استناداً إلى…» للصقه في مذكرتك مباشرة." },
   { ic: tabIcon("tayyeef"), t: "كيّف الواقعة", p: "اكتب الواقعة أو أملِها بزر «اكتب بالصوت»، أو صوّر الشكوى، وحدّد المواد المناسبة، ويظهر لك التكييف النظامي." },
-  { ic: emo("🧮"), t: "احسب الغرامة", p: "من بلاطة «حاسبة الغرامات» في الرئيسية اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
+  { ic: emo("🧮"), t: "احسب الغرامة", p: "من أيقونة «حاسبة الغرامات» في الرئيسية اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
   { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات 30 يوماً." },
   { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف الأكثر تكراراً في الجولة جاهزة بموادها، مع صلاحياتك بصفتك مفتشاً والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» لتُكتب الواقعة تلقائياً.", go: ["افتح الحقيبة", () => kitOpen()] },
   { ic: emo("📋"), t: "دليل الجولة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيه بحث يشمل كل الأقسام. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح الدليل", () => chkOpen()] },
@@ -3518,6 +3520,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.83": [
+    ["📄", "فتح الأصل", "معالجة خلل كان يمنع فتح أصل وثيقة بعد فتح أصل وثيقة أخرى في الجلسة نفسها، وظهرت معه رسالة «تعذّر فتح الملف». وقد فُحصت ملفات الأصل لجميع الأنظمة واللوائح والمرفقات فتبيّن أنها تُفتح كلها على الصفحة الصحيحة."],
+    ["🏠", "مسمى «الأيقونات»", "صار اسم أزرار الصفحة الرئيسية «الأيقونات» بدل «البلاطات»، في الصفحة الرئيسية والإعدادات."],
+  ],
   "1.9.82": [
     ["📎", "المرفقات المدمجة", "في محرر الخطاب قسم «المرفقات المدمجة»: أرفق خطاباً آخر من «خطاباتي» أو ملف PDF أو صورة، واختر موضعه قبل الخطاب أو بعده، فيُحفظ الخطاب ومرفقاته في ملف PDF واحد عند الحفظ أو الإرسال أو الطباعة، وتظهر المرفقات في المعاينة."],
   ],
@@ -3533,14 +3539,14 @@ const WHATS_NEW = {
     ["📑", "النماذج والخانات", "«من نموذج»: نماذج جاهزة ونماذج خاصة تحفظها من أي خطاب، وخانات مثل {اسم المنشأة} و{رقم الترخيص} تُعبّأ عند إنشاء الخطاب، والتاريخ يُعبّأ تلقائياً، وبيانات المنشأة من المنشآت المحفوظة."],
     ["⚖️", "إدراج مادة نظامية", "زر «مادة نظامية» في أدوات التنسيق: ابحث بالموضوع أو برقم المادة واسم النظام، وتُدرج المادة بنصها مع اسم النظام ورقمها."],
     ["🗂️", "رفع عدة ملفات ومراجعتها", "عند رفع أكثر من ملف تظهر شاشة مراجعة لكل خطاب (العنوان والمجلد والمرسل إليه) قبل الحفظ، مع قراءة أدق لملفات PDF والصور."],
-    ["🏠", "البلاطات والشريط العلوي", "ترتيب جديد للبلاطات، وخيار في الإعدادات لإظهار أي بلاطة أو إخفائها، وأزرار أوضح لحفظ الترتيب أو إعادته. ويختفي الشريط العلوي عند سحب الصفحة إلى الأسفل في أي قسم، ويعود عند السحب إلى الأعلى."],
+    ["🏠", "الأيقونات والشريط العلوي", "ترتيب جديد للأيقونات، وخيار في الإعدادات لإظهار أي أيقونة أو إخفائها، وأزرار أوضح لحفظ الترتيب أو إعادته. ويختفي الشريط العلوي عند سحب الصفحة إلى الأسفل في أي قسم، ويعود عند السحب إلى الأعلى."],
     ["🗑️", "خيارات الخطاب", "زر الخيارات ⋮ بجانب كل خطاب وفي أعلى المحرر: الحذف، وإنشاء نسخة، والحفظ نموذجاً، والنقل إلى مجلد. وأدوات التنسيق B وI وU، وأسماء الخطوط بأسمائها المعروفة."],
   ],
   "1.9.79": [
     ["✉️", "خطاباتي", "مساحة خاصة للخطابات: تصوير خطاب وتفريغه نصاً في القالب (أو حفظه صورة)، أو رفع ملف PDF أو Word، أو كتابة خطاب جديد، مع أدوات تنسيق وخطوط متعددة، ومربع الصفة والاسم أسفل الخطاب."],
     ["📁", "مجلدات حسب الجهة", "يُحفظ كل خطاب تلقائياً في مجلد الجهة المرسل إليها، والتعاميم في مجلد مستقل، مع البحث بالعنوان أو بأي كلمة، وقائمة بالجهات التي أُرسل إليها سابقاً."],
     ["📤", "المعاينة والإرسال", "معاينة الخطاب كما سيُطبع، ومنها الإرسال والطباعة والتصدير بصيغتي PDF وWord."],
-    ["🔄", "ترتيب البلاطات", "زر «ترتيب البلاطات» أسفل البلاطات: اضغط بلاطة ثم أخرى لتبديل موضعيهما."],
+    ["🔄", "ترتيب الأيقونات", "زر «ترتيب الأيقونات» أسفل الأيقونات: اضغط أيقونة ثم أخرى لتبديل موضعيهما."],
   ],
   "1.9.78": [
     ["📄", "الأصل على صفحة القسم", "أصبح زر «الأصل» في متطلبات النقل والتخزين للأجهزة والمستلزمات الطبية يفتح ملف الهيئة على صفحة القسم نفسه بدلاً من الصفحة الأولى."],
@@ -3726,7 +3732,7 @@ const WHATS_NEW = {
   ],
   "1.9.33": [
     ["📋", "رجوع أسرع في دليل الجولة", "زر «→ الأقسام» ثابت في الأعلى، وزر الرجوع في الجوال يعيدك للأقسام، وكل بنود الترخيص العام والصيدلية الأهلية تفتح على الفقرة مظللة."],
-    ["🧮", "حاسبة الغرامات في الرئيسية", "أصبحت بلاطة في الرئيسية بدل الشريط السفلي."],
+    ["🧮", "حاسبة الغرامات في الرئيسية", "أصبحت أيقونة في الرئيسية بدل الشريط السفلي."],
     ["📲", "تثبيت أسهل من الباركود", "من يفتح سند من الباركود يختار أندرويد أو آيفون ويثبّته مباشرة."],
     ["✉️", "راسلنا", "في آخر الإعدادات: أرسل ملاحظة أو بلّغ عن خطأ على بريد التطبيق."],
   ],
