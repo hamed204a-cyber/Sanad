@@ -265,7 +265,7 @@ async function remove(l) {
 function newLetter(o = {}) {
   return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
 }
-const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.cPos ? { cPos: l.cPos } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.gAl != null ? { gAl: l.gAl } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
 
 /* ---------------- النماذج الجاهزة ---------------- */
 const BUILTIN = [
@@ -600,8 +600,8 @@ const TB = [
   ["article", `<span class="ml-tbt">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h6M8 11h6"/>')}مادة نظامية</span>`, "إدراج مادة نظامية"],
 ];
 // ترتيب أجزاء الخطاب في المحرر مثل ما سيُطبع (التحية والختام قابلان للنقل)
-const edOrder = (l, p) => { const g = l.gPos || "mid", c = l.cPos || "mid";
-  return { before: (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.doc + (g === "end" ? p.greet : "") + (c === "mid" ? p.close : ""), after: c === "sig" ? p.close : "" }; };
+const edOrder = (l, p) => { const g = l.gPos || "mid";
+  return { before: (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.doc + (g === "end" ? p.greet : "") + p.close, after: "" }; };
 const optsHtml = (arr, v, none, other) => `${none ? `<option value=""${!v ? " selected" : ""}>${none}</option>` : ""}${[...new Set([...(v ? [v] : []), ...arr])].map((x) => `<option${x === v ? " selected" : ""}>${escH(x)}</option>`).join("")}${other ? `<option value="${OTHER}">أخرى…</option>` : ""}`;
 function edHtml(l) {
   const fo = allFonts(), fs = folders().filter((f) => f !== UNCAT), to = l.to || DEF_TO(), ic = C.ico;
@@ -615,7 +615,7 @@ function edHtml(l) {
         <select id="ml-tail" aria-label="ما بعد اسم المخاطَب">${optsHtml(TAILS, to.tail, "دون", 1)}</select>
       </div>
 `,
-    greet: `      <div class="ml-line ml-fix"><input id="ml-greet" type="text" value="${escH(l.greet)}" placeholder="التحية (اختيارية)" aria-label="التحية"><button type="button" class="ml-lopt" data-opt="greet" aria-label="خيارات التحية">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>
+    greet: `      <div class="ml-line ml-fix"><input id="ml-greet" type="text" value="${escH(l.greet)}" placeholder="التحية (اختيارية)" aria-label="التحية" style="${gInStyle(l)}"><button type="button" class="ml-lopt" data-opt="greet" aria-label="خيارات التحية">${SVG('<path d="m6 9 6 6 6-6"/>')}</button></div>
 `,
     doc: `      <div id="ml-doc" class="ml-doc" contenteditable="true" dir="rtl" spellcheck="true" data-ph="نص الخطاب…" style="font-size:${l.size}pt${docSty(l)}">${l.html}</div>
 `,
@@ -947,16 +947,28 @@ function setPara(k, v) {
   C.toast(k === "lh" ? "غُيّر تباعد الأسطر في الخطاب كاملاً، ولتغيير جزء منه حدّده أولاً." : "غُيّر التباعد بين الفقرات في الخطاب كاملاً، ولتغيير جزء منه حدّده أولاً.");
 }
 async function lineOpts(kind) {
-  const l = M.cur, arr = kind === "greet" ? GREETS : CLOSES, cur = kind === "greet" ? l.greet : l.close;
-  const POS = kind === "greet" ? [["top", "قبل المرسل إليه (أعلى الخطاب)"], ["mid", "بعد المرسل إليه (الأصل)"], ["end", "بعد المتن"]] : [["mid", "قبل التوقيع (الأصل)"], ["sig", "بعد التوقيع"]];
-  const curPos = (kind === "greet" ? l.gPos : l.cPos) || POS[kind === "greet" ? 1 : 0][0];
-  const v = await sheet(kind === "greet" ? "التحية" : "الختام", [...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, ...POS.map(([pv, pt]) => ({ v: "\u0003" + pv, t: "نقل " + (kind === "greet" ? "التحية" : "الختام") + " " + pt, on: pv === curPos })), { v: "\u0000", t: kind === "greet" ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
+  const l = M.cur, greet = kind === "greet", arr = greet ? GREETS : CLOSES, cur = greet ? l.greet : l.close;
+  const POS = [["top", "قبل المرسل إليه (أعلى الخطاب)"], ["mid", "بعد المرسل إليه (الأصل)"], ["end", "بعد المتن"]];
+  const curPos = l.gPos || "mid";
+  const AL = [["c", "وسط السطر (الأصل)"], ["s", "بداية السطر"], ["x", "إبعاد عن بداية السطر بالسم…"]];
+  const extra = greet ? [
+    ...POS.map(([pv, pt]) => ({ v: "\u0003" + pv, t: "نقل التحية " + pt, on: pv === curPos })),
+    ...AL.map(([av, at]) => ({ v: "\u0004" + av, t: "التحية: " + at, on: av === "c" ? typeof l.gAl !== "number" : av === "s" ? l.gAl === 0 : false })),
+  ] : [];
+  const v = await sheet(greet ? "التحية" : "الختام", [...arr.map((x) => ({ v: x, t: x, on: x === cur })), { v: "\u0001", t: "كتابة صيغة أخرى", ic: "pen" }, ...extra, { v: "\u0000", t: greet ? "حذف التحية" : "حذف الختام", ic: "trash", danger: true }]);
   if (v === null) return;
-  if (v.startsWith("\u0003")) { l[kind === "greet" ? "gPos" : "cPos"] = v.slice(1); syncDoc(); queueSave(); openEditorKeep(l, true); return; }
-  const inp = $(kind === "greet" ? "#ml-greet" : "#ml-closing");
-  if (v === "\u0001") { inp.focus(); inp.select(); return; }
+  if (v.startsWith("\u0003")) { l.gPos = v.slice(1); syncDoc(); queueSave(); openEditorKeep(l, true); return; }
+  if (v.startsWith("\u0004")) {
+    const k = v.slice(1);
+    if (k === "c") delete l.gAl;
+    else if (k === "s") l.gAl = 0;
+    else { const n = parseFloat(await askText("المسافة من بداية السطر بالسم (من 0 إلى 20)", typeof l.gAl === "number" ? String(l.gAl) : "", "مثال: 3")); if (!Number.isFinite(n)) return; l.gAl = Math.min(20, Math.max(0, n)); }
+    syncDoc(); queueSave(); openEditorKeep(l, true); return;
+  }
+  if (v === "\u0001") { const inp = $(greet ? "#ml-greet" : "#ml-closing"); inp.focus(); inp.select(); return; }
+  const inp = $(greet ? "#ml-greet" : "#ml-closing");
   const val = v === "\u0000" ? "" : v; inp.value = val;
-  l[kind === "greet" ? "greet" : "close"] = val; queueSave();
+  l[greet ? "greet" : "close"] = val; queueSave();
 }
 async function letterMenu(l) {
   const own = !!M.list.find((x) => x.id === l.id);
@@ -1001,6 +1013,9 @@ async function delLetter(l) {
 
 /* ---------------- التصدير ---------------- */
 // الخطاب كاملاً: المخاطَب والتحية والختام والتوقيع بخط عريض 18، والمتن بالحجم المختار
+// محاذاة التحية: وسط السطر (الأصل)، أو بداية السطر (0)، أو إبعاد عن البداية بالسم
+const gStyle = (l) => (typeof l.gAl === "number" ? `text-align:right;padding-right:${l.gAl}cm` : "text-align:center");
+const gInStyle = (l) => (typeof l.gAl === "number" ? `text-align:right;padding-right:${Math.round(l.gAl * 37.8)}px` : "text-align:center");
 function docHtml(l, forWord) {
   const d = document.createElement("div"); d.innerHTML = l.scan ? l.scan.map((u) => `<img class="ml-pic" src="${escH(safePic(u))}" alt="">`).join("") : l.html;
   d.querySelectorAll("mark.ml-un, mark.ml-sp").forEach((m) => m.replaceWith(...m.childNodes));
@@ -1009,7 +1024,7 @@ function docHtml(l, forWord) {
   if (!l.scan) {
     const tb = l.to || {};
     if (tb.name) to = `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${tb.hon ? escH(tb.hon) + " / " : ""}${escH(tb.name).replace(/\n/g, "<br>")}</td>${tb.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(tb.tail)}</td>` : ""}</tr></table>`;
-    if (l.greet) greet = `<p style="text-align:center;margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
+    if (l.greet) greet = `<p style="${gStyle(l)};margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
     if (l.close) close = `<p style="text-align:center;margin:12pt 0 0;${fx}">${escH(l.close)}</p>`;
   }
   const sig = (l.sigTitle || l.sigName) ? (forWord
@@ -1019,7 +1034,7 @@ function docHtml(l, forWord) {
 }
 const fname = (l) => (l.title || "خطاب").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "خطاب";
 // ترتيب أجزاء الخطاب: التحية قبل المرسل إليه أو بعده أو بعد المتن، والختام قبل التوقيع أو بعده
-const arrange = (p, l) => { const g = l.gPos || "mid", c = l.cPos || "mid"; return (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.body + (g === "end" ? p.greet : "") + (c === "mid" ? p.close : "") + p.sig + (c === "sig" ? p.close : ""); };
+const arrange = (p, l) => { const g = l.gPos || "mid"; return (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.body + (g === "end" ? p.greet : "") + p.close + p.sig; };
 const pageHtml = (l) => { const p = docHtml(l); return `<div class="ml-print" dir="rtl" style="font-family:${escH(l.font)};${mgnVars(l)}">${arrange({ ...p, body: `<div class="ml-doc" style="font-size:${l.size}pt${docSty(l)}">${p.body}</div>` }, l)}</div>`; };
 /* ---------------- رأس الصفحة والتذييل: صورة واحدة (رأس وتذييل معاً) تتكرر خلف كل صفحة ---------------- */
 const HF_W = 1240, HF_H = 1754; // A4 بدقة عالية
