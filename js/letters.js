@@ -600,20 +600,8 @@ const TB = [
   ["article", `<span class="ml-tbt">${SVG('<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h6M8 11h6"/>')}مادة نظامية</span>`, "إدراج مادة نظامية"],
 ];
 /* ---------------- التعميم الجماعي: ورقة واحدة فيها جدول المرسل إليهم بعد التوقيع ---------------- */
-const ANNEX_TO = "الجهات الموضحة في الجدول أدناه";
 const groupsList = async () => (await db.getMeta("recipGroups", []).catch(() => [])) || [];
 const groupsSave = (g) => db.setMeta("recipGroups", g);
-// جدول المرسل إليهم كما يطلع في الورقة والـPDF والطباعة (أنماط داخلية لتبقى في Word)
-function annexHtml(l) {
-  if (!l.annex) return "";
-  const b = "border:1pt solid #444;padding:4pt 6pt", th = `${b};background:#eef3f3;font-weight:bold`;
-  return `<div style="margin-top:18pt"><p style="text-align:center;margin:0 0 6pt;font-weight:bold;font-size:14pt">المرسل إليهم</p><table style="width:100%;border-collapse:collapse;direction:rtl"><tr><th style="${th};width:12%">م</th><th style="${th}">الجهة</th></tr>${l.annex.rows.map((r) => `<tr><td style="${b};text-align:center">${r.n}</td><td style="${b}">${escH(r.name)}</td></tr>`).join("")}</table></div>`;
-}
-// الجدول في المحرر: للعرض مع زر لإزالته
-function annexEd(l) {
-  if (!l.annex) return "";
-  return `<div class="ml-annex-ed"><div class="ml-annex-h"><b>المرسل إليهم: ${escH(l.annex.name)} (${l.annex.rows.length})</b><button type="button" id="ml-annex-x" class="link-btn">إزالة الجدول</button></div><ol>${l.annex.rows.map((r) => `<li>${escH(r.name)}</li>`).join("")}</ol></div>`;
-}
 // نافذة مجموعة: الاسم، وقائمة الجهات كل جهة في سطر (الترتيب حسب السطور)
 function groupDialog(g) {
   return new Promise((res) => {
@@ -644,11 +632,11 @@ function groupDialog(g) {
 async function circularMenu(l) {
   syncDoc();
   const gs = await groupsList();
-  const v = await sheet("التعميم الجماعي: ورقة واحدة وجدول المرسل إليهم في آخرها", [
+  const v = await sheet("التعميم الجماعي: أسماء الجهات في أعلى الورقة", [
     ...gs.map((g) => ({ v: "g:" + g.id, t: `${g.name} (${g.items.length})`, on: l.annex?.gid === g.id })),
     { v: "new", t: "مجموعة جديدة…", ic: "pen" },
     ...(gs.length ? [{ v: "edit", t: "تعديل مجموعة…", ic: "pen" }] : []),
-    ...(l.annex ? [{ v: "off", t: "إزالة الجدول والعودة للخطاب العادي", ic: "trash", danger: true }] : []),
+    ...(l.annex ? [{ v: "off", t: "إلغاء ربط المجموعة (يبقى النص كما هو)", ic: "trash", danger: true }] : []),
   ]);
   if (!v) return;
   if (v === "off") return circularOff(l);
@@ -662,17 +650,17 @@ async function circularMenu(l) {
   }
   const g = gs.find((x) => "g:" + x.id === v); if (!g) return;
   // نسخة من الجهات وقت الإضافة: تعديل المجموعة لاحقاً لا يغيّر الخطابات المحفوظة
-  l.annex = { gid: g.id, name: g.name, rows: g.items.map((x, i) => ({ n: i + 1, name: x })) };
-  if (!l.to?.name || l.to.name === ANNEX_TO) l.to = { hon: "", name: ANNEX_TO, tail: "" };
-  queueSave(); openEditorKeep(l, true); C.toast(`أُضيف جدول «${g.name}» (${g.items.length} جهة) في آخر الورقة.`);
+  l.annex = { gid: g.id, name: g.name };
+  l.to = { hon: "", name: g.items.join("\n"), tail: "" };
+  queueSave(); openEditorKeep(l, true); C.toast(`كُتبت جهات «${g.name}» (${g.items.length}) في أعلى الخطاب.`);
 }
 function circularOff(l) {
-  syncDoc(); delete l.annex; if (l.to?.name === ANNEX_TO) l.to = { ...l.to, name: "" };
-  queueSave(); openEditorKeep(l, true); C.toast("أُزيل جدول المرسل إليهم.");
+  syncDoc(); delete l.annex;
+  queueSave(); openEditorKeep(l, true); C.toast("أُلغي ربط المجموعة، ويبقى نص المرسل إليه كما هو.");
 }
 // ترتيب أجزاء الخطاب في المحرر مثل ما سيُطبع (التحية والختام قابلان للنقل)
 const edOrder = (l, p) => { const g = l.gPos || "mid";
-  return { before: (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.doc + (g === "end" ? p.greet : "") + p.close, after: annexEd(l) }; };
+  return { before: (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.doc + (g === "end" ? p.greet : "") + p.close, after: "" }; };
 const optsHtml = (arr, v, none, other) => `${none ? `<option value=""${!v ? " selected" : ""}>${none}</option>` : ""}${[...new Set([...(v ? [v] : []), ...arr])].map((x) => `<option${x === v ? " selected" : ""}>${escH(x)}</option>`).join("")}${other ? `<option value="${OTHER}">أخرى…</option>` : ""}`;
 function edHtml(l) {
   const fo = allFonts(), fs = folders().filter((f) => f !== UNCAT), to = l.to || DEF_TO(), ic = C.ico;
@@ -716,7 +704,7 @@ function edHtml(l) {
     <div class="ml-atts" id="ml-atts">${attsHtml(l)}</div>
     <input type="file" id="ml-attfile" accept=".pdf,application/pdf,image/*" multiple hidden>
     <div class="ml-acts">
-      <button type="button" id="ml-view" class="primary ml-view">👁️ معاينة الخطاب</button>
+      <button type="button" id="ml-view" class="ml-view">👁️ معاينة الخطاب</button>
       <button type="button" id="ml-share">📤 إرسال إلى</button><button type="button" id="ml-print">🖨️ طباعة</button><button type="button" id="ml-pdf">📄 PDF</button><button type="button" id="ml-word">📝 Word</button>
       <button type="button" id="ml-circ">📣 تعميم جماعي</button><button type="button" id="ml-hf">🗂️ رأس الصفحة والتذييل</button><button type="button" id="ml-astpl">💾 حفظ كنموذج</button><button type="button" id="ml-dup">📋 مسودة من الخطاب</button>
       <button type="button" id="ml-del" class="ml-del">🗑️ حذف الخطاب</button>
@@ -1094,18 +1082,18 @@ function docHtml(l, forWord) {
   let to = "", greet = "", close = "";
   if (!l.scan) {
     const tb = l.to || {};
-    if (tb.name) to = `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${tb.hon ? escH(tb.hon) + " / " : ""}${escH(tb.name).replace(/\n/g, "<br>")}</td>${tb.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(tb.tail)}</td>` : ""}</tr></table>`;
+    if (tb.name) to = `<table class="ml-x-to" style="width:100%;border-collapse:collapse;border:none;margin:0 0 8pt"><tr><td style="border:none;padding:0;text-align:right;vertical-align:bottom;${fx}">${tb.hon ? escH(tb.hon) + " / " : ""}${tb.name.split("\n").filter((x) => x.trim()).map((x) => `<div style="margin:0 0 4pt">${escH(x.trim())}</div>`).join("")}</td>${tb.tail ? `<td style="border:none;padding:0 12pt 0 0;text-align:left;vertical-align:bottom;white-space:nowrap;width:1%;${fx}">${escH(tb.tail)}</td>` : ""}</tr></table>`;
     if (l.greet) greet = `<p style="${gStyle(l)};margin:0 0 8pt;${fx}">${escH(l.greet)}</p>`;
     if (l.close) close = `<p style="text-align:center;margin:12pt 0 0;${fx}">${escH(l.close)}</p>`;
   }
   const sig = (l.sigTitle || l.sigName) ? (forWord
     ? `<table style="margin:24pt 0 0 0;margin-right:auto;border:none;border-collapse:collapse" align="left"><tr><td style="border:none;text-align:center;${fx}">${escH(l.sigTitle)}<br><br>${escH(l.sigName)}</td></tr></table>`
     : `<div class="ml-sig" style="${fx}"><div class="sig-title">${escH(l.sigTitle) || "&nbsp;"}</div><div class="sig-space"></div><div class="sig-name">${escH(l.sigName) || "&nbsp;"}</div></div>`) : "";
-  return { to, greet, body: d.innerHTML, close, sig, annex: l.scan ? "" : annexHtml(l) };
+  return { to, greet, body: d.innerHTML, close, sig };
 }
 const fname = (l) => (l.title || "خطاب").replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "خطاب";
 // ترتيب أجزاء الخطاب: التحية قبل المرسل إليه أو بعده أو بعد المتن، والختام قبل التوقيع أو بعده
-const arrange = (p, l) => { const g = l.gPos || "mid"; return (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.body + (g === "end" ? p.greet : "") + p.close + p.sig + (p.annex || ""); };
+const arrange = (p, l) => { const g = l.gPos || "mid"; return (g === "top" ? p.greet : "") + p.to + (g === "mid" ? p.greet : "") + p.body + (g === "end" ? p.greet : "") + p.close + p.sig; };
 const pageHtml = (l) => { const p = docHtml(l); return `<div class="ml-print" dir="rtl" style="font-family:${escH(l.font)};${mgnVars(l)}">${arrange({ ...p, body: `<div class="ml-doc" style="font-size:${l.size}pt${docSty(l)}">${p.body}</div>` }, l)}</div>`; };
 /* ---------------- رأس الصفحة والتذييل: صورة واحدة (رأس وتذييل معاً) تتكرر خلف كل صفحة ---------------- */
 const HF_W = 1240, HF_H = 1754; // A4 بدقة عالية
@@ -1483,7 +1471,6 @@ function bind() {
     if (t.closest("#ml-print")) return printLetter(l);
     if (t.closest("#ml-share")) return shareLetter(l);
     if (t.closest("#ml-circ")) return circularMenu(l);
-    if (t.closest("#ml-annex-x")) return circularOff(l);
     if (t.closest("#ml-hf")) return hfDialog(l);
     if (t.closest("#ml-astpl")) return saveAsTpl(l);
     if (t.closest("#ml-dup")) { const d = $("#ml-doc"); if (d) l.html = d.innerHTML; await save(l); return duplicate(l); }
