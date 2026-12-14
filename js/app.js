@@ -240,7 +240,11 @@ document.addEventListener("scroll", (e) => {
   if (Math.abs(d) < 6 && y > 4) return; HDR.set(tg, y);
   host.classList.toggle("hdr-hide", d > 0 && y > 70);
 }, { capture: true, passive: true });
-document.addEventListener("toggle", (e) => { if (e.target.tagName === "DIALOG") e.target.classList.remove("hdr-hide"); }, true);
+document.addEventListener("toggle", (e) => {
+  const d = e.target; if (d.tagName !== "DIALOG") return; d.classList.remove("hdr-hide");
+  // ارتفاع شريط العنوان: تلتصق تحته الأشرطة الثابتة الأخرى في النافذة
+  const top = d.open && d.querySelector(".qz-top"); if (top) requestAnimationFrame(() => d.style.setProperty("--qzh", top.offsetHeight + "px"));
+}, true);
 document.addEventListener("click", (e) => { if (e.target.closest(".tabs button")) document.documentElement.classList.remove("hdr-hide"); }, true);
 
 function updateNet() {
