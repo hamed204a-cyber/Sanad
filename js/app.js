@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.0";
+const APP_VERSION = "1.10.1";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3548,6 +3548,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.1": [
+    ["📅", "الأيام الصحية كل سنة", "التواريخ تنتقل للسنة التالية تلقائياً، والأيام المتغيرة (مثل اليوم العالمي للكلى: ثاني خميس من مارس) تُحسب بقاعدتها، مع ذكر السنة في التاريخ."],
+  ],
   "1.10.0": [
     ["✨", "أيقونات الرئيسية", "ارتفاع موحّد للأيقونات في كل الصفوف دون فراغات، والأيقونة الجديدة تظهر في آخر القائمة لمن رتّب أيقوناته."],
     ["📅", "الأيام الصحية", "مظهر أوضح: تبويبات بأيقونات، وبطاقات للمواد والأفكار والضوابط بأيقونة لكل منها، وخط موحّد بأحجام متناسقة."],
@@ -4126,20 +4129,33 @@ $("#kit-open").addEventListener("click", kitOpen);
 /* ---------------- الأيام الصحية: التقويم الصحي للوزارة، وسنده النظامي، وأفكار تفعيله في القطاع الصحي الخاص ---------------- */
 const HD = { m: null, tab: "days", mon: 0 };
 const HD_MON = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+// موعد اليوم في سنة معينة: بتاريخ التقويم في سنته، وبعدها بقاعدته إن كان متغيراً (ثاني خميس من مارس…)، ومدته كما هي
+function hdOcc(d, y) {
+  const s0 = new Date(HD.m.HD_YEAR, d[1] - 1, d[2]), e0 = new Date(HD.m.HD_YEAR + (d[3] < d[1] ? 1 : 0), d[3] - 1, d[4]), len = Math.round((e0 - s0) / 864e5);
+  let s = new Date(y, d[1] - 1, d[2]); const r = d[6];
+  if (r && y > HD.m.HD_YEAR) {
+    if (r === "eq") { s = new Date(y, 2, 19); while (s.getDay() !== 5) s.setDate(s.getDate() - 1); }
+    else if (r[2] > 0) { s = new Date(y, r[0] - 1, 1); while (s.getDay() !== r[1]) s.setDate(s.getDate() + 1); s.setDate(s.getDate() + 7 * (r[2] - 1)); }
+    else { s = new Date(y, r[0], 0); while (s.getDay() !== r[1]) s.setDate(s.getDate() - 1); }
+  }
+  const e = new Date(s); e.setDate(e.getDate() + len); return { s, e };
+}
 // موعد اليوم القادم (أو الجاري): هذه السنة إن لم ينته، وإلا السنة القادمة
 function hdNext(d, now = new Date()) {
   const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  let y = t0.getFullYear(), s = new Date(y, d[1] - 1, d[2]), e = new Date(y + (d[3] < d[1] ? 1 : 0), d[3] - 1, d[4]);
-  if (e < t0) { y++; s = new Date(y, d[1] - 1, d[2]); e = new Date(y + (d[3] < d[1] ? 1 : 0), d[3] - 1, d[4]); }
-  return { s, e, now: s <= t0 && t0 <= e, left: Math.round((s - t0) / 864e5) };
+  let o = hdOcc(d, t0.getFullYear() - (d[3] < d[1] ? 1 : 0));
+  if (o.e < t0) o = hdOcc(d, o.s.getFullYear() + 1);
+  if (o.e < t0) o = hdOcc(d, o.s.getFullYear() + 1);
+  return { ...o, now: o.s <= t0 && t0 <= o.e, left: Math.round((o.s - t0) / 864e5) };
 }
 const hdKind = (n) => (/^الشهر|^شهر/.test(n) ? "شهر" : /^الأسبوع/.test(n) ? "أسبوع" : "يوم");
-const hdDate = (d) => (d[1] === d[3] && d[2] === d[4] ? `${d[2]} ${HD_MON[d[1] - 1]}` : d[1] === d[3] ? `${d[2]}–${d[4]} ${HD_MON[d[1] - 1]}` : `${d[2]} ${HD_MON[d[1] - 1]} – ${d[4]} ${HD_MON[d[3] - 1]}`);
+const hdDate = (x) => { const a = x.s, b = x.e, m1 = HD_MON[a.getMonth()], m2 = HD_MON[b.getMonth()]; return +a === +b ? `${a.getDate()} ${m1} ${a.getFullYear()}` : a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${m1} ${a.getFullYear()}` : `${a.getDate()} ${m1} – ${b.getDate()} ${m2} ${b.getFullYear()}`; };
+const hdVar = (d) => (d[6] ? " · يُحسب تاريخه كل سنة" : d[5] ? " · تاريخه تقريبي يتغير سنوياً" : "");
 const hdLeft = (x) => (x.now ? "جارٍ الآن" : x.left === 1 ? "غداً" : x.left === 2 ? "بعد يومين" : x.left <= 10 ? `بعد ${x.left} أيام` : `بعد ${x.left} يوماً`);
 const hdArts = (ks, h) => ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(h || "")}"><b>${esc(artNo(a))}</b> ${esc(kitDocName(a.docId))}</button>`).join("");
 function hdItem(d, open = false) {
   const x = hdNext(d), sp = HD.m.SPECIAL.find(([re]) => re.test(d[0]));
-  return `<details class="hd-it${x.now ? " now" : ""}"${open ? " open" : ""}><summary><span class="hd-date"><b>${d[2]}</b><small>${HD_MON[d[1] - 1]}</small></span><span class="hd-t"><b>${esc(d[0])}</b><small>${hdKind(d[0])} · ${esc(hdDate(d))}${d[5] ? " · يتغير تاريخه سنوياً" : ""}</small></span><span class="hd-left">${hdLeft(x)}</span></summary>
+  return `<details class="hd-it${x.now ? " now" : ""}"${open ? " open" : ""}><summary><span class="hd-date"><b>${x.s.getDate()}</b><small>${HD_MON[x.s.getMonth()]}</small></span><span class="hd-t"><b>${esc(d[0])}</b><small>${hdKind(d[0])} · ${esc(hdDate(x))}${hdVar(d)}</small></span><span class="hd-left">${hdLeft(x)}</span></summary>
     <div class="hd-body">${sp ? `<p class="hd-sp"><b>فكرة خاصة بهذا اليوم:</b> ${esc(sp[1])}</p>${sp[2].length ? `<div class="kit-arts">${hdArts(sp[2], sp[1])}</div>` : ""}` : ""}
     <p class="hint small">${sp ? "ومعها " : ""}الأفكار العامة: ركن توعوي بمحتوى الوزارة، ورسائل الشاشات والمواعيد، ومحاضرة قصيرة، وتدريب العاملين (في تبويب «أفكار التفعيل»).</p></div></details>`;
 }
@@ -4162,8 +4178,8 @@ function hdDraw() {
   const mons = HD.mon ? [HD.mon] : [...new Set(M.DAYS.map((d) => d[1]))];
   b.innerHTML = `<h4 class="kit-h hd-h">${ico("clock")} القادم</h4><div class="hd-up">${up.map(([d]) => hdItem(d)).join("")}</div>
     <div class="hd-mons">${[0, ...new Set(M.DAYS.map((d) => d[1]))].map((m) => `<button type="button" class="${HD.mon === m ? "on" : ""}" data-mon="${m}">${m ? HD_MON[m - 1] : "كل الأشهر"}</button>`).join("")}</div>
-    ${mons.map((m) => `<h4 class="kit-h hd-h hd-mh">${HD_MON[m - 1]}</h4><div class="kit-list">${M.DAYS.filter((d) => d[1] === m).map((d) => hdItem(d)).join("")}</div>`).join("")}
-    <p class="hint small hd-src">المصدر: التقويم الصحي لوزارة الصحة لعام ${M.HD_YEAR}. الأيام المعلّمة «يتغير تاريخه سنوياً» تُراجع في <a href="${M.HD_SRC}" target="_blank" rel="noopener">صفحة الأيام الصحية في موقع الوزارة</a>.</p>`;
+    ${mons.map((m) => `<h4 class="kit-h hd-h hd-mh">${HD_MON[m - 1]}</h4><div class="kit-list">${M.DAYS.filter((d) => d[1] === m).sort((p, q) => hdNext(p).s - hdNext(q).s).map((d) => hdItem(d)).join("")}</div>`).join("")}
+    <p class="hint small hd-src">المصدر: التقويم الصحي لوزارة الصحة لعام ${M.HD_YEAR}. التواريخ الثابتة تتكرر كل سنة، والمتغيرة المعروفة قاعدتها (مثل ثاني خميس من مارس) تُحسب تلقائياً، والمعلّمة «تقريبي» تُراجع في <a href="${M.HD_SRC}" target="_blank" rel="noopener">صفحة الأيام الصحية في موقع الوزارة</a>.</p>`;
 }
 async function hdOpen() {
   try { HD.m = HD.m || (await import("./healthdays.js")); } catch { return toast("تعذّر فتح الأيام الصحية."); }
