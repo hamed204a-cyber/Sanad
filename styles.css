@@ -2283,3 +2283,11 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .tile-arr-bar { margin: -8px 0 10px; }
 .tile-arr-btn { font-family: var(--font) !important; font-size: .74rem !important; font-weight: 500; padding: 2px 8px !important; min-height: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; color: var(--muted) !important; }
 .tile-arr-btn .sv, .tile-arr-btn .ico-i { width: 12px; height: 12px; }
+
+/* 1.9.91: «كيف تستخدم سَنَد؟» مطوية، تنفتح بالضغط على عنوانها */
+.hc-fold > summary { list-style: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hc-fold > summary::-webkit-details-marker { display: none; }
+.hc-fold > summary h3 { margin: 0; display: flex; align-items: center; gap: 8px; }
+.hc-fold > summary h3::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.hc-fold[open] > summary h3::after { transform: translateY(2px) rotate(-135deg); }
+.hc-fold[open] > summary { margin-bottom: 12px; }
