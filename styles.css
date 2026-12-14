@@ -2428,3 +2428,8 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 
 /* وثيقة للاستئناس لم تسرِ بعد */
 .tag.pend { background: #fff4d6; color: #7a5a00; border: 1px solid #e8c766; }
+
+/* مشهد التدريب: تكبير الصورة حول العلامة المختارة قبل الإجابة */
+.tr-scene { transition: transform .35s ease; }
+.tr-scene.tr-zoom { transform: scale(1.7); transform-origin: var(--zx, 50%) var(--zy, 50%); z-index: 4; }
+.tr-scene.tr-zoom .tr-hs { scale: .588; }
