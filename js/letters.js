@@ -26,7 +26,9 @@ const mgnVars = (l) => { const m = mgn(l); return `--ml-mr:${m.r};--ml-ml:${m.l}
 const allFonts = () => [...FONTS, ...M.fonts.map((f) => [`'${f.fam}', Majalla, serif`, f.name])];
 
 // نموذج الجهة العام: صورة ورقة الجهة تكون خلفية كل الخطابات (ما لم يكن للخطاب رأس خاص، أو بدونه)
-async function loadHead() { M.head = (await db.getMeta("ltrHead", null).catch(() => null)) || null; }
+// افتراضياً ورقة فرع حفر الباطن الرسمية، ما لم يحفظ المستخدم نموذجاً آخر أو يزله (فتُحفظ القيمة null)
+const HEAD_DEFAULT = { src: "img/tpl-default.jpg", s: 1, dx: 0, dy: 0, top: 5.6, bot: 1.8 };
+async function loadHead() { const v = await db.getMeta("ltrHead", "__unset__").catch(() => null); M.head = v === "__unset__" ? { ...HEAD_DEFAULT } : (v || null); }
 async function loadFonts() {
   M.fonts = (await db.getMeta("ltrFonts", [])) || [];
   for (const f of M.fonts) { try { const ff = new FontFace(f.fam, f.data); await ff.load(); document.fonts.add(ff); } catch {} }
@@ -250,6 +252,7 @@ async function loadAll() {
   M.list = all.filter((l) => !l.isTpl).sort((a, b) => b.updated - a.updated);
   M.tpls = all.filter((l) => l.isTpl).sort((a, b) => b.updated - a.updated);
   M.learn = (await db.getMeta("ltrLearn", {})) || {};
+  const st = $("#ltr-show-title"); if (st) { st.checked = showTitle(); st.onchange = () => localStorage.setItem("sanad-ltr-title", st.checked ? "1" : "0"); }
   await loadFonts(); await loadHead();
   M.ready = true;
 }
@@ -390,6 +393,24 @@ function drawList() {
     <p class="hint small ml-note">${ic("lock")} الخطابات محفوظة في هذا الجهاز فقط، وتُضمَّن في <button type="button" class="link-btn" id="ml-bk">النسخة الاحتياطية</button> للتطبيق. ولحذف خطاب أو إنشاء مسودة منه أو حفظه كنموذج اضغط زر الخيارات ⋮ بجانبه.</p>`
     : `<div class="ml-empty">${ic("mail")}<b>لا توجد خطابات محفوظة بعد</b><p>ابدأ خطاباً جديداً أو من نموذج جاهز، أو صوّر خطاباً ورقياً، أو ارفع ملف PDF أو Word ليصبح قابلاً للتعديل. ويُحفظ كل خطاب تلقائياً في مجلد الجهة المرسل إليها.</p></div>`}`;
   if (M.q) { const q = $("#ml-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+// اختيار مجلد الخطاب من قائمة المجلدات، أو إنشاء مجلد جديد باسم
+const showTitle = () => localStorage.getItem("sanad-ltr-title") === "1";
+function syncFolderUI() {
+  const l = M.cur, f = $("#ml-folder"), b = $("#ml-fpick b"); if (!l || !f) return;
+  f.value = l.folder === UNCAT ? "" : (l.folder || ""); if (b) b.textContent = l.folder && l.folder !== UNCAT ? l.folder : UNCAT;
+}
+async function pickFolder(l) {
+  const names = [...new Set([CIRC, ...M.list.map((x) => x.folder).filter((f) => f && f !== UNCAT && f !== OLD_UNCAT)])];
+  const v = await sheet("اختر مجلد الخطاب", [
+    ...names.map((f) => ({ v: f, t: f + (f === (l.folder || UNCAT) ? "  ✓" : ""), ic: f === CIRC ? "megaphone" : "folder" })),
+    { v: UNCAT, t: "بدون تصنيف", ic: "folder" },
+    { v: "+", t: "مجلد جديد…", ic: "pen" }]);
+  if (!v) return;
+  let nv = v;
+  if (v === "+") { nv = (await askText("اسم المجلد الجديد", ""))?.trim(); if (!nv) return; }
+  l.folder = nv; l.auto = ""; if (l.key) { M.learn[l.key] = nv; db.setMeta("ltrLearn", M.learn); }
+  syncFolderUI(); queueSave("نُقل الخطاب إلى «" + nv + "»");
 }
 // قائمة النماذج
 function drawTemplates() {
@@ -686,8 +707,8 @@ function edHtml(l) {
   };
   return `<div class="ml-ed">
     <div class="ml-meta">
-      <label title="للحفظ والبحث في «خطاباتي»، ولا يظهر في الخطاب"><span>عنوان الخطاب</span><input id="ml-title" type="text" value="${escH(l.title)}" placeholder="للحفظ فقط، لا يظهر في الخطاب" autocomplete="off"></label>
-      <label title="لتنظيم الخطابات المحفوظة بحسب الجهة، ولا يظهر في الخطاب"><span>المجلد</span><input id="ml-folder" type="text" list="ml-fl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"><datalist id="ml-fl">${[CIRC, ...fs.filter((f) => f !== CIRC)].map((f) => `<option value="${escH(f)}">`).join("")}</datalist></label>
+      <label title="للحفظ والبحث في «خطاباتي»، ولا يظهر في الخطاب"${showTitle() ? "" : " hidden"}><span>عنوان الخطاب</span><input id="ml-title" type="text" value="${escH(l.title)}" placeholder="للحفظ فقط، لا يظهر في الخطاب" autocomplete="off"></label>
+      <div class="ml-fold" title="لتنظيم الخطابات المحفوظة بحسب الجهة، ولا يظهر في الخطاب"><span>المجلد</span><button type="button" id="ml-fpick" class="ml-fbtn">${ic("folder")}<b>${escH(l.folder && l.folder !== UNCAT ? l.folder : UNCAT)}</b><small>▾</small></button><input type="hidden" id="ml-folder" value="${escH(l.folder === UNCAT ? "" : l.folder)}"></div>
     </div>
     ${l.scan ? `<div class="ml-trbox"><span>هذا الخطاب محفوظ بصيغة صورة. ولتعديله يمكن تفريغ نصه كتابةً في القالب.</span><button type="button" id="ml-tr" class="primary">📝 تفريغ النص للتعديل</button></div>` : ""}
     ${nTok && !l.scan ? `<div class="ml-fbox" id="ml-fbox"><span>${ic("pen")} في الخطاب ${nW(nTok, ["خانة واحدة", "خانتان", "خانات", "خانة"])} للتعبئة.</span><button type="button" id="ml-fill" class="primary">تعبئة الخانات</button></div>` : ""}
@@ -1073,7 +1094,7 @@ async function moveLetter(l) {
   if (v === "+") { v = await askText("اسم المجلد الجديد", ""); if (!v) return; }
   l.folder = v; if (l.key) { M.learn[l.key] = v; db.setMeta("ltrLearn", M.learn); }
   await save(l); C.toast(`نُقل الخطاب إلى «${v}».`);
-  if (M.view === "edit") { const f = $("#ml-folder"); if (f) f.value = v === UNCAT ? "" : v; } else drawList();
+  if (M.view === "edit") syncFolderUI(); else drawList();
 }
 async function delLetter(l) {
   if (!(await C.askConfirm(`هل تريد حذف خطاب «${l.title || "دون عنوان"}»؟ لا يمكن استرجاعه بعد الحذف.`, { ok: "حذف", danger: true }))) return;
@@ -1370,7 +1391,7 @@ function fitPreview() {
 function pickRecip(l, r) {
   l.to = { ...r.to }; $("#ml-hon").innerHTML = optsHtml(HONS, l.to.hon, "دون لقب", 1); $("#ml-tail").innerHTML = optsHtml(TAILS, l.to.tail, "دون", 1);
   const n = $("#ml-toname"); n.value = l.to.name; fitSel($("#ml-hon")); fitSel($("#ml-tail")); grow(n);
-  if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; $("#ml-folder").value = r.folder; }
+  if (r.folder && r.folder !== UNCAT) { l.folder = r.folder; syncFolderUI(); }
   queueSave(); C.toast(r.folder && r.folder !== UNCAT ? "وُضعت الجهة في رأس الخطاب، ونُقل الخطاب إلى مجلدها." : "وُضعت الجهة في رأس الخطاب.");
 }
 function showSugg() {
@@ -1411,17 +1432,12 @@ function bind() {
     }
     if (t.id === "ml-hon" || t.id === "ml-tail") { fitSel(t); grow($("#ml-toname")); l.to = { ...l.to, [t.id === "ml-hon" ? "hon" : "tail"]: t.value }; return queueSave(); }
     if (t.id === "ml-toname") return autoFolder(l);
-    if (t.id === "ml-folder") {
-      const v = t.value.trim() || UNCAT; l.folder = v; l.auto = "";
-      if (l.key) { M.learn[l.key] = v; db.setMeta("ltrLearn", M.learn); }
-      return queueSave("نُقل الخطاب إلى المجلد");
-    }
   });
   // المجلد يتبع المرسل إليه ما لم يُغيَّر يدوياً
   function autoFolder(l) {
     if (!(l.folder === UNCAT || (l.auto && l.folder === l.auto))) return;
     const d = detectFolder(l); if (d.folder === UNCAT) return;
-    l.folder = d.folder; l.key = d.key; l.auto = d.folder; const f = $("#ml-folder"); if (f) f.value = d.folder; queueSave(`حُفظ في مجلد «${d.folder}»`);
+    l.folder = d.folder; l.key = d.key; l.auto = d.folder; syncFolderUI(); queueSave(`حُفظ في مجلد «${d.folder}»`);
   }
   body.addEventListener("focusin", (e) => { if (e.target.id === "ml-toname") showSugg(); });
   body.addEventListener("focusout", (e) => { if (e.target.id === "ml-toname") setTimeout(hideSugg, 150); });
@@ -1460,6 +1476,7 @@ function bind() {
     if (t.closest("#ml-attadd")) return addAtt();
     const ap = t.closest("[data-apos]"); if (ap) { const a = M.cur?.atts?.find((x) => x.id === ap.dataset.apos); if (a) { a.pos = a.pos === "before" ? "after" : "before"; drawAtts(); queueSave(); } return; }
     const ad = t.closest("[data-adel]"); if (ad) { const a = M.cur?.atts?.find((x) => x.id === ad.dataset.adel); if (a && (await C.askConfirm(`هل تريد إزالة المرفق «${a.name || "مرفق"}» من هذا الخطاب؟`, { ok: "إزالة", danger: true }))) { M.cur.atts = M.cur.atts.filter((x) => x !== a); drawAtts(); queueSave("أُزيل المرفق"); } return; }
+    if (t.closest("#ml-fpick") && M.cur) return pickFolder(M.cur);
     if (t.closest("#ml-blank")) { const l = newLetter(); await save(l); return openEditor(l); }
     if (t.closest("#ml-tpl")) return drawTemplates();
     if (t.closest("#ml-head")) return hfDialog(null, true);

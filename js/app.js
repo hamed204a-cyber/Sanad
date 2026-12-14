@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.9.93";
+const APP_VERSION = "1.9.94";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -145,6 +145,8 @@ function shortTitle(t, n = 28) { return t && t.length > n ? t.slice(0, n - 1) + 
 /* ---------------- التنقل ---------------- */
 function show(view, fromPop) {
   if (!fromPop) viewStep(view);
+  // بطاقات الإعدادات المنسدلة ترجع مطوية عند مغادرة الإعدادات
+  if (view !== "settings") document.querySelectorAll("#view-settings .st-open").forEach((c) => { c.classList.remove("st-open"); c.querySelector(":scope > .st-h")?.setAttribute("aria-expanded", "false"); });
   document.querySelectorAll(".tabs button").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("active", on); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   const foot = document.querySelector(".app-foot"); if (foot) foot.hidden = !(view === "search" || view === "settings");
@@ -160,6 +162,14 @@ document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("cli
 $("#fn-open").addEventListener("click", () => show("fines"));
 document.addEventListener("click", (e) => { if (e.target.closest("[data-home]")) show("search"); });
 // الأيقونة الأخيرة تأخذ العرض كاملاً إذا كان عدد الأيقونات الظاهرة فردياً
+// بطاقات الإعدادات: عنوان البطاقة يفتح محتواها منسدلاً، وترجع مطوية عند الخروج من الإعدادات
+document.querySelectorAll("#view-settings > .card").forEach((c) => {
+  const h = c.querySelector(":scope > h3"); if (!h) return;
+  c.classList.add("st-fold"); h.classList.add("st-h"); h.tabIndex = 0; h.setAttribute("role", "button"); h.setAttribute("aria-expanded", "false");
+  const tg = () => h.setAttribute("aria-expanded", String(c.classList.toggle("st-open")));
+  h.addEventListener("click", tg);
+  h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tg(); } });
+});
 function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden && !x.classList.contains("tile-off"));
   t.forEach((x) => x.classList.remove("tile-wide")); if (t.length % 2) t[t.length - 1].classList.add("tile-wide"); }
 // ترتيب الأيقونات بيد المستخدم: وضع ترتيب، تضغط أيقونة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
@@ -2446,8 +2456,11 @@ async function tplSave() {
   const { head, ...keep } = TPL || {};
   await db.setMeta("tpl", TPL ? keep : null);
 }
+// ورقة فرع حفر الباطن الرسمية افتراضياً، ما لم يحفظ المستخدم نموذجاً أو يزله (فتُحفظ القيمة null)
+const UNSET = "__unset__"; // قيمة تدل على أن الإعداد لم يُحفظ قط (لأن getMeta تعيد الافتراضي عند undefined)
+const TPL_DEFAULT = { img: "img/tpl-default.jpg", top: 56, bottom: 18, name: "ورقة فرع وزارة الصحة بحفر الباطن" };
 async function tplLoad() {
-  try { TPL = (await db.getMeta("tpl")) || null; if (TPL) await tplHead(); } catch { TPL = null; }
+  try { const v = await db.getMeta("tpl", UNSET); TPL = v === UNSET ? { ...TPL_DEFAULT } : (v || null); if (TPL) await tplHead(); } catch { TPL = null; }
   tplUi();
 }
 $("#set-tpl").addEventListener("change", async (e) => {
@@ -3521,6 +3534,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.9.94": [
+    ["✨", "المجلد وعنوان الخطاب", "المجلد يُختار من قائمة المجلدات أو يُنشأ مجلد جديد باسمه. وخانة عنوان الخطاب مخفية افتراضياً، وتظهر بخيار من الإعدادات."],
+    ["✨", "بطاقات الإعدادات", "بطاقات الإعدادات تظهر مطوية، وتُفتح بالضغط على عنوانها، وترجع مطوية عند الخروج من الإعدادات."],
+    ["✨", "ورقة الجهة الرسمية", "ورقة فرع وزارة الصحة بحفر الباطن صارت النموذج الافتراضي لمذكرة التكييف وخلفية «خطاباتي»، وتقدر تغيّرها أو تزيلها من الإعدادات."],
+  ],
   "1.9.93": [
     ["✨", "نموذج الجهة", "في «خطاباتي» بلاطة «نموذج الجهة»: ارفع ورقة الجهة وتكون خلفية كل خطاباتك وتتكرر على كل صفحة. إذا كانت بمقاس A4 توضع كاملة خلف الصفحة، ولا تتداخل الصفحة الثانية مع الأولى."],
     ["✨", "معاينة مطابقة", "معاينة الخطاب صارت كما سيُطبع ويُرسل تماماً، صفحةً صفحة."],

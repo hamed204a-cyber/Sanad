@@ -2299,3 +2299,18 @@ dialog.hdr-hide { --ml-top: 0px !important; --chk-top: 0px !important; }
 .mlv-page.mlv-real { padding: 0; min-height: 0; background: transparent; box-shadow: none; }
 .mlv-pdfpg { display: block; width: 794px; height: auto; margin: 0 0 18px; background: #fff; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
 .mlv-wait { color: #fff; text-align: center; padding: 40px 0; font-size: .95rem; }
+
+/* 1.9.94: المجلد زر يفتح قائمة المجلدات، وعنوان الخطاب يُخفى بخيار */
+.ml-meta label[hidden] { display: none; }
+.ml-fold { display: flex; align-items: center; gap: 8px; font-size: .84rem; color: var(--muted); font-weight: 600; }
+.ml-fold > span { flex: none; width: 6.2em; white-space: nowrap; }
+.ml-fbtn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-size: .9rem; font-weight: 600; text-align: right; }
+.ml-fbtn .sv, .ml-fbtn svg { width: 16px; height: 16px; flex: none; color: var(--brand); }
+.ml-fbtn b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ml-fbtn small { color: var(--muted); }
+/* بطاقات الإعدادات المنسدلة */
+.st-fold:not(.st-open) > :not(.st-h) { display: none !important; }
+.st-h { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 0; -webkit-tap-highlight-color: transparent; }
+.st-h::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.st-fold.st-open > .st-h { margin-bottom: 10px; }
+.st-fold.st-open > .st-h::after { transform: translateY(2px) rotate(-135deg); }
