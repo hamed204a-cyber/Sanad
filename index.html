@@ -141,12 +141,13 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         <h3>المواد المثبّتة</h3>
         <div id="qs-pins"></div>
       </div>
-      <div class="card home-card" id="qs-recent-card" hidden>
-        <div class="hc-head"><h3>آخر عمليات البحث</h3><button type="button" id="qs-recent-clear" class="link-btn">مسح</button></div>
+      <details class="card home-card hc-fold qs-drop" id="qs-recent-card" hidden>
+        <summary><h3>آخر عمليات البحث</h3></summary>
         <div class="qs-chips qs-recent" id="qs-recent"></div>
-      </div>
-      <div class="card home-card">
-        <h3>جرّب البحث عن</h3>
+        <div class="qs-drop-foot"><button type="button" id="qs-recent-clear" class="link-btn">مسح</button></div>
+      </details>
+      <details class="card home-card hc-fold qs-drop" id="qs-try-card">
+        <summary><h3>جرّب البحث عن</h3></summary>
         <div class="qs-chips">
           <button type="button">رفض استقبال حالة إسعافية في المستشفى</button>
           <button type="button">صرف دواء بدون وصفة طبية من الصيدلية</button>
@@ -157,7 +158,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
           <button type="button">عدم فرز النفايات الطبية في المنشأة الصحية</button>
           <button type="button">عدم توفر غرف عزل سالبة الضغط</button>
         </div>
-      </div>
+      </details>
       <div class="home-stats">
         <div class="stat"><b id="st-laws">–</b><span>نظام ولائحة</span></div>
         <div class="stat"><b id="st-annex">–</b><span>مرفق</span></div>

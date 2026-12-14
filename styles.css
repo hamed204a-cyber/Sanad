@@ -600,6 +600,11 @@ button.primary { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--gold) 70%, 
 /* أسماء التبويبات الستة كاملة على الشاشات الضيقة (بدل «المحفو…») */
 @media (max-width: 460px) { .tabs button { padding-inline: 0; } .tabs button > span { font-size: .7rem; text-overflow: clip; } .tabs button svg.ico, .tabs button.active svg.ico { padding: 3px 10px; } }
 
+/* ===== القائمتان المنسدلتان في الرئيسية (آخر عمليات البحث، جرّب البحث عن) ===== */
+.qs-drop > summary { padding-bottom: 2px; }
+.qs-drop[open] > summary { margin-bottom: 10px; }
+.qs-drop-foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+
 /* ===== «جرّب البحث عن»: أزرار أصغر ===== */
 .home-card .qs-chips { gap: 5px; }
 .home-card .qs-chips button { font-size: .74rem; padding: 3px 10px; min-height: 0; line-height: 1.5; border-radius: 99px; }

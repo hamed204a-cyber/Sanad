@@ -1873,7 +1873,7 @@ $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer 
 const qsOpen = (on) => $("#qs-hero").classList.toggle("open", on);
 $("#qs-input").addEventListener("focus", () => qsOpen(true));
 // نقرة في أي مكان خارج المساعد تطويه لمكانه (حتى لو فيه نص) وتغلق لوحة المفاتيح؛ النتائج تبقى ظاهرة
-document.addEventListener("pointerdown", (e) => {
+document.addEventListener("click", (e) => {
   if (e.target.closest("#qs-hero") || !$("#qs-hero").classList.contains("open")) return;
   if (!$("#qs-scope-panel").hidden) QS.toggle(false);
   qsOpen(false); $("#qs-input").blur();
@@ -2583,6 +2583,10 @@ function renderRecent() {
   $("#qs-recent").innerHTML = r.map((q) => `<button type="button">${esc(q)}</button>`).join("");
 }
 $("#qs-recent-clear").addEventListener("click", () => { LS.set("sanad-recent", []); renderRecent(); });
+// القائمتان المنسدلتان في الرئيسية: تُغلقان عند الضغط في أي مكان خارجهما
+document.addEventListener("click", (e) => {
+  document.querySelectorAll("details.qs-drop[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+});
 
 const pinKey = (a) => a.docId + "|" + a.num;
 const getPins = () => LS.get("sanad-pins", []);
