@@ -497,6 +497,18 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <button id="btn-install" class="primary" hidden>تثبيت الآن</button>
       <p class="hint small" id="version-line"></p>
     </div>
+    <div class="card" id="about">
+      <h3>عن سند</h3>
+      <div class="about-body">
+        <h4>تنويه وإخلاء مسؤولية</h4>
+        <p>تطبيق (سَنَد) هو اجتهاد شخصي لا يمثل أي جهة حكومية، صُمّم ليكون عوناً للزملاء في الوصول السريع إلى المعلومات واستيعاب الأنظمة واللوائح، بما يسهم في تطوير المعرفة المهنية وتجويد الأداء.</p>
+        <p>وقد بُذل فيه أقصى الجهد ليكون دقيقاً وشاملاً، ومع ذلك يظل عملاً بشرياً قابلاً للنقص أو الخطأ؛ لذا فإن جميع المعلومات والتكييفات والنماذج المعروضة فيه ذات طبيعة استرشادية وتثقيفية، ولا تُعد مصدراً رسمياً أو قراراً نظامياً ملزماً، ولا تُغني عن الرجوع إلى النصوص النظامية الرسمية أو استشارة المختصين.</p>
+        <p>كما أخلي مسؤوليتي عن أي قرار أو إجراء يُبنى على محتوى التطبيق منفرداً دون التحقق من مصادره الرسمية.</p>
+        <h4>تنبيه بشأن سريان المواد</h4>
+        <p>قد تتضمن المكتبة مواد أو نصوصاً لم تعد سارية أو طرأت عليها تعديلات؛ لذا يجب التحقق من حالة كل مادة وتاريخ نفاذها وفق المصدر الرسمي المعتمد، إذ يبدأ سريان النص من التاريخ المحدد لنفاذه، وليس بالضرورة من تاريخ نشره أو إدراجه في التطبيق.</p>
+        <p class="about-ack">استخدامك لتطبيق سَنَد يعني إدراكك لطبيعته الاسترشادية وحدود الاعتماد على محتواه.</p>
+      </div>
+    </div>
     <div class="card contact-card" id="contact">
       <h3>راسلنا</h3>
       <p class="hint">ملاحظة، اقتراح، أو خطأ لقيته؟ يوصلنا على بريد التطبيق، ونقرأ كل رسالة.</p>
@@ -636,6 +648,21 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <dialog id="whatsnew" class="tour whatsnew" aria-label="ما الجديد">
   <div id="wn-body"></div>
   <div class="tour-nav"><span></span><button type="button" id="wn-ok" class="primary">حسناً</button></div>
+</dialog>
+
+<!-- تنويه وإخلاء مسؤولية عند الدخول -->
+<dialog id="disc" class="tour disc" aria-labelledby="disc-h">
+  <div class="tour-body disc-body">
+    <div class="tour-ic"><img src="icons/icon-192.png" alt=""></div>
+    <h3 id="disc-h">مرحباً بك في سَنَد</h3>
+    <p class="disc-sub">مرجعك الاسترشادي للمعرفة الصحية والنظامية</p>
+    <p class="disc-lead">قبل البدء، نود التنويه:</p>
+    <p>سَنَد اجتهاد شخصي غير تابع لأي جهة حكومية، ومحتواه استرشادي وتثقيفي، ولا يغني عن الرجوع إلى النصوص الرسمية والمختصين.</p>
+    <p>يمكنك قراءة التنويه وإخلاء المسؤولية كاملاً من صفحة «عن سند».</p>
+    <button type="button" id="disc-about" class="link-btn">الذهاب إلى «عن سند»</button>
+    <label class="disc-ack"><input type="checkbox" id="disc-ok"><span>فهمت طبيعة التطبيق واستخدامه الاسترشادي.</span></label>
+  </div>
+  <div class="tour-nav"><span></span><button type="button" id="disc-go" class="primary">متابعة</button></div>
 </dialog>
 
 <!-- الجولة التعريفية -->

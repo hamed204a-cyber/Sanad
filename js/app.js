@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.24";
+const APP_VERSION = "1.10.25";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -166,7 +166,7 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-home]"))
 // الأيقونة الأخيرة تأخذ العرض كاملاً إذا كان عدد الأيقونات الظاهرة فردياً
 // مفاتيح «خطاباتي» في الإعدادات (تعمل قبل فتح «خطاباتي» أول مرة)
 [["#ltr-show-title", "sanad-ltr-title"], ["#ltr-auto", "sanad-ltr-auto"]].forEach(([id, k]) => { const c = $(id); if (!c) return; c.checked = localStorage.getItem(k) === "1"; c.addEventListener("change", () => localStorage.setItem(k, c.checked ? "1" : "0")); });
-const ST_ICO = [["المظهر", "palette"], ["خطاباتي", "mail"], ["أيقونات", "grid"], ["أدوات", "settings"], ["شارك", "share"], ["قفل", "lock"], ["الصياغة", "sparkles"], ["بيانات المفتش", "user"], ["نموذج المذكرة", "image"], ["خط التطبيق", "pen"], ["بدون إنترنت", "wifi"], ["النسخ الاحتياطي", "archive"], ["تثبيت", "download"], ["راسلنا", "chat"]];
+const ST_ICO = [["المظهر", "palette"], ["خطاباتي", "mail"], ["أيقونات", "grid"], ["أدوات", "settings"], ["شارك", "share"], ["قفل", "lock"], ["الصياغة", "sparkles"], ["بيانات المفتش", "user"], ["نموذج المذكرة", "image"], ["خط التطبيق", "pen"], ["بدون إنترنت", "wifi"], ["النسخ الاحتياطي", "archive"], ["تثبيت", "download"], ["عن سند", "info"], ["راسلنا", "chat"]];
 // بطاقات الإعدادات: أيقونة صغيرة قبل العنوان، وعنوان البطاقة يفتح محتواها منسدلاً، وترجع مطوية عند الخروج من الإعدادات
 document.querySelectorAll("#view-settings > .card").forEach((c) => {
   const h = c.querySelector(":scope > h3"); if (!h) return;
@@ -2889,7 +2889,7 @@ $("#inst-later").addEventListener("click", () => $("#inst").close());
 $("#inst").addEventListener("close", () => { if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 300); });
 window.addEventListener("beforeinstallprompt", () => { if ($("#inst").open && $("#inst [data-os='android']").classList.contains("on")) setTimeout(() => instSteps("android"), 0); });
 if (FROM_QR && !isStandalone()) setTimeout(openInst, 900);
-else if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 900);
+else if (!LS.get("sanad-tour", 0) && LS.get("sanad-disc-ack", 0)) setTimeout(openTour, 900);
 
 /* ---------------- الاستشهاد والنسخ ---------------- */
 function citation(label, text) { return `استناداً إلى ${label}، والتي تنص على: «${text.replace(/\s+/g, " ").trim()}».`; }
@@ -2975,7 +2975,7 @@ function lockOpen(mode) {
   $("#lk-pane").hidden = false; $("#lk-form").hidden = true;
   lockDots(); $("#lock").hidden = false; document.documentElement.classList.add("locked");
 }
-function lockClose() { $("#lk-form").hidden = true; $("#lk-pane").hidden = false; $("#lock").hidden = true; document.documentElement.classList.remove("locked"); LOCK.mode = ""; }
+function lockClose() { $("#lk-form").hidden = true; $("#lk-pane").hidden = false; $("#lock").hidden = true; document.documentElement.classList.remove("locked"); LOCK.mode = ""; if (discWait) discMaybe(); }
 function lockDots(err) {
   $("#lock-dots").querySelectorAll("i").forEach((d, i) => d.classList.toggle("on", i < LOCK.buf.length));
   if (err) { const el = $("#lock-dots"); el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake"); navigator.vibrate?.(120); }
@@ -3688,6 +3688,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.25": [
+    ["ℹ️", "«عن سند» والتنويه عند الدخول", "في الإعدادات بطاقة «عن سند» فيها التنويه وإخلاء المسؤولية كاملاً. وعند كل دخول تظهر نافذة تنويه قصيرة، وتختفي نهائياً بعد تأشير «فهمت طبيعة التطبيق واستخدامه الاسترشادي»."],
+  ],
   "1.10.24": [
     ["🧩", "نشّط معلوماتك في أي مكان", "إذا نقلتها من أول الرئيسية تصير بحجم البلاطات الأخرى ورمزها بحجمها، وتمتد البلاطة التي تحل أولاً مكانها."],
   ],
@@ -4165,11 +4168,24 @@ function whatsNew(force) {
   if (!list || (!force && (!seen || seen === APP_VERSION))) return;
   $("#wn-body").innerHTML = `<div class="tour-ic"><span class="tour-emo">✨</span></div><h3>الجديد في الإصدار ${APP_VERSION}</h3>
     <ul class="wn-list">${list.map(([i, t, p]) => `<li><span>${i}</span><div><b>${esc(t)}</b>${p ? `<small>${esc(p)}</small>` : ""}</div></li>`).join("")}</ul>`;
-  setTimeout(() => { if (!$("#tour").open && !document.documentElement.classList.contains("locked")) $("#whatsnew").showModal(); }, 700);
+  setTimeout(() => { if (!$("#tour").open && !$("#disc").open && !document.documentElement.classList.contains("locked")) $("#whatsnew").showModal(); }, 700);
 }
 $("#wn-ok").addEventListener("click", () => $("#whatsnew").close());
 // المستخدم الجديد يرى الجولة التعريفية بدل «ما الجديد»
 if (!LS.get("sanad-tour", 0)) LS.set("sanad-seen-ver", APP_VERSION); else whatsNew();
+/* ---------------- تنويه وإخلاء مسؤولية: يظهر عند كل دخول حتى يُؤشَّر على «فهمت طبيعة التطبيق» ---------------- */
+let discWait = false, discNav = false;
+function discMaybe() {
+  if (LS.get("sanad-disc-ack", 0) || $("#disc").open) return;
+  if (document.documentElement.classList.contains("locked")) { discWait = true; return; }
+  discWait = false; $("#disc").showModal(); $("#disc-go").focus();
+}
+$("#disc-ok").checked = !!LS.get("sanad-disc-ack", 0);
+$("#disc-ok").addEventListener("change", (e) => LS.set("sanad-disc-ack", e.target.checked ? 1 : 0));
+$("#disc-go").addEventListener("click", () => $("#disc").close());
+$("#disc-about").addEventListener("click", () => { discNav = true; $("#disc").close(); show("settings"); const c = $("#about"); c.classList.add("st-open"); c.querySelector(":scope > .st-h").setAttribute("aria-expanded", "true"); setTimeout(() => c.scrollIntoView({ block: "start", behavior: "smooth" }), 80); });
+$("#disc").addEventListener("close", () => { if (!discNav && !LS.get("sanad-tour", 0)) setTimeout(openTour, 300); discNav = false; });
+setTimeout(discMaybe, 500);
 $("#quiz-tile-sub").textContent = `${QUIZ.length} واقعة من جولات التفتيش · مستويات`;
 
 /* ---------------- تصوير المخالفة في أي وقت: الصور تُحفظ على الجهاز وتُرفق بالمذكرة التالية ---------------- */
