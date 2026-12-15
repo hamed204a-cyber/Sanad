@@ -2621,3 +2621,10 @@ html.glass .qs-in #qs-input { padding-inline-start: 4px; }
 #tr-body { overflow: hidden; }
 /* 1.10.16: في الزجاجي --card شفاف، فكان شريط البحث الملتصق يُظهر البطاقات تحته؛ صار بلون الخلفية الصلب */
 html.glass .lib-sqw { background: #0f2120 !important; }
+/* معاينة الأصل في الشاشات الضيقة أو مع خط أكبر: العنوان يُختصر بنقاط، وشريط الأزرار يتمرر أفقياً بدل أن يدفع النافذة خارج الشاشة */
+#pv { width: 100vw; max-width: 100vw; overflow: hidden; }
+#pv .qz-top { min-width: 0; }
+#pv .qz-top > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-bar { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pv-bar::-webkit-scrollbar { display: none; }
+.pv-bar > * { flex: none; }
