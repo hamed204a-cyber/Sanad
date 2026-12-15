@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.20";
+const APP_VERSION = "1.10.21";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -42,6 +42,8 @@ function dlgSync() {
   };
   addEventListener("popstate", () => {
     if (DLG.ignore) { DLG.ignore--; return; }
+    // الرجوع في وضع ترتيب الأيقونات يُنهيه ويحفظ الترتيب
+    if (TA.pushed) { TA.pushed = false; tilesArrange(false, true); return; }
     // لا نافذة مفتوحة: الرجوع من أي صفحة يعيد للرئيسية، ومن الرئيسية يخرج كالمعتاد
     if (!DLG.depth) { if (VW.pushed) { VW.pushed = false; show("search", true); } return; }
     DLG.depth--;
@@ -188,12 +190,16 @@ function tilesOrder() {
 }
 const TILE_DEF = [...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id);
 tilesOrder();
-const TA = { on: false, pick: null };
-function tilesArrange(on) {
+const TA = { on: false, pick: null, pushed: false };
+function tilesArrange(on, fromBack) {
+  if (TA.on && !on) toast("تم حفظ ترتيب الأيقونات");
+  // خطوة في السجل: سحب الرجوع في الجوال يُنهي الترتيب بدل الخروج من الصفحة
+  if (on && !TA.on && !TA.pushed) { try { history.pushState({ sanadArr: 1 }, ""); TA.pushed = true; } catch {} }
+  if (!on && TA.pushed && !fromBack) { TA.pushed = false; DLG.ignore++; try { history.back(); } catch { DLG.ignore--; } }
   TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
   const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
   const bar = document.querySelector(".tile-arr-bar");
-  bar.innerHTML = on ? `<span class="ta-hint">اسحب الأيقونة إلى مكانها الجديد، أو اضغط أيقونتين لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
+  bar.innerHTML = on ? `<span class="ta-hint">اضغط على الأيقونة لحظة ثم اسحبها إلى مكانها، أو اضغط أيقونتين لتبديل موضعيهما. والتمرير يعمل كالمعتاد، وللخروج اسحب للرجوع أو اضغط خارج الأيقونات.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
     : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب الأيقونات</button>`;
   if (on) bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
@@ -212,7 +218,7 @@ document.querySelector(".home-tiles").addEventListener("click", (e) => {
 }, true);
 document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   if (e.target.closest("#tile-arr")) return tilesArrange(true);
-  if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب الأيقونات"); }
+  if (e.target.closest("#ta-done")) return tilesArrange(false);
   if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); TA.pick?.classList.remove("ta-pick"); TA.pick = null; const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت الأيقونات إلى ترتيبها الأصلي"); }
 });
 // كما في الجوال: ضغطة مطوّلة على أيقونة تُدخل وضع الترتيب فتهتز الأيقونات، ثم تُسحب الأيقونة إلى مكانها
@@ -226,9 +232,9 @@ document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   box.addEventListener("contextmenu", (e) => { if (e.target.closest(".tile")) e.preventDefault(); });
   box.addEventListener("pointerdown", (e) => {
     const t = e.target.closest(".tile"); if (!t || (e.pointerType === "mouse" && e.button)) return;
-    if (TA.on) return begin(t, e);
+    // السحب يبدأ بعد ضغطة قصيرة ثابتة فقط؛ تحريك الإصبع قبلها تمرير عادي للصفحة
     clearTimeout(hold?.tm);
-    hold = { x: e.clientX, y: e.clientY, tm: setTimeout(() => { hold = null; tilesArrange(true); navigator.vibrate?.(25); TA.eat = true; begin(t, e); }, 480) };
+    hold = { x: e.clientX, y: e.clientY, tm: setTimeout(() => { hold = null; if (!TA.on) tilesArrange(true); navigator.vibrate?.(25); TA.eat = true; begin(t, e); t.classList.add("ta-grab"); }, TA.on ? 280 : 480) };
   });
   document.addEventListener("pointermove", (e) => {
     if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) { clearTimeout(hold.tm); hold = null; }
@@ -240,12 +246,14 @@ document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
     place(e);
   });
   const end = () => { clearTimeout(hold?.tm); hold = null; if (!drag) return;
-    const d = drag; drag = null; if (!d.moved) return;
+    const d = drag; drag = null; d.el.classList.remove("ta-grab"); if (!d.moved) return;
     d.el.classList.remove("ta-drag"); d.el.style.transform = ""; tilesSave(); tilesFix();
     d.el.classList.add("ta-swapped"); setTimeout(() => d.el.classList.remove("ta-swapped"), 500); setTimeout(() => { TA.eat = false; }, 350); };
   document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
   // أثناء السحب لا تتمرر الصفحة
-  document.addEventListener("touchmove", (e) => { if (drag?.moved || (drag && TA.on)) { if (e.cancelable) e.preventDefault(); } }, { passive: false });
+  document.addEventListener("touchmove", (e) => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+  // الضغط في أي مكان خارج الأيقونات وشريطها يُنهي الترتيب ويحفظه
+  document.addEventListener("click", (e) => { if (TA.on && !e.target.closest(".home-tiles, .tile-arr-bar")) tilesArrange(false); }, true);
 }
 // إظهار الأيقونات وإخفاؤها من الإعدادات (المخفية بيد المستخدم تأخذ .tile-off، و hidden تبقى لما يخفيه التطبيق نفسه مثل الكاميرا)
 const TILE_OFF = "sanad-tile-off";
@@ -3660,6 +3668,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.21": [
+    ["🔄", "ترتيب الأيقونات أسهل", "في وضع الترتيب صار التمرير للأعلى والأسفل يعمل دون أن تتحرك الأيقونات، والأيقونة لا تتحرك إلا بعد الضغط عليها لحظة ثم سحبها. وللخروج: اسحب للرجوع في الجوال، أو اضغط في أي مكان خارج الأيقونات، ويُحفظ الترتيب."],
+  ],
   "1.10.20": [
     ["🎯", "ثلاثة مشاهد تدريب جديدة للتعقيم", "منطقة التعبئة وجهاز التعقيم، ومخزن المعقمات، ومنطقة إزالة التلوث: سجل التحميل، وملصقات العبوات، وشريط المؤشر على الحاويات الصلبة، والتجفيف، ومسافات الأرفف، وقوارير المؤشر البيولوجي، وغيرها، وكلها بمراجع من معايير وزارة الصحة للتعقيم المركزي 2025."],
   ],
