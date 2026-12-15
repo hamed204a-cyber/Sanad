@@ -2041,9 +2041,15 @@ async function pvRender() {
     cv.style.width = Math.floor(vp.width / dpr) + "px"; cv.style.height = Math.floor(vp.height / dpr) + "px";
     await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
     $("#pv-msg").textContent = ""; $("#pv-msg").classList.remove("pv-find");
-    body.scrollTop = 0;
     const hl = $("#pv-hl"); hl.innerHTML = "";
-    const rs = PV.find ? await pvFind(PV.pg, PV.find).catch(() => null) : null;
+    const an = PV.anchor; PV.anchor = null;
+    // النقرة على الصفحة تكبّرها: نُبقي النقطة المنقورة في وسط الشاشة
+    if (an) {
+      const m = document.createElement("i"); m.className = "pv-mark";
+      m.style.left = an.x * cv.clientWidth + "px"; m.style.top = an.y * cv.clientHeight + "px";
+      cv.parentElement.appendChild(m); m.scrollIntoView({ block: "center", inline: "center" }); m.remove();
+    } else body.scrollTop = 0;
+    const rs = PV.find && !an ? await pvFind(PV.pg, PV.find).catch(() => null) : null;
     if (rs) {
       const [ta, tb, tc, td, te, tf] = vp.transform, pt = (x, y) => [(ta * x + tc * y + te) / dpr, (tb * x + td * y + tf) / dpr];
       hl.innerHTML = rs.map((r) => { const [x1, y1] = pt(r[0], r[1]), [x2, y2] = pt(r[2], r[3]);
@@ -2078,6 +2084,14 @@ async function pvOpen(local, ext, pg, title, find) {
   } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال). افتح ملف الجهة من الزر أعلاه."; }
 }
 $("#pv-close").addEventListener("click", () => $("#pv").close());
+// نقرة على الصفحة: تكبير ضعفين عند موضع النقرة، ونقرة أخرى ترجع للحجم العادي
+$("#pv-cv").addEventListener("click", (e) => {
+  if (!PV.pdf || PV.busy) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  PV.anchor = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  PV.zoom = PV.zoom >= 2 ? 1 : 2;
+  pvRender();
+});
 $("#pv-bar").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-pv]"); if (!b) return;
   const k = b.dataset.pv;
