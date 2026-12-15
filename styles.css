@@ -2648,3 +2648,8 @@ html.glass #chk .chk-sqw, html.glass .ask-head { background: #10302d !important;
 .home-tiles.arranging .tile.ta-grab { animation: none; transform: scale(1.06); }
 .home-tiles.arranging .tile.ta-drag { animation: none !important; z-index: 5; position: relative; cursor: grabbing; box-shadow: 0 14px 30px rgba(0,0,0,.28) !important; opacity: .95; transition: none !important; }
 .pv-msg.pv-find { opacity: 1 !important; color: #3b2f00 !important; background: #fff3c4 !important; border: 1px solid #e9c45a; border-radius: 10px; padding: 8px 12px !important; margin: 0 4px 10px !important; font-size: .9rem; line-height: 1.7; text-align: start; }
+
+/* خانة البحث في أماكن التدريب */
+.tr-sq { margin: 0 0 8px; }
+.tr-sq .lib-q { width: 100%; box-sizing: border-box; }
+.tr-pick[hidden] { display: none !important; }
