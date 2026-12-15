@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.22";
+const APP_VERSION = "1.10.23";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -177,8 +177,10 @@ document.querySelectorAll("#view-settings > .card").forEach((c) => {
   h.addEventListener("click", tg);
   h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tg(); } });
 });
-function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile:not(.tile-quiz)")].filter((x) => !x.hidden && !x.classList.contains("tile-off"));
-  t.forEach((x) => x.classList.remove("tile-wide")); if (t.length % 2) t[t.length - 1].classList.add("tile-wide"); }
+// العريضة: البلاطة الأولى دائماً (تتبع الترتيب: أي بلاطة توضع أولاً تمتد)، والباقي يُزدوج، والأخيرة تمتد إن بقيت وحدها
+function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile")].filter((x) => !x.hidden && !x.classList.contains("tile-off"));
+  t.forEach((x) => x.classList.remove("tile-wide")); if (!t.length) return;
+  t[0].classList.add("tile-wide"); const rest = t.slice(1); if (rest.length % 2) rest[rest.length - 1].classList.add("tile-wide"); }
 // ترتيب الأيقونات بيد المستخدم: وضع ترتيب، تضغط أيقونة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
 const TILE_KEY = "sanad-tile-order";
 function tilesOrder() {
@@ -2084,8 +2086,12 @@ async function pvOpen(local, ext, pg, title, find) {
   } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال). افتح ملف الجهة من الزر أعلاه."; }
 }
 $("#pv-close").addEventListener("click", () => $("#pv").close());
-// نقرة على الصفحة: تكبير ضعفين عند موضع النقرة، ونقرة أخرى ترجع للحجم العادي
+// النقر المزدوج (نقرتان متتاليتان قريبتان) يكبّر ضعفين عند موضع النقرة، ونقرتان أخريان ترجعان للحجم العادي
+let pvTap = { t: 0, x: 0, y: 0 };
 $("#pv-cv").addEventListener("click", (e) => {
+  const now = Date.now(), near = Math.hypot(e.clientX - pvTap.x, e.clientY - pvTap.y) <= 30;
+  if (now - pvTap.t > 350 || !near) { pvTap = { t: now, x: e.clientX, y: e.clientY }; return; }
+  pvTap.t = 0;
   if (!PV.pdf || PV.busy) return;
   const r = e.currentTarget.getBoundingClientRect();
   PV.anchor = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
@@ -3682,6 +3688,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.23": [
+    ["🔍", "تكبير الأصل بالنقر المزدوج", "في العارض الداخلي للأصل: نقرتان متتاليتان تكبّران الصفحة ضعفين عند موضع النقرة، ونقرتان أخريان ترجعانها."],
+    ["🔢", "أرقام المكتبة في الترويسة", "عدد المواد والمرفقات والأنظمة صار سطراً صغيراً تحت «الكل في واحد.. استرشادي»، ولم يعد فوق البلاطات."],
+    ["🧩", "البلاطة الأولى عريضة", "البلاطة الأولى في الرئيسية تمتد على كامل العرض، فإن نقلت أي بلاطة إلى أولها امتدت، وبقية البلاطات تُرتب في صفين."],
+  ],
   "1.10.22": [
     ["🔎", "البحث في وضع التدريب", "خانة بحث أعلى أماكن التدريب: اكتب اسم المكان أو المخالفة (مثل: أوتوكلاف، مؤشر بيولوجي، نفايات) فتظهر الأماكن التي في مشاهدها ما تبحث عنه."],
     ["📂", "«كيف تجمع النقاط؟» منسدلة", "صندوق شرح النقاط في وضع التدريب صار مطوياً، ويُفتح بالضغط عليه."],

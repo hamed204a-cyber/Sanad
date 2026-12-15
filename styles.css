@@ -982,7 +982,7 @@ html, body { overflow-x: clip; }
 #art-dialog .art-acts { flex: none; }
 .art-zoom .art-x { font-size: 1.5rem; line-height: 1; padding: 0 10px; font-weight: 400; background: var(--bg); }
 /* البلاطات: «نشّط معلوماتك» عريضة بصورة، وتحتها «قائمة الزيارة» و«حقيبة المفتش» */
-.tile-quiz { grid-column: 1 / -1; position: relative; min-height: 104px; padding-inline-end: 110px; justify-content: center; overflow: hidden; }
+.tile-quiz { position: relative; min-height: 104px; justify-content: center; overflow: hidden; }
 .tile-quiz .tile-art { position: absolute; inset-inline-end: 10px; top: 50%; width: 92px; height: 92px; transform: translateY(-50%); color: #fff; opacity: .95; }
 .tile-quiz b { font-size: 1.2rem; }
 .tile-kit { background: linear-gradient(135deg, #5b4b9a, #7f6cc4); }
@@ -1958,6 +1958,13 @@ html.night #qs-input::-webkit-search-cancel-button, html.night #qs-scope-find::-
 html.night .pv-body { background: #1b1f22; }
 #pv-cv { display: block; margin: 0 auto; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.15); cursor: zoom-in; }
 .pv-mark { position: absolute; width: 1px; height: 1px; pointer-events: none; }
+#pv-cv { touch-action: manipulation; }
+/* أرقام المكتبة سطر صغير تحت «الكل في واحد» في الترويسة */
+.brand > div { min-width: 0; }
+.brand .hdr-stats { display: block; font-size: .7rem; line-height: 1.5; opacity: .92; white-space: nowrap; }
+.topbar .net { flex: 0 0 auto; }
+.brand .hdr-stats b { font-weight: 800; color: var(--brand); }
+html.glass .brand .hdr-stats b { color: #99f6e4; }
 .pv-msg { text-align: center; font-size: .9rem; opacity: .8; margin: 20px 0; }
 .pv-msg:empty { display: none; }
 
