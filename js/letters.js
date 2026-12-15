@@ -4,6 +4,7 @@ import { arabicRatio, looksGarbled } from "./extract.js";
 
 let C = null; // أدوات التطبيق: toast, esc, ico, download, askConfirm, IN_CLAUDE, onBackup, findArts
 const $ = (s, r = document) => r.querySelector(s);
+const ALL = "\u0000"; // M.folder: "" = لا تظهر الخطابات حتى يُختار مجلد (طلب المستخدم)، وALL = كل الخطابات
 const M = { list: [], tpls: [], cur: null, view: "list", folder: "", q: "", fonts: [], learn: {}, range: null, saveT: 0, ready: false, review: null, head: null };
 const UNCAT = "دون تصنيف", CIRC = "التعاميم", OLD_UNCAT = "بدون تصنيف";
 
@@ -378,24 +379,23 @@ function drawList() {
   const ws = words(M.q), ic = C.ico;
   const cnt = new Map(); M.list.forEach((l) => cnt.set(l.folder || UNCAT, (cnt.get(l.folder || UNCAT) || 0) + 1));
   const fl = [...cnt.keys()].sort((a, b) => (a === UNCAT) - (b === UNCAT) || (b === CIRC) - (a === CIRC) || cnt.get(b) - cnt.get(a) || a.localeCompare(b, "ar"));
-  if (M.folder && !cnt.has(M.folder)) M.folder = "";
-  const hits = M.list.filter((l) => (!M.folder || (l.folder || UNCAT) === M.folder) && (!ws.length || ws.every((w) => norm(`${l.title} ${l.folder} ${l.plain}`).includes(w))));
+  if (M.folder && M.folder !== ALL && !cnt.has(M.folder)) M.folder = "";
+  const one = M.folder && M.folder !== ALL, shown = !!M.folder || ws.length > 0;
+  const hits = M.list.filter((l) => (!one || (l.folder || UNCAT) === M.folder) && (!ws.length || ws.every((w) => norm(`${l.title} ${l.folder} ${l.plain}`).includes(w))));
   const nT = BUILTIN.length + M.tpls.length;
   $("#ml-body").innerHTML = `
     <div class="ml-new">
       <button type="button" class="ml-act" id="ml-blank"><span class="ml-act-ic">${ic("pen")}</span><b>خطاب جديد</b><small>بالجهة والتحية والختام جاهزة</small></button>
       <button type="button" class="ml-act" id="ml-tpl"><span class="ml-act-ic">${ic("doc")}</span><b>من نموذج</b><small>${nW(nT, ["نموذج واحد", "نموذجان", "نماذج", "نموذجاً"])} بخانات تُعبّأ</small></button>
-      <details class="ml-more-acts"><summary>${ic("plus")}<span>المزيد: نموذج الجهة، وتصوير خطاب، ورفع ملفات</span></summary><div class="ml-new">
       <button type="button" class="ml-act" id="ml-head"><span class="ml-act-ic">${ic("image")}</span><b>نموذج الجهة</b><small>${M.head?.src ? "مُفعّل: خلفية كل خطاباتك" : "صورة ورقة الجهة خلفيةً لخطاباتك"}</small></button>
       <label class="ml-act"><input type="file" id="ml-cam" accept="image/*" capture="environment" hidden><span class="ml-act-ic">${ic("camera")}</span><b>تصوير خطاب</b><small>قراءة النص وتجهيزه للتعديل</small></label>
       <label class="ml-act ml-act-wide"><input type="file" id="ml-file" accept=".pdf,.docx,.txt,image/*,application/pdf" multiple hidden><span class="ml-act-ic">${ic("upload")}</span><b>رفع ملفات</b><small>PDF أو Word أو صور، ملف أو أكثر</small></label>
-      </div></details>
     </div>
     <div id="ml-prog" class="ml-prog" hidden></div>
     ${M.list.length ? `<input type="search" id="ml-q" class="chk-q ml-q" placeholder="البحث في الخطابات بالعنوان أو بأي كلمة…" value="${escH(M.q)}" autocomplete="off">
-    <button type="button" class="ml-fdrop" id="ml-fdrop" aria-haspopup="listbox">${ic(M.folder ? (M.folder === CIRC ? "megaphone" : "folder") : "mail")}<b>${escH(M.folder || "كل الخطابات")}</b><small>${M.folder ? cnt.get(M.folder) : M.list.length}</small><i>▾</i></button>
-    ${M.folder && M.folder !== UNCAT ? `<div class="ml-fbar"><span></span><button type="button" id="ml-ren" class="link-btn">تغيير اسم المجلد</button></div>` : ""}
-    <div class="ml-list">${hits.map((l) => `<div class="ml-card" data-id="${l.id}"><button type="button" class="ml-card-main"><span class="ml-card-ic">${ic("mail")}</span><span class="ml-card-t"><b>${escH(l.title || "خطاب دون عنوان")}</b><small>${ic("folder")}<span>${escH(l.folder || UNCAT)}</span><span class="ml-dot">·</span><span>${fmtDate(l.updated)}</span></small><span class="ml-snip">${snippet(l, ws)}</span></span></button><button type="button" class="ml-kebab" data-more="${l.id}" aria-label="خيارات الخطاب">${KEBAB}</button></div>`).join("") || `<p class="hint">لا توجد خطابات تطابق هذه الكلمات${M.folder ? " في هذا المجلد" : ""}.</p>`}</div>
+    <button type="button" class="ml-fdrop" id="ml-fdrop" aria-haspopup="listbox">${ic(one ? (M.folder === CIRC ? "megaphone" : "folder") : M.folder ? "mail" : "folder")}<b>${escH(one ? M.folder : M.folder ? "كل الخطابات" : "اختر مجلداً لعرض خطاباته")}</b><small>${one ? cnt.get(M.folder) : M.list.length}</small><i>▾</i></button>
+    ${one && M.folder !== UNCAT ? `<div class="ml-fbar"><span></span><button type="button" id="ml-ren" class="link-btn">تغيير اسم المجلد</button></div>` : ""}
+    ${shown ? `<div class="ml-list">${hits.map((l) => `<div class="ml-card" data-id="${l.id}"><button type="button" class="ml-card-main"><span class="ml-card-ic">${ic("mail")}</span><span class="ml-card-t"><b>${escH(l.title || "خطاب دون عنوان")}</b><small>${ic("folder")}<span>${escH(l.folder || UNCAT)}</span><span class="ml-dot">·</span><span>${fmtDate(l.updated)}</span></small><span class="ml-snip">${snippet(l, ws)}</span></span></button><button type="button" class="ml-kebab" data-more="${l.id}" aria-label="خيارات الخطاب">${KEBAB}</button></div>`).join("") || `<p class="hint">لا توجد خطابات تطابق هذه الكلمات${one ? " في هذا المجلد" : ""}.</p>`}</div>` : `<p class="hint small ml-pick">الخطابات مخفية؛ اختر مجلداً من القائمة أعلاه لعرض خطاباته، أو ابحث بكلمة.</p>`}
     <p class="hint small ml-note">${ic("lock")} الخطابات محفوظة في هذا الجهاز فقط، وتُضمَّن في <button type="button" class="link-btn" id="ml-bk">النسخة الاحتياطية</button> للتطبيق. ولحذف خطاب أو إنشاء مسودة منه أو حفظه كنموذج اضغط زر الخيارات ⋮ بجانبه.</p>`
     : `<div class="ml-empty">${ic("mail")}<b>لا توجد خطابات محفوظة بعد</b><p>ابدأ خطاباً جديداً أو من نموذج جاهز، أو صوّر خطاباً ورقياً، أو ارفع ملف PDF أو Word ليصبح قابلاً للتعديل. ويُحفظ كل خطاب في مجلد الجهة المرسل إليها.</p></div>`}`;
   if (M.q) { const q = $("#ml-q"); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
@@ -595,7 +595,7 @@ async function importFiles(files) {
     }
     prog("");
     if (made.length === 1) return openEditor(made[0]);
-    M.folder = ""; M.q = ""; drawList(); if (made.length) C.toast(`حُفظت ${made.length} خطابات مصوّرة.`); return;
+    M.folder = ALL; M.q = ""; drawList(); if (made.length) C.toast(`حُفظت ${made.length} خطابات مصوّرة.`); return;
   }
   const made = [];
   for (let gi = 0; gi < groups.length; gi++) {
@@ -653,7 +653,7 @@ async function saveReview() {
     l.folder = f; await save(l); n++;
   }
   await db.setMeta("ltrLearn", M.learn);
-  M.folder = ""; M.q = ""; drawList();
+  M.folder = ALL; M.q = ""; drawList();
   C.toast(n ? `حُفظ ${nW(n, ["خطاب واحد", "خطابان", "خطابات", "خطاباً"])}.` : "لم يُحفظ أي خطاب.", 3500);
 }
 
@@ -1589,8 +1589,8 @@ function bind() {
     if (t.closest("#ml-fdrop")) {
       const cnt = new Map(); M.list.forEach((l) => cnt.set(l.folder || UNCAT, (cnt.get(l.folder || UNCAT) || 0) + 1));
       const fl = [...cnt.keys()].sort((a, b) => (a === UNCAT) - (b === UNCAT) || (b === CIRC) - (a === CIRC) || cnt.get(b) - cnt.get(a) || a.localeCompare(b, "ar"));
-      const v = await sheet("عرض الخطابات", [{ v: "\u0000", t: `كل الخطابات (${M.list.length})`, ic: "mail", on: !M.folder }, ...fl.map((f) => ({ v: f, t: `${f} (${cnt.get(f)})`, ic: f === CIRC ? "megaphone" : "folder", on: f === M.folder }))]);
-      if (v == null) return; M.folder = v === "\u0000" ? "" : v; return drawList();
+      const v = await sheet("عرض الخطابات", [{ v: "\u0000", t: `كل الخطابات (${M.list.length})`, ic: "mail", on: M.folder === ALL }, ...fl.map((f) => ({ v: f, t: `${f} (${cnt.get(f)})`, ic: f === CIRC ? "megaphone" : "folder", on: f === M.folder }))]);
+      if (v == null) return; M.folder = v; return drawList();
     }
     const km = t.closest("[data-more]"); if (km) { const l = M.list.find((x) => x.id === km.dataset.more); if (l) letterMenu(l); return; }
     const tm = t.closest("[data-tmore]");
@@ -1651,5 +1651,5 @@ export async function openLetters(ctx) {
   if (!C) { C = ctx; bind(); }
   await loadAll();
   $("#ml").showModal();
-  if (M.cur) openEditor(M.cur); else drawList();
+  if (M.cur) openEditor(M.cur); else { M.folder = ""; M.q = ""; drawList(); }
 }
