@@ -2591,3 +2591,10 @@ html.glass .qs-in .qs-mic { position: static !important; transform: none !import
   color: #5eead4 !important; box-shadow: none !important; filter: drop-shadow(0 0 4px rgba(94,234,212,.6)); }
 html.glass .qs-in .qs-mic svg { width: 22px; height: 22px; }
 html.glass .qs-in .qs-mic.on { color: #f87171 !important; filter: drop-shadow(0 0 6px rgba(248,113,113,.8)); animation: none; }
+/* زر الفلتر في خانة البحث: يظهر في المظهر الزجاجي فقط */
+.qs-in .qs-filter { display: none; }
+html.glass .qs-in .qs-filter { display: grid; place-items: center; flex: none; position: relative; width: 36px; height: 34px; min-height: 0; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; color: #cbd5d4; border-radius: 10px; }
+html.glass .qs-in .qs-filter.on { color: #5eead4; filter: drop-shadow(0 0 4px rgba(94,234,212,.7)); }
+html.glass .qs-in .qs-filter.on::after { content: ""; position: absolute; top: 4px; inset-inline-end: 4px; width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
+html.glass .qs-hero .qs-scope-panel { background: #10302d; border-color: rgba(94,234,212,.25); }
+html.glass .qs-hero .qs-go { background: linear-gradient(135deg, #2dd4bf, #0f766e) !important; color: #fff !important; border: 1px solid rgba(153,246,228,.5) !important; box-shadow: 0 0 16px rgba(45,212,191,.35) !important; }
