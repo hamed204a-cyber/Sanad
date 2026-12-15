@@ -2441,3 +2441,8 @@ dialog .ask-head { top: var(--qzh, 0px); }
 .crop-box i[data-h="sw"] { bottom: -3px; left: -3px; border-width: 0 0 5px 5px; cursor: nesw-resize; }
 .crop-box i[data-h="se"] { bottom: -3px; right: -3px; border-width: 0 5px 5px 0; cursor: nwse-resize; }
 .ml-crop .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* المعاينة: العنوان الطويل كان يوسّع النافذة أكبر من الشاشة فتنقص الصفحة والأزرار؛ صار يُختصر بنقاط */
+#mlv .qz-top > #mlv-title { flex: 1; min-width: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#mlv .qz-top > span:empty { display: none; }
+.mlv[open] { width: 100vw; max-width: 100vw; overflow-x: hidden; }
+.mlv-scroll { min-width: 0; }

@@ -20,12 +20,13 @@ const FONTS = [
 const SIZES = [12, 14, 16, 18, 20, 22, 24, 28];
 const DEF_FONT = FONTS[0][0], DEF_SIZE = 16, FIX_SIZE = 18;
 // هوامش الصفحة يميناً ويساراً بالسنتيمتر (عرض A4 = 21 سم)
-const DEF_MGN = 1.7, MGN_MIN = 0.5, MGN_MAX = 5;
+const DEF_MGN = 3, DEF_SH = 1.5, MGN_MIN = 0.5, MGN_MAX = 5; // الافتراضي بطلب المستخدم: الهامشان 3 سم، والبداية منزلة 1.5 سم
+const shOf = (l) => l.sh ?? DEF_SH;
 const mgn = (l) => ({ r: l.mr ?? DEF_MGN, l: l.ml ?? DEF_MGN });
-const mgnVars = (l) => { const m = mgn(l); return `--ml-mr:${m.r};--ml-ml:${m.l};--ml-sh:${l.sh || 0}`; };
+const mgnVars = (l) => { const m = mgn(l); return `--ml-mr:${m.r};--ml-ml:${m.l};--ml-sh:${shOf(l)}`; };
 // موضع بداية الخطاب: إزاحة بالسنتيمتر (موجبة تنزل النص، سالبة ترفعه) عن الحد العلوي الافتراضي
 const SH_MIN = -4, SH_MAX = 10, SH_STEP = 0.5;
-const topCm = (l, hf) => Math.max(0.3, (hf ? hf.top : 42 / 28.35) + (l.sh || 0));
+const topCm = (l, hf) => Math.max(0.3, (hf ? hf.top : 42 / 28.35) + shOf(l));
 const allFonts = () => [...FONTS, ...M.fonts.map((f) => [`'${f.fam}', Majalla, serif`, f.name])];
 
 // نموذج الجهة العام: صورة ورقة الجهة تكون خلفية كل الخطابات (ما لم يكن للخطاب رأس خاص، أو بدونه)
@@ -273,7 +274,7 @@ async function remove(l) {
 function newLetter(o = {}) {
   return { id: uid(), v: 2, title: "", folder: UNCAT, key: "", to: DEF_TO(), greet: GREETS[0], html: "<p><br></p>", close: CLOSES[0], font: DEF_FONT, size: DEF_SIZE, sigTitle: localStorage.getItem("sigTitle") || "", sigName: localStorage.getItem("author") || "", created: Date.now(), updated: Date.now(), src: "new", ...o };
 }
-const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.sh ? { sh: l.sh } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.gAl != null ? { gAl: l.gAl } : {}), ...(l.annex ? { annex: l.annex } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
+const copyOf = (l, o = {}) => newLetter({ title: l.title, folder: l.folder, key: l.key, to: { ...(l.to || DEF_TO()) }, greet: l.greet ?? "", html: l.html, close: l.close ?? "", font: l.font || DEF_FONT, size: l.size || DEF_SIZE, sigTitle: l.sigTitle || "", sigName: l.sigName || "", ...(l.lh ? { lh: l.lh } : {}), ...(l.pg != null ? { pg: l.pg } : {}), ...(l.mr != null ? { mr: l.mr, ml: l.ml } : {}), ...(l.sh != null ? { sh: l.sh } : {}), ...(l.hf ? { hf: l.hf } : {}), ...(l.gPos ? { gPos: l.gPos } : {}), ...(l.gAl != null ? { gAl: l.gAl } : {}), ...(l.annex ? { annex: l.annex } : {}), ...(l.atts?.length ? { atts: l.atts.map((a) => ({ ...a, id: uid() })) } : {}), src: "copy", ...o });
 
 /* ---------------- النماذج الجاهزة ---------------- */
 const BUILTIN = [
@@ -983,7 +984,7 @@ function pageMarks() {
 /* ---------------- هوامش الصفحة: الأيمن والأيسر بالسنتيمتر، مع خيار التساوي ---------------- */
 function marginsBox() {
   const l = M.cur, m0 = mgn(l), paper = $(".ml-paper");
-  let sh = l.sh || 0;
+  let sh = shOf(l);
   const show = (r, lf) => { paper?.style.setProperty("--ml-mr", r); paper?.style.setProperty("--ml-ml", lf); paper?.style.setProperty("--ml-sh", sh); };
   const d = document.createElement("dialog"); d.className = "confirm-dialog ml-mgn";
   d.innerHTML = `<h3>هوامش الصفحة</h3>
@@ -994,7 +995,7 @@ function marginsBox() {
     <label class="ml-mgn-eq"><input type="checkbox" id="mg-eq"> متساويان من الجهتين</label>
     <div class="row"><button class="primary" data-v="1">حفظ</button><button data-v="def">الافتراضي (${DEF_MGN} سم)</button><button data-v="0">إلغاء</button></div>`;
   const ir = d.querySelector("#mg-r"), il = d.querySelector("#mg-l"), eq = d.querySelector("#mg-eq"), so = d.querySelector("#mg-sh");
-  const shTxt = () => { so.textContent = !sh ? "الموضع الافتراضي" : `${sh > 0 ? "منزل" : "مرفوع"} ${String(Math.abs(sh)).replace(".", "٫")} سم`; };
+  const shTxt = () => { so.textContent = `${!sh ? "دون إزاحة" : `${sh > 0 ? "منزل" : "مرفوع"} ${String(Math.abs(sh)).replace(".", "٫")} سم`}${sh === DEF_SH ? " (الافتراضي)" : ""}`; };
   shTxt();
   ir.value = m0.r; il.value = m0.l; eq.checked = m0.r === m0.l;
   const val = (i) => { const v = parseFloat(String(i.value).replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace("٫", ".").replace(",", ".")); return Number.isFinite(v) ? Math.round(Math.min(MGN_MAX, Math.max(MGN_MIN, v)) * 10) / 10 : null; };
@@ -1006,9 +1007,9 @@ function marginsBox() {
     if (done) return; done = true;
     if (v === "1") {
       const r = val(ir), lf = val(il); if (r == null || lf == null) { done = false; return C.toast("أدخل رقماً للهامشين."); }
-      l.mr = r; l.ml = eq.checked ? r : lf; if (sh) l.sh = sh; else delete l.sh; C.toast(l.mr === l.ml ? `الهامشان ${l.mr} سم من الجهتين.` : `الهامش الأيمن ${l.mr} سم والأيسر ${l.ml} سم.`);
-    } else if (v === "def") { delete l.mr; delete l.ml; delete l.sh; C.toast(`أُعيدت الهوامش وموضع البداية الافتراضية (${DEF_MGN} سم).`); }
-    if (v !== "1" && v !== "def") sh = l.sh || 0;
+      l.mr = r; l.ml = eq.checked ? r : lf; l.sh = sh; C.toast(l.mr === l.ml ? `الهامشان ${l.mr} سم من الجهتين.` : `الهامش الأيمن ${l.mr} سم والأيسر ${l.ml} سم.`);
+    } else if (v === "def") { delete l.mr; delete l.ml; delete l.sh; C.toast(`أُعيدت الهوامش الافتراضية (${DEF_MGN} سم) وموضع البداية (منزل ${String(DEF_SH).replace(".", "٫")} سم).`); }
+    sh = shOf(l);
     if (v === "1" || v === "def") queueSave();
     const m = mgn(l); show(m.r, m.l); d.close(); queuePages();
   };
@@ -1323,7 +1324,7 @@ async function makePdf(l) {
     const ex = await import("../vendor/export.bundle.js");
     await document.fonts?.ready;
     const hf = hfOf(l);
-    const page = hf || l.sh ? { dataUrl: hf ? await hfSheet(hf) : blankSheet(), top: topCm(l, hf) * 28.35, bottom: hf ? hf.bot * 28.35 : 52 } : undefined;
+    const page = hf || shOf(l) ? { dataUrl: hf ? await hfSheet(hf) : blankSheet(), top: topCm(l, hf) * 28.35, bottom: hf ? hf.bot * 28.35 : 52 } : undefined;
     return await ex.buildPdf(stage.firstElementChild, { onProgress: (m) => C.toast(m, 8000), page });
   } finally { stage.innerHTML = ""; }
 }
@@ -1416,7 +1417,7 @@ async function exportWord(l) {
   const fam2 = fam === "Khalid Art" ? "Sakkal Majalla" : fam;
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${escH(l.title)}</title>
 <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]-->
-<style>@page WordSection1{size:595.3pt 841.9pt;margin:${Math.max(10, 70 + (l.sh || 0) * 28.35).toFixed(1)}pt ${l.mr != null ? (l.mr * 28.35).toFixed(1) : 56}pt 60pt ${l.ml != null ? (l.ml * 28.35).toFixed(1) : 56}pt;}div.WordSection1{page:WordSection1;}
+<style>@page WordSection1{size:595.3pt 841.9pt;margin:${Math.max(10, 70 + shOf(l) * 28.35).toFixed(1)}pt ${(mgn(l).r * 28.35).toFixed(1)}pt 60pt ${(mgn(l).l * 28.35).toFixed(1)}pt;}div.WordSection1{page:WordSection1;}
 body{direction:rtl;font-family:"${fam2}";font-size:${l.size}pt;line-height:${l.lh ? Math.round(l.lh * 100) : 150}%;}p{margin:0 0 ${l.pg ?? 6}pt 0;direction:rtl;}
 table{border-collapse:collapse;direction:rtl;}td,th{border:1pt solid #444;padding:4pt 6pt;}th{background:#eef3f3;}</style></head>
 <body dir="rtl" lang="AR-SA"><div class="WordSection1" dir="rtl">${arrange(p, l)}</div></body></html>`;
