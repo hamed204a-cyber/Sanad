@@ -2425,8 +2425,10 @@ dialog .ask-head { top: var(--qzh, 0px); }
 .tag.pend { background: #fff4d6; color: #7a5a00; border: 1px solid #e8c766; }
 
 /* مشهد التدريب: تكبير الصورة حول العلامة المختارة قبل الإجابة */
-.tr-scene { transition: transform .35s ease; }
-.tr-scene.tr-zoom { transform: scale(1.7); transform-origin: var(--zx, 50%) var(--zy, 50%); z-index: 4; }
+/* التكبير قبل الإجابة: تُكبَّر الصورة وطبقة العلامات داخل إطار المشهد (لا الإطار نفسه)، فلا تغطي نص السؤال تحتها */
+#tr-spots { position: absolute; inset: 0; z-index: 2; }
+.tr-scene > img, .tr-scene > svg, #tr-spots { transition: transform .35s ease; transform-origin: var(--zx, 50%) var(--zy, 50%); }
+.tr-scene.tr-zoom > img, .tr-scene.tr-zoom > svg, .tr-scene.tr-zoom #tr-spots { transform: scale(1.7); }
 .tr-scene.tr-zoom .tr-hs { scale: .588; }
 
 /* تحديد منطقة التفريغ في صورة الخطاب */
@@ -2617,8 +2619,6 @@ html.glass .tile { -webkit-tap-highlight-color: transparent; }
 html.glass #qs-input::-webkit-search-cancel-button, html.glass .qs-in input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin: 0 4px 0 0; border-radius: 50%; cursor: pointer;
   background-color: rgba(255,255,255,.14); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d1fae5' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M7 7l10 10M17 7 7 17'/%3E%3C/svg%3E"); background-size: 10px; background-position: center; background-repeat: no-repeat; }
 html.glass .qs-in #qs-input { padding-inline-start: 4px; }
-/* 1.10.14: التكبير قبل الإجابة يبقى داخل إطار الصورة ولا يغطي السؤال تحتها */
-#tr-body { overflow: hidden; }
 /* 1.10.16: في الزجاجي --card شفاف، فكان شريط البحث الملتصق يُظهر البطاقات تحته؛ صار بلون الخلفية الصلب */
 html.glass .lib-sqw { background: #0f2120 !important; }
 /* معاينة الأصل في الشاشات الضيقة أو مع خط أكبر: العنوان يُختصر بنقاط، وشريط الأزرار يتمرر أفقياً بدل أن يدفع النافذة خارج الشاشة */
@@ -2628,3 +2628,5 @@ html.glass .lib-sqw { background: #0f2120 !important; }
 .pv-bar { max-width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pv-bar::-webkit-scrollbar { display: none; }
 .pv-bar > * { flex: none; }
+/* اقتراحات البحث الطويلة لا تتجاوز عرض البطاقة مع الخط الكبير: تلتف داخل الزر */
+.qs-chips button { max-width: 100%; white-space: normal; text-align: start; }

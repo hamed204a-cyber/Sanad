@@ -638,7 +638,7 @@ function drawReview(list) {
       <label>المجلد<input type="text" data-r="folder" list="ml-rfl" value="${escH(l.folder === UNCAT ? "" : l.folder)}" placeholder="${UNCAT}" autocomplete="off"></label>
       ${l.to?.name ? `<p class="ml-rv-to"><b>المرسل إليه:</b> ${escH(toLine(l.to))}</p>` : `<p class="ml-rv-to muted">لم يُعثر على سطر المخاطَب.</p>`}
       <p class="ml-snip">${escH(plainOf(l.html).replace(/\n/g, " ").slice(0, 160))}</p>
-      ${l.html.includes("ml-un") ? `<p class="ml-rv-warn">${ic("alert")} قراءة ضوئية: فيه كلمات مظللة تحتاج مراجعة بعد الحفظ.</p>` : ""}
+      ${l.html.includes("ml-un") ? `<p class="ml-rv-warn">${ic("alert")} قراءة ضوئية: توجد كلمات مظللة تحتاج إلى مراجعة بعد الحفظ.</p>` : ""}
     </div>`).join("")}</div>
     <div class="ml-rev-acts"><button type="button" id="ml-rsave" class="primary">حفظ الخطابات المحددة (${list.length})</button><button type="button" id="ml-rcancel">إلغاء</button></div>`;
   $("#ml-body").scrollTop = 0;

@@ -3268,7 +3268,7 @@ const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[�
 const artNo = (a) => a.page ? `ص ${a.num}` : a.unit ? `${a.unit} ${a.num}` : `م ${a.num}`;
 const CK_DOC = { "law-hiv": "نظام الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء" };
 const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
-// البنود اللي فُتحت مادتها في هذه الجلسة تبقى مميزة عند الرجوع، وتُنسى عند تحديث الصفحة
+// البنود التي فُتحت مادتها في هذه الجلسة تبقى مميزة عند الرجوع، وتُنسى عند تحديث الصفحة
 const CK_SEEN = new Set();
 function chkItem(it, si, i, tag) {
   const [r, k, f] = it, a = chkArt(k, f);
@@ -3299,7 +3299,7 @@ function chkDraw() {
   // البحث يثبت تحت الشريط العلوي أثناء التمرير
   const top = $("#chk .qz-top"); if (top && getComputedStyle(top).position === "sticky") $("#chk").style.setProperty("--chk-top", top.offsetHeight + "px");
 }
-// بحث سريع داخل القسم المفتوح: يخفي البنود اللي ما فيها الكلمات (نص البند أو مادته)
+// بحث سريع داخل القسم المفتوح: يخفي البنود التي لا تحتوي الكلمات (نص البند أو مادته)
 function chkSecFilter(q) {
   const S = CHK_SEC.find((x) => x.id === CK.sec); if (!S) return;
   const ws = ckNorm(q).split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/^(و?ال)(?=.{3})/, "").replace(/(?<=.{3})ه$/, ""));
@@ -4310,7 +4310,7 @@ function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه: قد تكون ممتثلة، وقد تكون فيها مخالفات.</p>
-    <div class="tr-pts"><b>${icoOf("🏅")} كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أو فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
+    <div class="tr-pts"><b>${icoOf("🏅")} كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أم توجد فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
     <div class="tr-scenes">${TR_PLACES.map(([g, ic, name]) => { const sc = SCENES.filter((s) => trGroup(s.id) === g); if (!sc.length) return "";
       const b = sc.map((s) => best[s.id]).filter((v) => v != null); return `<button type="button" class="tr-pick" data-g="${g}"><span class="chk-ic">${ico(TR_IC[g]) || ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;
 }
@@ -4344,8 +4344,8 @@ function trDraw() {
   const eye = body.querySelector(".tr-eye"); if (eye) eye.hidden = TR.verdict === undefined;
   if (TR.verdict === undefined) {
     $("#tr-n").textContent = "نظرة أولى"; $("#tr-bar").style.width = "0%"; $("#tr-spots").innerHTML = "";
-    $("#tr-card").innerHTML = `<div class="tr-h">النظرة الأولى</div><p>تأمّل الصورة قبل الفحص: المكان بشكل عام <b>ممتثل</b> أو <b>فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
-      <div class="tr-jd"><button type="button" class="tr-bad" data-tv="1">❌ فيه مخالفات</button><button type="button" class="tr-ok" data-tv="0">✓ ممتثل</button></div>`;
+    $("#tr-card").innerHTML = `<div class="tr-h">النظرة الأولى</div><p>تأمّل الصورة قبل الفحص: هل المكان بوجه عام <b>ممتثل</b> أم <b>توجد فيه مخالفات</b>؟</p><p class="hint">الحكم الصحيح يعطيك <b>10 نقاط</b> تُضاف لمجموعك في النهاية.</p>
+      <div class="tr-jd"><button type="button" class="tr-bad" data-tv="1">❌ توجد مخالفات</button><button type="button" class="tr-ok" data-tv="0">✓ ممتثل</button></div>`;
     return;
   }
   $("#tr-n").textContent = `فحصت ${done} من ${spots.length}`; $("#tr-bar").style.width = (done / spots.length * 100) + "%";
@@ -4457,7 +4457,7 @@ function trSummary() {
   const miss = n.filter((p) => !TR.st[spots.indexOf(p)].ok && trArt(p));
   const wrongOk = n.filter((p) => !p.bad && !TR.st[spots.indexOf(p)].ok).length;
   const vLine = `<div class="tr-v ${vOk ? "ok" : "no"}"><span>${vOk ? "✓" : "✗"}</span><div>نظرتك الأولى: <b>${TR.verdict ? "توجد مخالفات" : "ممتثل"}</b>، ${vOk ? "صحيح، وحصلت على 10 نقاط" : `خطأ، والمكان ${truth ? "<b>توجد فيه مخالفات</b>" : "<b>ممتثل</b>"}`}</div></div>`;
-  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذي نسخة ممتثلة للاشتراطات، استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل، في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
+  return `<div class="tr-sum"><div class="tr-big">⭐ ${TR.score} <small>من ${max}</small></div>${vLine}${!truth ? `<p class="hint">هذه نسخة ممتثلة للاشتراطات، استخدمها مرجعاً لشكل المكان الصحيح.</p>` : ""}<p>${ok} من ${n.length} صحيحة بالكامل، في ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} دقيقة${nb ? " · 🏆 أفضل نتيجة لك" : ""}</p>
     ${miss.length ? `<div class="tr-q">راجع هذه المواد:</div>${miss.map((p) => `<button type="button" class="tr-art" data-i="${spots.indexOf(p)}">📄 ${esc(p.t)}: ${esc(trArtName(p))}</button>`).join("")}` : ok === n.length ? "<p>لم يفتك شيء، عمل مفتش محترف 👏</p>" : ""}${wrongOk ? `<p class="hint">حكمت على ${wrongOk} ${wrongOk === 1 ? "نقطة سليمة" : "نقاط سليمة"} بأنها مخالفة. المفتش الدقيق يعرف السليم كما يعرف المخالف.</p>` : ""}
     ${trGuide(trGroup(TR.sc.id), true)}
     <div class="tr-nav"><button type="button" id="tr-again">أعد الجولة</button><button type="button" id="tr-other">نسخة أخرى</button><button type="button" class="primary" id="tr-home">مكان آخر</button></div></div>`;
