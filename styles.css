@@ -2619,3 +2619,5 @@ html.glass #qs-input::-webkit-search-cancel-button, html.glass .qs-in input[type
 html.glass .qs-in #qs-input { padding-inline-start: 4px; }
 /* 1.10.14: التكبير قبل الإجابة يبقى داخل إطار الصورة ولا يغطي السؤال تحتها */
 #tr-body { overflow: hidden; }
+/* 1.10.16: في الزجاجي --card شفاف، فكان شريط البحث الملتصق يُظهر البطاقات تحته؛ صار بلون الخلفية الصلب */
+html.glass .lib-sqw { background: #0f2120 !important; }
