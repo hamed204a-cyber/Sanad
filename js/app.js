@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.14";
+const APP_VERSION = "1.10.15";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3590,6 +3590,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.15": [
+    ["🏥", "مشاهد تدريب جديدة: تحضير الأدوية والاستقبال", "أُضيف مشهدان جديدان بصور توضيحية، وكل بند فيهما مربوط بنص نظامي أو دليل، ومعهما مشهد ثالث للأشعة والتنويم."],
+  ],
   "1.10.14": [
     ["🎨", "تناسق ألوان المظهر الزجاجي", "صارت النوافذ والترويسات بلون الزجاج الداكن، واختفى البني الذهبي من البطاقات والشارات، وصار التنويه بسريان المواد من تاريخها الفعلي."],
   ],
@@ -4294,11 +4297,11 @@ const trArt = (o) => { o = trRef(o); if (!o?.k) return null; if (!o.f) return qz
 const trArtName = (o) => { o = trRef(o); if (o.lbl) return o.lbl; const a = trArt(o); return a ? `${articleLabel(a)}، ${shortTitle(state.docs.get(a.docId)?.title || "", 34)}` : o.k; };
 const trId = (o) => { o = trRef(o); return o.k + (o.f ? "#" + o.f : ""); };
 // المشاهد مجمّعة بالمكان: المتدرب يختار المكان، والتطبيق يختار النسخة عشوائياً (ممتثلة أو فيها مخالفات) والعنوان محايد
-const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"], ["lab", "🧪", "المختبر"], ["er", "🚑", "الطوارئ"], ["store", "📦", "مستودع الأدوية"], ["cos", "💉", "عيادة التجميل"], ["xray", "☢️", "غرفة الأشعة"], ["ward", "🛏️", "غرفة التنويم"], ["proc", "🩹", "الإجراءات الصغرى"], ["dial", "🩸", "الغسيل الكلوي"], ["fire", "🧯", "السلامة من الحريق"], ["obs", "🤱", "جناح الولادة"], ["records", "🗂️", "السجلات الطبية"], ["env", "🌿", "صحة البيئة"]];
+const TR_PLACES = [["waste", "☣️", "غرفة النفايات"], ["ster", "🧼", "غرفة التعقيم"], ["exam", "🩺", "غرفة الكشف"], ["dent", "🦷", "عيادة الأسنان"], ["pharm", "💊", "الصيدلية"], ["lab", "🧪", "المختبر"], ["er", "🚑", "الطوارئ"], ["store", "📦", "مستودع الأدوية"], ["cos", "💉", "عيادة التجميل"], ["xray", "☢️", "غرفة الأشعة"], ["ward", "🛏️", "غرفة التنويم"], ["prep", "💉", "تحضير الأدوية"], ["recep", "🧾", "الاستقبال"], ["proc", "🩹", "الإجراءات الصغرى"], ["dial", "🩸", "الغسيل الكلوي"], ["fire", "🧯", "السلامة من الحريق"], ["obs", "🤱", "جناح الولادة"], ["records", "🗂️", "السجلات الطبية"], ["env", "🌿", "صحة البيئة"]];
 const trGroup = (id) => id.split("-")[0];
 const trPlace = (id) => TR_PLACES.find((g) => g[0] === trGroup(id));
 // أيقونات أماكن التدريب: الخطية الموحّدة نفسها في دليل الجولة
-const TR_IC = { waste: "md-biohazard", ster: "md-package-check", exam: "md-stethoscope", dent: "md-tooth", pharm: "md-pill-bottle", lab: "md-microscope", er: "md-siren", store: "md-package", cos: "md-syringe", xray: "md-radiation", ward: "md-bed", proc: "md-scalpel", dial: "md-kidney", fire: "md-fire-extinguisher", obs: "md-baby", records: "md-folder-open", env: "md-leaf" };
+const TR_IC = { waste: "md-biohazard", ster: "md-package-check", exam: "md-stethoscope", dent: "md-tooth", pharm: "md-pill-bottle", lab: "md-microscope", er: "md-siren", store: "md-package", cos: "md-syringe", xray: "md-radiation", ward: "md-bed", prep: "md-syringe", recep: "md-folder-open", proc: "md-scalpel", dial: "md-kidney", fire: "md-fire-extinguisher", obs: "md-baby", records: "md-folder-open", env: "md-leaf" };
 function trHome() {
   TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
