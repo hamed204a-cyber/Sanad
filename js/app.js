@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.11";
+const APP_VERSION = "1.10.12";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3584,6 +3584,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.12": [
+    ["📐", "بطاقات أصغر في المظهر الزجاجي", "صُغّرت بطاقة «نشّط معلوماتك» وبطاقات الصفحة الرئيسية: الأيقونة بجانب العنوان، والوصف تحتهما بعرض البطاقة في سطرين على الأكثر."]
+  ],
   "1.10.11": [
     ["🎨", "مظهر زجاجي تجريبي", "مظهر أخضر داكن بخط IBM Plex العربي، وأيقونات الرئيسية في بطاقات زجاجية ملونة مع بقاء أيقوناتها كما هي. يُفعَّل مرة واحدة تلقائياً للتجربة، وللرجوع إلى المظهر السابق: الإعدادات ← المظهر وحجم الخط."]
   ],
