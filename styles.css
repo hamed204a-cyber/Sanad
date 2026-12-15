@@ -2598,3 +2598,9 @@ html.glass .qs-in .qs-filter.on { color: #5eead4; filter: drop-shadow(0 0 4px rg
 html.glass .qs-in .qs-filter.on::after { content: ""; position: absolute; top: 4px; inset-inline-end: 4px; width: 7px; height: 7px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 6px #fbbf24; }
 html.glass .qs-hero .qs-scope-panel { background: #10302d; border-color: rgba(94,234,212,.25); }
 html.glass .qs-hero .qs-go { background: linear-gradient(135deg, #2dd4bf, #0f766e) !important; color: #fff !important; border: 1px solid rgba(153,246,228,.5) !important; box-shadow: 0 0 16px rgba(45,212,191,.35) !important; }
+/* 1.10.13: قائمة النطاق في الزجاجي بلون الزجاج لا البني الذهبي (كان --gold-soft يتسرب من الوضع الداكن) */
+html.glass .qs-scope .sc-top { background: #10302d; }
+html.glass .qs-scope .sc-foot { background: linear-gradient(180deg, rgba(94,234,212,.16), rgba(94,234,212,.05)); border-top: 1px solid rgba(94,234,212,.45); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+html.glass .qs-scope .sc-foot span { color: #99f6e4; text-shadow: 0 0 8px rgba(94,234,212,.4); }
+/* 1.10.13: خانة البحث تظهر فوراً عند العودة للرئيسية: طبقة مستقلة للضبابية (على الجوال كانت تتأخر حتى حركة الصفحة) */
+html.glass .qs-in { transform: translateZ(0); isolation: isolate; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
