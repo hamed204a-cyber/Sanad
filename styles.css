@@ -2556,3 +2556,28 @@ html.glass .home-tiles .tile-quiz > .tile-ic { grid-column: 2 !important; grid-r
 html.glass .home-tiles .tile-quiz > .tile-ic .sv { width: 24px; height: 24px; }
 html.glass .home-tiles { grid-auto-rows: auto !important; }
 html.glass .home-tiles .tile-quiz { height: auto !important; min-height: 0 !important; align-self: start; }
+/* المظهر الزجاجي بلمسة نيون (طلب المستخدم): الأيقونة في بداية البطاقة بتوهج لونها، والنص بجانبها */
+html.glass body { background: radial-gradient(120% 60% at 50% -10%, rgba(45,212,191,.16), transparent 60%), linear-gradient(180deg, #123f3a 0%, #0d2826 360px, #0b1d1c 100%) fixed; }
+html.glass .net { box-shadow: 0 0 12px rgba(52,211,153,.25), inset 0 0 8px rgba(52,211,153,.1); border-color: rgba(52,211,153,.4); }
+html.glass .topbar .brand img { box-shadow: 0 0 14px rgba(45,212,191,.35); }
+html.glass .qs-in { border-color: rgba(94,234,212,.32) !important; box-shadow: 0 0 18px rgba(45,212,191,.14), inset 0 1px 0 rgba(255,255,255,.06) !important; }
+html.glass .qs-mic { box-shadow: 0 0 12px rgba(94,234,212,.35); }
+html.glass .home-tiles .tile { grid-template-columns: auto minmax(0, 1fr) !important; align-content: center; row-gap: 2px; column-gap: 12px; padding: 12px !important;
+  background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.025)) !important; border: 1px solid rgba(255,255,255,.11) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 24px -14px rgba(0,0,0,.7) !important; }
+html.glass .home-tiles .tile > .tile-ic { grid-column: 1 !important; grid-row: 1 / span 2 !important; align-self: center; width: 44px !important; height: 44px !important; border-radius: 13px !important;
+  background: color-mix(in srgb, var(--tc) 12%, rgba(10,30,28,.6)) !important; border: 1.5px solid color-mix(in srgb, var(--tc) 70%, transparent) !important;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--tc) 45%, transparent), inset 0 0 10px color-mix(in srgb, var(--tc) 22%, transparent) !important; }
+html.glass .home-tiles .tile > .tile-ic .sv, html.glass .home-tiles .tile > .tile-ic svg { width: 22px; height: 22px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tc) 80%, transparent)); }
+html.glass .home-tiles .tile > b { grid-column: 2 !important; grid-row: 1 !important; align-self: end; }
+html.glass .home-tiles .tile > small { grid-column: 2 !important; grid-row: 2 !important; align-self: start; color: #c7d6d4 !important; }
+html.glass .home-tiles .tile:active { border-color: color-mix(in srgb, var(--tc) 55%, transparent) !important; box-shadow: 0 0 16px color-mix(in srgb, var(--tc) 30%, transparent) !important; }
+html.glass .home-tiles .tile-quiz { grid-template-columns: minmax(0, 1fr) auto !important; padding: 14px 16px !important;
+  background: linear-gradient(135deg, rgba(45,160,145,.32), rgba(14,50,47,.7)) !important; border: 1px solid rgba(94,234,212,.4) !important;
+  box-shadow: 0 0 22px rgba(45,212,191,.16), inset 0 1px 0 rgba(255,255,255,.12) !important; }
+html.glass .home-tiles .tile-quiz > b, html.glass .home-tiles .tile-quiz > small { grid-column: 1 !important; }
+html.glass .home-tiles .tile-quiz > .tile-ic { grid-column: 2 !important; width: 52px !important; height: 52px !important; border-radius: 16px !important; }
+html.glass .home-tiles .tile-quiz > .tile-ic .sv, html.glass .home-tiles .tile-quiz > .tile-ic svg { width: 28px; height: 28px; }
+html.glass .tabs { background: rgba(9,24,23,.92) !important; border-top: 1px solid rgba(94,234,212,.12) !important; }
+html.glass .tabs button.active { color: #5eead4; text-shadow: 0 0 10px rgba(94,234,212,.55); }
+html.glass .tabs button.active .ico { border-color: rgba(94,234,212,.55); box-shadow: 0 0 14px rgba(45,212,191,.45), inset 0 0 8px rgba(45,212,191,.2); filter: drop-shadow(0 0 3px rgba(94,234,212,.7)); }
