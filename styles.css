@@ -2672,3 +2672,9 @@ html.glass .hc-row > details.home-card { background: rgba(16, 48, 45, .92) !impo
 .hc-row > details[open] { border-color: var(--brand) !important; }
 .hc-row .hc-panel { position: absolute; inset-inline: 0; top: calc(100% + 6px); z-index: 20; background-color: var(--bg, #fff); background-image: linear-gradient(var(--card, #fff), var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); border-radius: 16px; padding: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.18); max-height: 60vh; overflow: auto; }
 html.glass .hc-row .hc-panel { background: #10302d; }
+/* إحصائيات المكتبة: سطر صغير تحت خانة البحث بدل البطاقات الكبيرة في آخر الرئيسية */
+.home-stats.hs-mini { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: -2px 0 12px; }
+.home-stats.hs-mini .stat { flex-direction: row; align-items: baseline; gap: 5px; padding: 4px 11px; border-radius: 99px; box-shadow: none; border: 1px solid color-mix(in srgb, var(--brand) 22%, transparent); background: color-mix(in srgb, var(--brand) 7%, transparent); }
+.home-stats.hs-mini .stat b { font-size: .95rem; }
+.home-stats.hs-mini .stat span { font-size: .74rem; white-space: nowrap; }
+html.glass .home-stats.hs-mini .stat { background: rgba(94, 234, 212, .07) !important; border-color: rgba(94, 234, 212, .22) !important; backdrop-filter: none !important; }
