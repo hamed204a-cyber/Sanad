@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dRAjk7XfUiTcx3gPkpd47+W9eYOSbb1AwuA92Y+8ipo=' 'sha256-lVdusilvR/IWw4ereS22gFOl9KmYL4BrYxCTlNxX5iM=' 'sha256-R5hRfSEx1fyQSpEKYHILH+BrNCRy4Ratrfk99XB8cE4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.anthropic.com; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dRAjk7XfUiTcx3gPkpd47+W9eYOSbb1AwuA92Y+8ipo=' 'sha256-f1CiU2ORFwUkqazWXj8V81Pj23QwA38d/89WuMwkwb4=' 'sha256-R5hRfSEx1fyQSpEKYHILH+BrNCRy4Ratrfk99XB8cE4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.anthropic.com; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <script>try{if(localStorage.getItem("sanad-pin"))document.documentElement.classList.add("locked")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>سَنَد، المرجع النظامي الصحي</title>
@@ -19,7 +19,8 @@
 <link rel="preload" href="fonts/majalla.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="styles.css">
 <script>/* المظهر المحفوظ يُطبَّق قبل أول رسم للصفحة (لا ومضة بالمظهر الافتراضي عند التحديث)، نفس منطق AP.applyTheme */
-try{var L=localStorage,th=L.getItem("sanad-theme")||"auto",fs=L.getItem("sanad-fs"),nt={};try{nt=JSON.parse(L.getItem("sanad-night")||"{}")}catch(e){}
+try{var L=localStorage;if(!L.getItem("sanad-glass-def")){L.setItem("sanad-glass-def","1");var o0=L.getItem("sanad-theme");if(!o0||o0==="auto")L.setItem("sanad-theme","glass")}
+var th=L.getItem("sanad-theme")||"glass",fs=L.getItem("sanad-fs"),nt={};try{nt=JSON.parse(L.getItem("sanad-night")||"{}")}catch(e){}
 var ng=th==="night";if(!ng&&nt.auto){var m=function(s){var a=String(s).split(":");return(+a[0]||0)*60+(+a[1]||0)},d=new Date(),n=d.getHours()*60+d.getMinutes(),f=m(nt.from||"19:00"),t=m(nt.to||"05:00");ng=f===t?false:f<t?n>=f&&n<t:n>=f||n<t}
 var gl=th==="glass"&&!ng,T=ng||gl?"dark":th,h=document.documentElement;h.classList.toggle("night",ng);h.classList.toggle("glass",gl);
 if(T!=="auto")for(var i=0;i<document.styleSheets.length;i++){var R;try{R=document.styleSheets[i].cssRules}catch(e){continue}for(var j=0;j<R.length;j++){var r=R[j];if(r.type!==4||!/prefers-color-scheme:\s*dark/.test(r.media.mediaText))continue;r.__orig=r.media.mediaText;r.media.mediaText=T==="dark"?r.__orig.replace(/\(prefers-color-scheme:\s*dark\)/,"all"):"not all"}}

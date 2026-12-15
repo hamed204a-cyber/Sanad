@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.16";
+const APP_VERSION = "1.10.17";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -2545,7 +2545,7 @@ async function shareText(title, text) {
 
 /* ---------------- المظهر وحجم الخط ---------------- */
 const AP = {
-  theme: localStorage.getItem("sanad-theme") || "auto",
+  theme: localStorage.getItem("sanad-theme") || "glass",
   fs: localStorage.getItem("sanad-fs") || "1",
   // وضع الليل: يدوياً (theme = night) أو تلقائياً بين وقتين يحددهما المستخدم
   night: (() => { try { return { auto: false, from: "19:00", to: "05:00", ...JSON.parse(localStorage.getItem("sanad-night") || "{}") }; } catch { return { auto: false, from: "19:00", to: "05:00" }; } })(),
@@ -2584,11 +2584,7 @@ const AP = {
   },
   saveNight() { localStorage.setItem("sanad-night", JSON.stringify(this.night)); this.applyTheme(); this.sync(); },
 };
-// المظهر الزجاجي اختياري (1.10.12، بقرار المستخدم): من فُعِّل عنده تلقائياً في 1.10.11 يرجع للمظهر الأصلي مرة واحدة، ويختاره من الإعدادات ← المظهر
-if (!localStorage.getItem("sanad-glass-reset")) {
-  localStorage.setItem("sanad-glass-reset", "1");
-  if (AP.theme === "glass") { AP.theme = "auto"; localStorage.setItem("sanad-theme", "auto"); }
-}
+// المظهر الزجاجي هو الافتراضي (1.10.17، بقرار المستخدم): يُطبَّق مرة واحدة على من لم يختر مظهراً أو اختار «تلقائي» (السكربت المضمّن في index.html)، ومن اختار غيره يبقى على اختياره
 AP.applyTheme(); AP.applyFs(); AP.sync();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => AP.applyTheme());
 // وضع الليل التلقائي: فحص كل دقيقة وعند الرجوع للتطبيق
@@ -3590,6 +3586,13 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.17": [
+    ["🏥", "صور أوضح لأربعة مشاهد تدريب", "حُدّثت صور غرفتي الكشف والصيدلية وغرفة التعقيم بدقة أعلى، وضُبطت مواضع العلامات عليها."],
+    ["🔍", "تكبير مشهد التدريب داخل إطاره", "صار التكبير قبل الإجابة داخل إطار الصورة، فلا يغطي نص السؤال."],
+    ["📄", "معاينة الأصل في الشاشات الضيقة", "صار العنوان يُختصر وشريط الأزرار يتمرر أفقياً، فلا تتجاوز المعاينة حدود الشاشة."],
+    ["🎨", "المظهر الزجاجي هو الافتراضي", "صار المظهر الزجاجي هو المظهر الافتراضي، ويمكن تغييره من الإعدادات ← المظهر."],
+    ["✍️", "صياغة رسمية للنصوص", "استُبدلت الكلمات العامية في نصوص الواجهة بصياغة رسمية."],
+  ],
   "1.10.16": [
     ["🔎", "إصلاح خانة البحث في المكتبة", "صار شريط البحث الملتصق بالأعلى معتماً في المظهر الزجاجي، فلا تظهر البطاقات من تحته عند التمرير."],
     ["🏥", "صياغة توضيحات مشاهد التدريب", "حُذفت عبارة «هذا هو الصحيح» من التوضيحات، وصيغت النصوص بلغة رسمية."],
