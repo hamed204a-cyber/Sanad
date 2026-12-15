@@ -2119,11 +2119,11 @@ html.night .mlv-scroll { background: #15110c; }
 .ta-hint { flex: 1 1 100%; text-align: center; font-size: .88rem; color: var(--ink); font-weight: 600; }
 .ta-acts { display: flex; gap: 10px; align-items: center; }
 .ta-acts .primary { margin: 0; padding: 8px 26px; min-height: 0; }
-.home-tiles.arranging .tile { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 2px; animation: tawig 1.6s ease-in-out infinite; }
-.home-tiles.arranging .tile:nth-child(even) { animation-delay: -.8s; }
+.home-tiles.arranging .tile { outline: 2px dashed color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 2px; animation: tawig .32s ease-in-out infinite; }
+.home-tiles.arranging .tile:nth-child(even) { animation-delay: -.16s; }
 .home-tiles.arranging .tile.ta-pick { outline: 3px solid var(--brand); animation: none; transform: scale(.96); box-shadow: 0 0 0 6px color-mix(in srgb, var(--brand) 22%, transparent); }
 .home-tiles .tile.ta-swapped { animation: tapop .45s ease; }
-@keyframes tawig { 0%, 100% { transform: rotate(-.6deg); } 50% { transform: rotate(.6deg); } }
+@keyframes tawig { 0%, 100% { transform: rotate(-1.3deg); } 50% { transform: rotate(1.3deg); } }
 @keyframes tapop { 0% { transform: scale(.9); } 60% { transform: scale(1.03); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .home-tiles.arranging .tile { animation: none; } }
 
@@ -2635,3 +2635,15 @@ html.glass .lib-sqw .lib-q::placeholder { color: rgba(204,251,241,.6); }
 /* الأشرطة الملتصقة في النوافذ بالزجاجي بلون النافذة نفسها (كانت أغمق فتظهر مربعاً داكناً) */
 html.glass #chk .chk-sqw, html.glass .ask-head { background: #10302d !important; }
 #pv .qz-top > span:empty { display: none; }
+
+/* العارض الداخلي: تظليل الشاهد على صفحة ملف الجهة */
+.pv-wrap { position: relative; width: fit-content; margin: 0 auto; }
+.pv-wrap #pv-cv { margin: 0; }
+.pv-hl { position: absolute; inset: 0; pointer-events: none; }
+.pv-hl i { position: absolute; background: rgba(255, 196, 0, .38); border-bottom: 2px solid rgba(214, 140, 0, .9); border-radius: 3px; mix-blend-mode: multiply; }
+
+/* الضغطة المطوّلة والسحب في ترتيب الأيقونات (كما في الجوال) */
+.home-tiles .tile { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.home-tiles.arranging .tile { touch-action: none; cursor: grab; }
+.home-tiles.arranging .tile.ta-drag { animation: none !important; z-index: 5; position: relative; cursor: grabbing; box-shadow: 0 14px 30px rgba(0,0,0,.28) !important; opacity: .95; transition: none !important; }
+.pv-msg.pv-find { opacity: 1 !important; color: #3b2f00 !important; background: #fff3c4 !important; border: 1px solid #e9c45a; border-radius: 10px; padding: 8px 12px !important; margin: 0 4px 10px !important; font-size: .9rem; line-height: 1.7; text-align: start; }

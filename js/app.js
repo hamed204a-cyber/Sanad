@@ -193,12 +193,14 @@ function tilesArrange(on) {
   TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
   const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
   const bar = document.querySelector(".tile-arr-bar");
-  bar.innerHTML = on ? `<span class="ta-hint">اضغط أيقونة ثم أيقونة أخرى لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
+  bar.innerHTML = on ? `<span class="ta-hint">اسحب الأيقونة إلى مكانها الجديد، أو اضغط أيقونتين لتبديل موضعيهما.</span><div class="ta-acts"><button type="button" id="ta-done" class="ta-btn ta-done"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>حفظ الترتيب</button><button type="button" id="ta-reset" class="ta-btn ta-reset"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.6"/><path d="M4 4v4.6h4.6"/></svg>الترتيب الأصلي</button></div>`
     : `<button type="button" id="tile-arr" class="link-btn tile-arr-btn">🔄 ترتيب الأيقونات</button>`;
   if (on) bar.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 function tilesSave() { localStorage.setItem(TILE_KEY, JSON.stringify([...document.querySelectorAll(".home-tiles .tile")].map((t) => t.id))); }
 document.querySelector(".home-tiles").addEventListener("click", (e) => {
+  // الضغطة المطوّلة أو السحب ينتهيان بنقرة: لا تفتح الأيقونة ولا تُحسب تبديلاً
+  if (TA.eat) { TA.eat = false; e.preventDefault(); e.stopImmediatePropagation(); return; }
   if (!TA.on) return;
   const t = e.target.closest(".tile"); e.preventDefault(); e.stopImmediatePropagation(); if (!t) return;
   if (!TA.pick) { TA.pick = t; t.classList.add("ta-pick"); return; }
@@ -213,6 +215,38 @@ document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   if (e.target.closest("#ta-done")) { tilesArrange(false); return toast("تم حفظ ترتيب الأيقونات"); }
   if (e.target.closest("#ta-reset")) { localStorage.removeItem(TILE_KEY); TA.pick?.classList.remove("ta-pick"); TA.pick = null; const box = document.querySelector(".home-tiles"); TILE_DEF.forEach((id) => { const t = document.getElementById(id); if (t) box.appendChild(t); }); tilesFix(); toast("أُعيدت الأيقونات إلى ترتيبها الأصلي"); }
 });
+// كما في الجوال: ضغطة مطوّلة على أيقونة تُدخل وضع الترتيب فتهتز الأيقونات، ثم تُسحب الأيقونة إلى مكانها
+{
+  const box = document.querySelector(".home-tiles");
+  let hold = null, drag = null;
+  const tileAt = (x, y) => document.elementsFromPoint(x, y).find((n) => n.classList?.contains("tile") && n.parentElement === box && n !== drag?.el && !n.hidden);
+  const place = (e) => { const d = drag; d.el.style.transform = ""; const r = d.el.getBoundingClientRect();
+    d.el.style.transform = `translate(${e.clientX - d.ox - r.left}px, ${e.clientY - d.oy - r.top}px) scale(1.06)`; };
+  const begin = (el, e) => { const r = el.getBoundingClientRect(); drag = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, ox: e.clientX - r.left, oy: e.clientY - r.top, moved: false }; };
+  box.addEventListener("contextmenu", (e) => { if (e.target.closest(".tile")) e.preventDefault(); });
+  box.addEventListener("pointerdown", (e) => {
+    const t = e.target.closest(".tile"); if (!t || (e.pointerType === "mouse" && e.button)) return;
+    if (TA.on) return begin(t, e);
+    clearTimeout(hold?.tm);
+    hold = { x: e.clientX, y: e.clientY, tm: setTimeout(() => { hold = null; tilesArrange(true); navigator.vibrate?.(25); TA.eat = true; begin(t, e); }, 480) };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10) { clearTimeout(hold.tm); hold = null; }
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+      drag.moved = true; TA.eat = true; TA.pick?.classList.remove("ta-pick"); TA.pick = null; drag.el.classList.add("ta-drag"); }
+    const o = tileAt(e.clientX, e.clientY);
+    if (o) { const all = [...box.children]; all.indexOf(o) > all.indexOf(drag.el) ? o.after(drag.el) : o.before(drag.el); tilesFix(); }
+    place(e);
+  });
+  const end = () => { clearTimeout(hold?.tm); hold = null; if (!drag) return;
+    const d = drag; drag = null; if (!d.moved) return;
+    d.el.classList.remove("ta-drag"); d.el.style.transform = ""; tilesSave(); tilesFix();
+    d.el.classList.add("ta-swapped"); setTimeout(() => d.el.classList.remove("ta-swapped"), 500); setTimeout(() => { TA.eat = false; }, 350); };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  // أثناء السحب لا تتمرر الصفحة
+  document.addEventListener("touchmove", (e) => { if (drag?.moved || (drag && TA.on)) { if (e.cancelable) e.preventDefault(); } }, { passive: false });
+}
 // إظهار الأيقونات وإخفاؤها من الإعدادات (المخفية بيد المستخدم تأخذ .tile-off، و hidden تبقى لما يخفيه التطبيق نفسه مثل الكاميرا)
 const TILE_OFF = "sanad-tile-off";
 const tilesOff = () => { try { return new Set(JSON.parse(localStorage.getItem(TILE_OFF) || "[]")); } catch { return new Set(); } };
@@ -1932,7 +1966,7 @@ $("#qs-results").addEventListener("click", async (e) => {
   addRecent($("#qs-input").value);
   if (b.dataset.act === "pin") { const on = togglePin(o.a, quickLabel(o)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; return; }
   if (b.dataset.act === "full") return openArticle(o.a, null, state.qsTerms, o.sent?.x || o.clause?.text);
-  if (b.dataset.act === "orig") return openOrig(o.a);
+  if (b.dataset.act === "orig") return openOrig(o.a, o.sent?.x || o.clause?.text);
   if (b.dataset.act === "sheet") return openSheet(o.a, state.qsTerms, o.sent?.x || o.clause?.text, q);
   if (b.dataset.act === "cite") {
     const ex = qsTidy(o.sent?.x || (o.clause ? o.clause.text : relevantExcerpt(o.a.text, q, 1)), 900);
@@ -1967,7 +2001,24 @@ const origLocal = async (u) => {
   return ORIG_MAP[u] ? "orig/" + ORIG_MAP[u] : "";
 };
 setTimeout(() => origLocal(""), 3000); // تحميل الفهرس مبكراً حتى يُفتح رابط الجهة مباشرة عند الضغط
-const PV = { pdf: null, task: null, src: "", ext: "", pg: 1, zoom: 1, busy: false, want: 0 };
+const PV = { pdf: null, task: null, src: "", ext: "", pg: 1, zoom: 1, busy: false, want: 0, find: "" };
+// مطابقة نص الشاهد بطبقة نص الملف: طبقة النص تقلب أحياناً ترتيب اللام والألف («املرفق» بدل «المرفق»)،
+// فتُقارن الحروف بعد حذف اللام والألف والهمزات والتشكيل والمسافات وعلامات الترقيم
+const pvSkel = (s) => String(s || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[لاأإآءٱ]/g, "").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[^\u0621-\u064AA-Za-z0-9]/g, "");
+// مواضع الشاهد في الصفحة (بوحدات PDF)، أو null
+async function pvFind(pg, want) {
+  const w = pvSkel(want); if (w.length < 12) return null;
+  const tc = await (await PV.pdf.getPage(pg)).getTextContent();
+  let sk = ""; const own = [];
+  tc.items.forEach((it, i) => { const t = pvSkel(it.str); sk += t; for (let k = 0; k < t.length; k++) own.push(i); });
+  for (const n of [w.length, 60, 36, 20]) {
+    const q = w.slice(0, n); if (q.length < 12) break;
+    const j = sk.indexOf(q); if (j < 0) continue;
+    return [...new Set(own.slice(j, j + q.length))].map((i) => tc.items[i]).filter((it) => it.width > 0)
+      .map((it) => { const t = it.transform, h = Math.hypot(t[2], t[3]) || 10; return [t[4], t[5] - h * 0.3, t[4] + it.width, t[5] + h]; });
+  }
+  return null;
+}
 async function pvRender() {
   const cv = $("#pv-cv"), body = $("#pv-body");
   if (!PV.pdf) return;
@@ -1981,18 +2032,26 @@ async function pvRender() {
     cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
     cv.style.width = Math.floor(vp.width / dpr) + "px"; cv.style.height = Math.floor(vp.height / dpr) + "px";
     await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
-    $("#pv-msg").textContent = "";
+    $("#pv-msg").textContent = ""; $("#pv-msg").classList.remove("pv-find");
     body.scrollTop = 0;
+    const hl = $("#pv-hl"); hl.innerHTML = "";
+    const rs = PV.find ? await pvFind(PV.pg, PV.find).catch(() => null) : null;
+    if (rs) {
+      const [ta, tb, tc, td, te, tf] = vp.transform, pt = (x, y) => [(ta * x + tc * y + te) / dpr, (tb * x + td * y + tf) / dpr];
+      hl.innerHTML = rs.map((r) => { const [x1, y1] = pt(r[0], r[1]), [x2, y2] = pt(r[2], r[3]);
+        return `<i style="left:${Math.min(x1, x2) - 2}px;top:${Math.min(y1, y2)}px;width:${Math.abs(x2 - x1) + 4}px;height:${Math.abs(y2 - y1)}px"></i>`; }).join("");
+      hl.firstElementChild?.scrollIntoView({ block: "center", inline: "center" });
+    } else if (PV.find && PV.pg === PV.pg0) $("#pv-msg").classList.add("pv-find"), $("#pv-msg").textContent = `البند في هذه الصفحة: «${PV.find.length > 90 ? PV.find.slice(0, 90) + "…" : PV.find}»`;
   } catch { $("#pv-msg").textContent = "تعذّر عرض الصفحة. افتح ملف الجهة من الزر أعلاه."; }
   PV.busy = false;
   if (PV.want) { PV.want = 0; pvRender(); }
 }
-async function pvOpen(local, ext, pg, title) {
+async function pvOpen(local, ext, pg, title, find) {
   const dlg = $("#pv");
   $("#pv-t").textContent = title || "الأصل";
   $("#pv-msg").textContent = "جارٍ فتح الملف…";
   const cv = $("#pv-cv"); cv.width = 0; cv.height = 0; cv.style.width = cv.style.height = "0";
-  PV.ext = ext; PV.zoom = 1;
+  PV.ext = ext; PV.zoom = 1; PV.find = String(find || "").replace(/\s+/g, " ").trim(); $("#pv-hl").innerHTML = "";
   if (!dlg.open) dlg.showModal();
   try {
     if (PV.src !== local) {
@@ -2006,6 +2065,7 @@ async function pvOpen(local, ext, pg, title) {
       PV.src = local;
     }
     PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
+    PV.pg0 = PV.pg;
     await pvRender();
   } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال). افتح ملف الجهة من الزر أعلاه."; }
 }
@@ -2022,14 +2082,22 @@ $("#pv-bar").addEventListener("click", (e) => {
   else return;
   pvRender();
 });
-const openOrig = async (a) => {
+const openOrig = async (a, find) => {
   const u = origUrl(a);
   if (!u) return toast("لا يتوفر ملف رسمي منشور لهذه الوثيقة");
-  const [base, frag] = u.split("#"), pg = parseInt((frag || "").replace("page=", ""), 10) || 1;
+  const [base, frag] = u.split("#");
+  let pg = parseInt((frag || "").replace("page=", ""), 10) || 1;
+  // المادة الطويلة تمتد على صفحات: صفحة البند المقصود من خريطة الصفحات (pgAt، tools/page_breaks.py)
+  if (find && a.pgAt) {
+    const sq = (x) => x.replace(/\s+/g, " "), t = sq(a.text), w = sq(String(find)).trim();
+    let i = t.indexOf(w); if (i < 0) i = t.indexOf(w.slice(0, 30));
+    if (i >= 0) { const raw = a.text.split(""); let n = 0, j = 0; for (; j < raw.length && n < i; j++) if (!(/\s/.test(raw[j]) && /\s/.test(raw[j + 1] || ""))) n++;
+      for (const [o, p] of a.pgAt) if (o <= j) pg = p; }
+  }
   const local = await origLocal(base);
   if (!local) return void window.open(u, "_blank", "noopener");
   const d = state.docs.get(a.docId);
-  pvOpen(local, base, pg, d?.title ? `الأصل: ${d.title}` : "الأصل");
+  pvOpen(local, base, pg, d?.title ? `الأصل: ${d.title}` : "الأصل", find);
 };
 function openArticle(a, docLine, terms, hint, ctx, exact) {
   if (!a) return;
@@ -2075,9 +2143,9 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   $("#art-share").onclick = () => shareText(articleLabel(a), `${articleLabel(a)}، ${$("#art-doc").textContent}\n${a.text}${origLine}\n\n— عبر تطبيق سَنَد`);
   // الأصل: ملف PDF الرسمي الذي نُقل منه النص، مفتوحاً على الصفحة نفسها في المرفقات
   $("#art-orig").hidden = !ou;
-  $("#art-orig").onclick = () => openOrig(a);
+  $("#art-orig").onclick = () => openOrig(a, ap ? hint : key);
   $("#art-sheet").hidden = !(a.docId && a.num);
-  $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx, want);
+  $("#art-sheet").onclick = () => openSheet(a, terms, key || hint, ctx, want, ap ? hint : "");
   $("#art-dialog").showModal();
   const mk = $("#art-text mark"); $("#art-text").scrollTop = 0;
   if (mk && !box) requestAnimationFrame(() => { $("#art-text").scrollTop = Math.max(0, mk.offsetTop - $("#art-text").offsetTop - 40); });
@@ -2181,22 +2249,24 @@ function sheetParas(text, ctx, hint, want) {
   return ps.map((p, i) => `<p>${i === bi ? `<mark>${esc(p)}</mark>` : esc(p)}</p>`).join("");
 }
 // المادة الطويلة: البطاقة تحمل الفقرة المقصودة وحدها (مع تمهيدها) حتى لا تخرج الصورة طويلة جداً عند المشاركة
-function sheetBody(text, ctx, hint, want) {
-  const html = sheetParas(text, ctx, hint, want);
-  if (text.length < 900 || !html.includes("<mark>")) return html;
+function sheetBody(text, ctx, hint, want, exact) {
+  // عبارة حرفية من الدليل أو التدريب: يُظلَّل البند الذي يحويها بعينه، وتُختصر الصفحة الطويلة عليه
+  const ap = exact ? anchorPara(text, exact) : null;
+  const html = ap ? ap.html : sheetParas(text, ctx, hint, want);
+  if (text.length < (ap ? 450 : 900) || !html.includes("<mark>")) return html;
   const ps = html.match(/<p>[\s\S]*?<\/p>/g) || [], i = ps.findIndex((p) => p.includes("<mark>"));
   let lead = ""; for (let j = i - 1; j >= 0; j--) if (/:\s*<\/p>$/.test(ps[j])) { lead = ps[j]; break; }
   return `<p class="sh-cut">مقتطف من المادة</p>${lead}${ps[i]}<p class="sh-cut">… نص المادة كاملاً في «سَنَد»</p>`;
 }
 // أرقام الواجهة موحّدة بالأرقام العربية الغربية (1، 2، 3) كما في بقية التطبيق
 const arNum = (n) => String(n);
-function openSheet(a, terms, hint, ctx0, want) {
+function openSheet(a, terms, hint, ctx0, want, exact) {
   // ctx0 === false: الورقة من التدريب أو الدليل، فلا تؤخذ واقعة من خانة البحث أو التكييف لا علاقة لها بالمادة
   const d = state.docs.get(a.docId), ctx = ctx0 === false ? "" : ctx0 || $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
   const pen = sheetPenalty(a, ctx);
   const hijri = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
   // صفحة مرفق: الرقم في الشارة «الصفحة 19» فلا يتكرر في العنوان؛ العنوان رقم المادة الواردة في المقتطف (أو الوحيدة في الصفحة)
-  const body = sheetBody(a.text, ctx, hint, want);
+  const body = sheetBody(a.text, ctx, hint, want, exact);
   let h3 = articleLabel(a);
   if (a.page) { const m = body.replace(/<[^>]+>/g, " ").match(/مادة\s*\((\d+)\)/) || a.text.match(/حسب ترقيم الأصل:\s*(\d+)\]/); if (m) h3 = `المادة (${m[1]})`; }
   $("#sheet").innerHTML = `
@@ -2210,7 +2280,7 @@ function openSheet(a, terms, hint, ctx0, want) {
     <div class="sh-foot">صادرة من «سَنَد»، ${esc(hijri)}<br>للاسترشاد، يُرجع للنص الرسمي</div>`;
   const plain = () => `${articleLabel(a)}، ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.notes.length ? "\n- " + pen.notes.join("\n- ") : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
   $("#sheet-copy").onclick = () => copyText(plain());
-  $("#sheet-orig").hidden = !origUrl(a); $("#sheet-orig").onclick = () => openOrig(a);
+  $("#sheet-orig").hidden = !origUrl(a); $("#sheet-orig").onclick = () => openOrig(a, exact || hint);
   $("#sheet-memo").onclick = () => { $("#sheet-dialog").close(); $("#art-dialog").close(); toTayyeef(a, ctx); };
   $("#sheet-img").onclick = async () => {
     const b = $("#sheet-img"); b.disabled = true; b.textContent = "جاري التجهيز…";
@@ -3377,7 +3447,7 @@ $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") {
 $("#chk-body").addEventListener("click", (e) => {
   const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
   if (e.target.closest("#chk-back")) { CK.sec = null; ckSave(); return chkDraw(); }
-  const ar = e.target.closest(".chk-art"); if (ar) { CK_SEEN.add(ar.dataset.s + "|" + ar.dataset.i); ar.closest(".chk-it").classList.add("seen"); const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || ""); return chkMark(f); }
+  const ar = e.target.closest(".chk-art"); if (ar) { CK_SEEN.add(ar.dataset.s + "|" + ar.dataset.i); ar.closest(".chk-it").classList.add("seen"); const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || "", !!f); return chkMark(f); }
 });
 // إن لم يُظلَّل شاهد (المرفقات تُعرض صفحتها كاملة) تُظلَّل عبارة البند الحرفية ويُمرَّر إليها
 function chkMark(f) {
@@ -3591,6 +3661,9 @@ bkRemindUi();
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
   "1.10.19": [
+    ["📄", "الأصل يفتح صفحة البند نفسه", "في المواد الطويلة التي تمتد على أكثر من صفحة صار «الأصل» يفتح الصفحة التي فيها البند المقصود لا أول صفحة المادة، ويظلل سطره في ملف الجهة وينتقل إليه."],
+    ["🗂", "الورقة تظلل البند", "ورقة المادة من دليل الجولة والتدريب تعرض البند المقصود مظللاً بدل أول الصفحة."],
+    ["🔄", "ترتيب الأيقونات بالسحب", "اضغط مطولاً على أي أيقونة في الرئيسية فتهتز الأيقونات، ثم اسحبها إلى مكانها الجديد كما في الجوال."],
     ["✅", "تصحيح مراجع المغاسل في التدريب", "صارت مراجع حوض الغسيل في الكشف والأسنان والتجميل من المرفق (2) البند الخاص بالعيادة، ومراجع الصابون والتجفيف من المرفق (62)، ومراجع المختبر وغسيل الكلى صارت من مرافقها الصحيحة. ونُزعت العلامات التي لا سند لها."],
   ],
   "1.10.18": [
@@ -4482,12 +4555,12 @@ $("#tr-body").addEventListener("click", (e) => {
   const t = e.target;
   const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s || trPickScene(pk.dataset.g));
   const vd = t.closest("[data-tv]"); if (vd && TR.verdict === undefined) { TR.verdict = vd.dataset.tv === "1"; return trDraw(); }
-  const gr = t.closest(".tr-gref"); if (gr) { const r = TR_GUIDE[gr.dataset.g].items[+gr.dataset.j][1], a = trArt(r); return a && openArticle(a, null, [], r.f, false); }
+  const gr = t.closest(".tr-gref"); if (gr) { const r = TR_GUIDE[gr.dataset.g].items[+gr.dataset.j][1], a = trArt(r); return a && openArticle(a, null, [], r.f, false, true); }
   const eye = t.closest(".tr-eye"); if (eye) { const on = eye.closest(".tr-scene").classList.toggle("tr-hide"); eye.setAttribute("aria-pressed", on); eye.textContent = on ? "إظهار العلامات" : "إخفاء العلامات"; return; }
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
-  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0], false); }
+  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0], false, !!r.f); }
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, p.see || false, true); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
@@ -4675,7 +4748,7 @@ function chDo(k, o = CH.last) {
   if (!o && k !== "next") return chAdd("bot", "لا توجد مادة سابقة نتحدث عنها 🙂 اكتب الواقعة أولاً.");
   if (k === "full") return openArticle(o.a, null, tokenize(CH.q).filter((t) => t.length >= 3), o.clause?.text || CH.q, CH.q);
   if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
-  if (k === "orig") return openOrig(o.a);
+  if (k === "orig") return openOrig(o.a, o.clause?.text);
   if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
   if (k === "penalty") {
     const pen = sheetPenalty(o.a, `${CH.ctx || ""} ${CH.q}`);

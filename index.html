@@ -586,7 +586,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <dialog id="pv" class="quiz full" aria-label="الأصل">
   <div class="qz-top"><b id="pv-t">الأصل</b><span></span><button type="button" id="pv-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="pv-bar" class="pv-bar"><button type="button" data-pv="next" aria-label="الصفحة التالية">التالية</button><span id="pv-pg" class="pv-pg"></span><button type="button" data-pv="prev" aria-label="الصفحة السابقة">السابقة</button><button type="button" data-pv="out" class="pv-z" aria-label="تصغير">−</button><button type="button" data-pv="in" class="pv-z" aria-label="تكبير">+</button><button type="button" data-pv="ext" class="pv-ext">ملف الجهة</button></div>
-  <div id="pv-body" class="pv-body"><p id="pv-msg" class="pv-msg"></p><canvas id="pv-cv"></canvas></div>
+  <div id="pv-body" class="pv-body"><p id="pv-msg" class="pv-msg"></p><div class="pv-wrap"><canvas id="pv-cv"></canvas><div id="pv-hl" class="pv-hl"></div></div></div>
 </dialog>
 
 <!-- الكاميرا الذكية: قراءة الترخيص من صورة -->
