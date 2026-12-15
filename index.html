@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dRAjk7XfUiTcx3gPkpd47+W9eYOSbb1AwuA92Y+8ipo=' 'sha256-DoxqacD4bfGrvE0UmVgcA7aDbGIIuQ7iiUWenwmbcWY=' 'sha256-R5hRfSEx1fyQSpEKYHILH+BrNCRy4Ratrfk99XB8cE4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.anthropic.com; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-dRAjk7XfUiTcx3gPkpd47+W9eYOSbb1AwuA92Y+8ipo=' 'sha256-lVdusilvR/IWw4ereS22gFOl9KmYL4BrYxCTlNxX5iM=' 'sha256-R5hRfSEx1fyQSpEKYHILH+BrNCRy4Ratrfk99XB8cE4=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://api.anthropic.com; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <script>try{if(localStorage.getItem("sanad-pin"))document.documentElement.classList.add("locked")}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>سَنَد، المرجع النظامي الصحي</title>
@@ -21,10 +21,10 @@
 <script>/* المظهر المحفوظ يُطبَّق قبل أول رسم للصفحة (لا ومضة بالمظهر الافتراضي عند التحديث)، نفس منطق AP.applyTheme */
 try{var L=localStorage,th=L.getItem("sanad-theme")||"auto",fs=L.getItem("sanad-fs"),nt={};try{nt=JSON.parse(L.getItem("sanad-night")||"{}")}catch(e){}
 var ng=th==="night";if(!ng&&nt.auto){var m=function(s){var a=String(s).split(":");return(+a[0]||0)*60+(+a[1]||0)},d=new Date(),n=d.getHours()*60+d.getMinutes(),f=m(nt.from||"19:00"),t=m(nt.to||"05:00");ng=f===t?false:f<t?n>=f&&n<t:n>=f||n<t}
-var T=ng?"dark":th,h=document.documentElement;h.classList.toggle("night",ng);
+var gl=th==="glass"&&!ng,T=ng||gl?"dark":th,h=document.documentElement;h.classList.toggle("night",ng);h.classList.toggle("glass",gl);
 if(T!=="auto")for(var i=0;i<document.styleSheets.length;i++){var R;try{R=document.styleSheets[i].cssRules}catch(e){continue}for(var j=0;j<R.length;j++){var r=R[j];if(r.type!==4||!/prefers-color-scheme:\s*dark/.test(r.media.mediaText))continue;r.__orig=r.media.mediaText;r.media.mediaText=T==="dark"?r.__orig.replace(/\(prefers-color-scheme:\s*dark\)/,"all"):"not all"}}
 var dk=T==="dark"||(T==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);h.style.colorScheme=T==="auto"?"":T;h.dataset.theme=dk?"dark":"light";if(fs)h.style.setProperty("--txt",fs);
-var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#1c1610":dk?"#0f2524":"#00817a"}catch(e){}</script>
+var mc=document.querySelector('meta[name="theme-color"]');if(mc)mc.content=ng?"#1c1610":gl?"#164943":dk?"#0f2524":"#00817a"}catch(e){}</script>
 <style>/* شاشة البداية: تكمل شاشة النظام بنفس الشعار المنحني ثم تتلاشى عند جاهزية التطبيق */
 #splash{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:var(--bg,#f3f7f7);transition:opacity .35s ease}
 #splash .sp-logo{position:relative;width:min(42vw,220px);aspect-ratio:1;border-radius:20%;overflow:hidden;box-shadow:0 14px 34px -18px rgba(0,80,90,.55);animation:spPulse .9s ease-in-out both;transition:transform .35s ease}
@@ -352,7 +352,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <h3>المظهر وحجم الخط</h3>
       <div class="ap-row"><span class="ap-lbl">الوضع</span>
         <div class="seg" id="ap-theme" role="radiogroup" aria-label="الوضع">
-          <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="light">فاتح</button><button type="button" data-v="dark">داكن</button><button type="button" data-v="night">ليلي</button>
+          <button type="button" data-v="auto">تلقائي</button><button type="button" data-v="light">فاتح</button><button type="button" data-v="dark">داكن</button><button type="button" data-v="night">ليلي</button><button type="button" data-v="glass">زجاجي (تجريبي)</button>
         </div></div>
       <div class="ap-row nt-row"><label class="nt-auto"><input type="checkbox" id="nt-auto"> تفعيل وضع الليل تلقائياً</label>
         <div class="nt-times" id="nt-times">من <input type="time" id="nt-from" value="19:00" aria-label="بداية وضع الليل"> إلى <input type="time" id="nt-to" value="05:00" aria-label="نهاية وضع الليل"></div></div>

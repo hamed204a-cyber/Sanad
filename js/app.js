@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.10";
+const APP_VERSION = "1.10.11";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -2551,9 +2551,11 @@ const AP = {
     return f === t ? false : f < t ? now >= f && now < t : now >= f || now < t;
   },
   applyTheme() {
-    const night = this.isNight();
-    const t = night || this.theme === "night" ? "dark" : this.theme;
+    const night = this.isNight(), glass = this.theme === "glass" && !night;
+    // المظهر الزجاجي (تجريبي): داكن بخلفية خضراء متدرجة وبطاقات زجاجية، فوق قواعد الوضع الداكن نفسها
+    const t = night || this.theme === "night" || glass ? "dark" : this.theme;
     document.documentElement.classList.toggle("night", night);
+    document.documentElement.classList.toggle("glass", glass);
     for (const sh of document.styleSheets) {
       let rules; try { rules = sh.cssRules; } catch { continue; }
       for (const r of rules) {
@@ -2566,7 +2568,7 @@ const AP = {
     const dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.style.colorScheme = t === "auto" ? "" : t;
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = night ? "#1c1610" : dark ? "#0f2524" : "#00817a";
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = night ? "#1c1610" : glass ? "#164943" : dark ? "#0f2524" : "#00817a";
   },
   applyFs() { document.documentElement.style.setProperty("--txt", this.fs); },
   sync() {
@@ -2576,6 +2578,11 @@ const AP = {
   },
   saveNight() { localStorage.setItem("sanad-night", JSON.stringify(this.night)); this.applyTheme(); this.sync(); },
 };
+// تجربة المظهر الزجاجي (1.10.11، بطلب المستخدم): يُفعَّل مرة واحدة لمن لم يختر الليلي، ويُرجَع إليه من الإعدادات ← المظهر
+if (!localStorage.getItem("sanad-glass-tried")) {
+  localStorage.setItem("sanad-glass-tried", "1");
+  if (AP.theme !== "night") { AP.theme = "glass"; localStorage.setItem("sanad-theme", "glass"); setTimeout(() => toast("هذا المظهر الزجاجي التجريبي؛ للرجوع للمظهر السابق: الإعدادات ← المظهر", 5000), 2500); }
+}
 AP.applyTheme(); AP.applyFs(); AP.sync();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => AP.applyTheme());
 // وضع الليل التلقائي: فحص كل دقيقة وعند الرجوع للتطبيق
@@ -3577,6 +3584,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.11": [
+    ["🎨", "مظهر زجاجي تجريبي", "مظهر أخضر داكن بخط IBM Plex العربي، وأيقونات الرئيسية في بطاقات زجاجية ملونة مع بقاء أيقوناتها كما هي. يُفعَّل مرة واحدة تلقائياً للتجربة، وللرجوع إلى المظهر السابق: الإعدادات ← المظهر وحجم الخط."]
+  ],
   "1.10.10": [
     ["🎯", "دقة مراجع وضع التدريب", "روجعت علامات المشاهد الأربعين ومراجعها واحدة واحدة: النفايات المعدية (الشاش والقفازات) تُسند إلى بند الأكياس الصفراء لا بند الأدوات الحادة، والإبر المتروكة إلى بند التخلص منها فور الاستخدام، والجوال على صينية الأدوات إلى بند المقتنيات الشخصية، والميزان إلى بند وزن النفايات على الملصق. وحُذفت علامتان لم يُعثر لهما على نص صريح: عربة الأدوية المبعثرة في غرفة الكشف، ومنشفة الدم على المريضة في عيادة التجميل."],
     ["📄", "ورقة المادة من التدريب", "الورقة المفتوحة من مشهد تدريب تعرض ما شاهدته في المشهد واقعةً لها، بدل واقعة سابقة من خانة التكييف لا علاقة لها، وعنوانها رقم المادة بدل تكرار رقم الصفحة."],
