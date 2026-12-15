@@ -2660,3 +2660,15 @@ html.glass #chk .chk-sqw, html.glass .ask-head { background: #10302d !important;
 .tr-pts > summary::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
 .tr-pts[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
 .tr-pts[open] > summary { margin-bottom: 8px; }
+/* البطاقات الثلاث في الرئيسية متجاورة (آخر عمليات البحث، جرّب البحث عن، كيف تستخدم سند)، والمحتوى ينسدل تحتها بعرض الصف */
+.hc-row { position: relative; z-index: 30; display: flex; gap: 8px; margin: 0 0 12px; }
+/* لا يحتجز البطاقةُ اللوحةَ داخلها: الضبابية والتحويل يجعلانها حاوية للعناصر المطلقة */
+.hc-row > details.home-card, html.glass .hc-row > details.home-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transform: none !important; filter: none !important; contain: none !important; will-change: auto !important; }
+html.glass .hc-row > details.home-card { background: rgba(16, 48, 45, .92) !important; }
+.hc-row > details.home-card { flex: 1 1 0; min-width: 0; margin: 0 !important; padding: 10px 8px !important; position: static; }
+.hc-row > details > summary { margin: 0 !important; padding: 0 !important; }
+.hc-row > details > summary h3 { font-size: .82rem !important; line-height: 1.35; justify-content: center; text-align: center; white-space: normal !important; gap: 6px; }
+.hc-row > details > summary h3::before { display: none !important; }
+.hc-row > details[open] { border-color: var(--brand) !important; }
+.hc-row .hc-panel { position: absolute; inset-inline: 0; top: calc(100% + 6px); z-index: 20; background-color: var(--bg, #fff); background-image: linear-gradient(var(--card, #fff), var(--card, #fff)); border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); border-radius: 16px; padding: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.18); max-height: 60vh; overflow: auto; }
+html.glass .hc-row .hc-panel { background: #10302d; }
