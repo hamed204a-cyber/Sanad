@@ -2181,14 +2181,19 @@ function sheetBody(text, ctx, hint, want) {
 // أرقام الواجهة موحّدة بالأرقام العربية الغربية (1، 2، 3) كما في بقية التطبيق
 const arNum = (n) => String(n);
 function openSheet(a, terms, hint, ctx0, want) {
-  const d = state.docs.get(a.docId), ctx = ctx0 || $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
+  // ctx0 === false: الورقة من التدريب أو الدليل، فلا تؤخذ واقعة من خانة البحث أو التكييف لا علاقة لها بالمادة
+  const d = state.docs.get(a.docId), ctx = ctx0 === false ? "" : ctx0 || $("#qs-input").value.trim() || $("#facts").value.trim() || (terms || []).join(" ");
   const pen = sheetPenalty(a, ctx);
   const hijri = new Date().toLocaleDateString("ar-SA-u-ca-islamic-umalqura", { year: "numeric", month: "long", day: "numeric" });
+  // صفحة مرفق: الرقم في الشارة «الصفحة 19» فلا يتكرر في العنوان؛ العنوان رقم المادة الواردة في المقتطف (أو الوحيدة في الصفحة)
+  const body = sheetBody(a.text, ctx, hint, want);
+  let h3 = articleLabel(a);
+  if (a.page) { const m = body.replace(/<[^>]+>/g, " ").match(/مادة\s*\((\d+)\)/) || a.text.match(/حسب ترقيم الأصل:\s*(\d+)\]/); if (m) h3 = `المادة (${m[1]})`; }
   $("#sheet").innerHTML = `
     <div class="sh-top"><div class="sh-law">${esc(d?.title || "")}</div><div class="sh-brand">سَنَد</div>
       <div class="sh-num"><b>${arNum(a.num)}</b><small>${a.page ? "الصفحة" : a.chunk ? "المقطع" : esc(a.unit || "المادة")}</small></div></div>
-    <div class="sh-title"><h3>${esc(articleLabel(a))}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
-    <div class="sh-body">${sheetBody(a.text, ctx, hint, want)}</div>
+    <div class="sh-title"><h3>${esc(h3)}</h3>${d?.ref ? `<span>${esc(d.ref)}</span>` : ""}</div>
+    <div class="sh-body">${body}</div>
     ${pen ? `<div class="sh-sep">العقوبة، ${esc(pen.v.src.replace(/ من .*$/, ""))}</div>
       <div class="sh-pen"><div class="sh-row"><span>${esc(pen.lbl)}</span><b>${esc(pen.amt)}</b></div>${pen.notes.map((x) => `<div class="sh-sub">${esc(x)}</div>`).join("")}</div>` : ""}
     ${ctx ? `<div class="sh-case"><b>الواقعة:</b> ${esc(ctx.length > 160 ? ctx.slice(0, 160) + "…" : ctx)}</div>` : ""}
@@ -4427,13 +4432,13 @@ $("#tr-body").addEventListener("click", (e) => {
   const t = e.target;
   const pk = t.closest(".tr-pick"); if (pk) return trStart(pk.dataset.s || trPickScene(pk.dataset.g));
   const vd = t.closest("[data-tv]"); if (vd && TR.verdict === undefined) { TR.verdict = vd.dataset.tv === "1"; return trDraw(); }
-  const gr = t.closest(".tr-gref"); if (gr) { const r = TR_GUIDE[gr.dataset.g].items[+gr.dataset.j][1], a = trArt(r); return a && openArticle(a, null, [], r.f); }
+  const gr = t.closest(".tr-gref"); if (gr) { const r = TR_GUIDE[gr.dataset.g].items[+gr.dataset.j][1], a = trArt(r); return a && openArticle(a, null, [], r.f, false); }
   const eye = t.closest(".tr-eye"); if (eye) { const on = eye.closest(".tr-scene").classList.toggle("tr-hide"); eye.setAttribute("aria-pressed", on); eye.textContent = on ? "إظهار العلامات" : "إخفاء العلامات"; return; }
   const hs = t.closest(".tr-hs"); if (hs) return trOpenSpot(+hs.dataset.i);
   const jd = t.closest("[data-j]"); if (jd) return trJudge(jd.dataset.j === "1");
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
-  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0]); }
-  const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, null, true); }
+  const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0], false); }
+  const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, p.see || false, true); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
   if (t.closest("#tr-other")) return trStart(trPickScene(trGroup(TR.sc.id)));
