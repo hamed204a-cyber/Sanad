@@ -3670,6 +3670,7 @@ bkRemindUi();
 const WHATS_NEW = {
   "1.10.22": [
     ["🔎", "البحث في وضع التدريب", "خانة بحث أعلى أماكن التدريب: اكتب اسم المكان أو المخالفة (مثل: أوتوكلاف، مؤشر بيولوجي، نفايات) فتظهر الأماكن التي في مشاهدها ما تبحث عنه."],
+    ["📂", "«كيف تجمع النقاط؟» منسدلة", "صندوق شرح النقاط في وضع التدريب صار مطوياً، ويُفتح بالضغط عليه."],
   ],
   "1.10.21": [
     ["🔄", "ترتيب الأيقونات أسهل", "في وضع الترتيب صار التمرير للأعلى والأسفل يعمل دون أن تتحرك الأيقونات، والأيقونة لا تتحرك إلا بعد الضغط عليها لحظة ثم سحبها. وللخروج: اسحب للرجوع في الجوال، أو اضغط في أي مكان خارج الأيقونات، ويُحفظ الترتيب."],
@@ -4426,7 +4427,7 @@ function trHome() {
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<div class="tr-sq"><input type="search" id="tr-q" class="lib-q" placeholder="ابحث عن مكان أو مخالفة…" autocomplete="off" aria-label="البحث في أماكن التدريب"></div><p class="hint small" id="tr-qn" hidden></p>
     <p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه: قد تكون ممتثلة، وقد تكون فيها مخالفات.</p>
-    <div class="tr-pts"><b>${icoOf("🏅")} كيف تجمع النقاط؟</b><ul><li><span>نظرة أولى: هل المكان ممتثل أم توجد فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></div>
+    <details class="tr-pts"><summary><b>${icoOf("🏅")} كيف تجمع النقاط؟</b></summary><ul><li><span>نظرة أولى: هل المكان ممتثل أم توجد فيه مخالفات؟</span><em>10 نقاط</em></li><li><span>كل علامة <b>؟</b>: احكم هل هي مخالفة أو سليمة</span><em>5 نقاط</em></li><li><span>كل مخالفة: اختر المادة المنطبقة عليها</span><em>10 نقاط</em></li></ul></details>
     <div class="tr-scenes">${TR_PLACES.map(([g, ic, name]) => { const sc = SCENES.filter((s) => trGroup(s.id) === g); if (!sc.length) return "";
       const b = sc.map((s) => best[s.id]).filter((v) => v != null); const k = trKey(name + " " + sc.map((s) => s.spots.map((p) => `${p.t} ${p.see || ""}`).join(" ")).join(" "));
       return `<button type="button" class="tr-pick" data-g="${g}" data-k="${esc(k)}"><span class="chk-ic">${ico(TR_IC[g]) || ic}</span><b>${esc(name)}</b><small class="tr-sub">جولة تفتيش عشوائية</small>${b.length ? `<em class="tr-best">🏆 أفضل نتيجة ${arNum(Math.max(...b))}</em>` : ""}</button>`; }).join("")}</div>`;

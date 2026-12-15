@@ -1923,7 +1923,7 @@ html.night .qs-warn, html[data-theme=dark] .qs-warn { background: rgba(224,162,7
 /* أيقونات القوائم الخطية بدل الرموز الملوّنة: لون الهوية وحجم موحّد */
 .kit-ic { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: var(--brand); background: color-mix(in srgb, var(--brand) 10%, transparent); }
 .kit-ic .sv { width: 17px; height: 17px; }
-.kit-h .sv, .kit-chip .sv, .tr-pts > b .sv, .ex-card .hint .sv { width: 16px; height: 16px; vertical-align: -3px; color: var(--brand); }
+.kit-h .sv, .kit-chip .sv, .tr-pts > b .sv, .tr-pts > summary b .sv, .ex-card .hint .sv { width: 16px; height: 16px; vertical-align: -3px; color: var(--brand); }
 .ex-rules li .sv { width: 15px; height: 15px; vertical-align: -2px; margin-inline-end: 4px; color: var(--brand); }
 
 /* علامة مسح البحث: أكبر وأسهل ضغطاً، ومسافة واضحة عن زر المايك */
@@ -2653,3 +2653,10 @@ html.glass #chk .chk-sqw, html.glass .ask-head { background: #10302d !important;
 .tr-sq { margin: 0 0 8px; }
 .tr-sq .lib-q { width: 100%; box-sizing: border-box; }
 .tr-pick[hidden] { display: none !important; }
+/* «كيف تجمع النقاط؟» منسدلة مطوية */
+.tr-pts > summary { list-style: none; cursor: pointer; display: flex; align-items: center; -webkit-tap-highlight-color: transparent; }
+.tr-pts > summary::-webkit-details-marker { display: none; }
+.tr-pts > summary b { flex: 1 1 auto; display: block; margin: 0; }
+.tr-pts > summary::after { content: ""; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform .2s; }
+.tr-pts[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.tr-pts[open] > summary { margin-bottom: 8px; }
