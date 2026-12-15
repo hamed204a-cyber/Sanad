@@ -2504,7 +2504,7 @@ html.glass .tile > .tile-ic {
   background: color-mix(in srgb, var(--tc) 20%, transparent); border: 1px solid color-mix(in srgb, var(--tc) 32%, transparent); color: var(--tc);
 }
 html.glass .tile > .tile-ic svg, html.glass .tile > .tile-ic .ico-i { color: var(--tc); stroke: currentColor; }
-html.glass .tile:hover { background: rgba(255,255,255,.1); border-color: rgba(94,234,212,.35); }
+@media (hover: hover) { html.glass .tile:hover { background: rgba(255,255,255,.1); border-color: rgba(94,234,212,.35); } }
 html.glass .tile-chk { --tc: #6ee7b7; } html.glass .tile-ask { --tc: #7dd3fc; } html.glass .tile-kit { --tc: #fcd34d; }
 html.glass .tile-exam { --tc: #a5b4fc; } html.glass .tile-chat { --tc: #5eead4; } html.glass .tile-train { --tc: #fda4af; }
 html.glass .tile-fines { --tc: #e2e8f0; } html.glass .tile-hd { --tc: #67e8f9; } html.glass .tile-ml { --tc: #93c5fd; } html.glass .tile-cam { --tc: #f0abfc; }
@@ -2604,3 +2604,12 @@ html.glass .qs-scope .sc-foot { background: linear-gradient(180deg, rgba(94,234,
 html.glass .qs-scope .sc-foot span { color: #99f6e4; text-shadow: 0 0 8px rgba(94,234,212,.4); }
 /* 1.10.13: خانة البحث تظهر فوراً عند العودة للرئيسية: طبقة مستقلة للضبابية (على الجوال كانت تتأخر حتى حركة الصفحة) */
 html.glass .qs-in { transform: translateZ(0); isolation: isolate; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* 1.10.14: تناسق ألوان الزجاجي: لا ذهبي بني، ونوافذ وترويسات بلون الزجاج الداكن نفسه */
+html.glass { --gold: #5eead4; --gold-soft: rgba(94,234,212,.12); --gold-ink: #99f6e4; }
+html.glass dialog, html.glass dialog.full, html.glass dialog.train { background: #10302d !important; }
+html.glass dialog .qz-top, html.glass dialog.full .qz-top, html.glass dialog.train .qz-top { background: #10302d; }
+html.glass .kit-head, html.glass #hd-body .kit-head { background: #10302d; }
+/* 1.10.14: لا وميض ملوّن بحجم البلاطة عند الضغط على الجوال، ولا يبقى تمييز الـhover بعد الضغط */
+.tile, .tabs button, button { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { html.glass .tile:hover { background: rgba(255,255,255,.1); border-color: rgba(94,234,212,.35); } }
+html.glass .tile { -webkit-tap-highlight-color: transparent; }
