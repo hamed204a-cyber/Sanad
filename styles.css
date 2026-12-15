@@ -2581,3 +2581,13 @@ html.glass .home-tiles .tile-quiz > .tile-ic .sv, html.glass .home-tiles .tile-q
 html.glass .tabs { background: rgba(9,24,23,.92) !important; border-top: 1px solid rgba(94,234,212,.12) !important; }
 html.glass .tabs button.active { color: #5eead4; text-shadow: 0 0 10px rgba(94,234,212,.55); }
 html.glass .tabs button.active .ico { border-color: rgba(94,234,212,.55); box-shadow: 0 0 14px rgba(45,212,191,.45), inset 0 0 8px rgba(45,212,191,.2); filter: drop-shadow(0 0 3px rgba(94,234,212,.7)); }
+/* المظهر الزجاجي: خانة البحث كصورة المستخدم: عدسة في البداية، والمايكروفون أيقونة خطية في النهاية بفاصل */
+html.glass .qs-in { display: flex; align-items: center; min-height: 52px; padding: 0 14px !important; }
+html.glass .qs-in::before { content: ""; flex: none; width: 22px; height: 22px; opacity: .85;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd5d4' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+html.glass .qs-in #qs-input { flex: 1; min-width: 0; padding: 12px 10px !important; padding-inline-end: 10px !important; font-size: .9rem; }
+html.glass .qs-in .qs-mic { position: static !important; transform: none !important; flex: none; width: 40px !important; height: 34px !important; border-radius: 0 !important;
+  background: none !important; border: 0 !important; border-inline-start: 1px solid rgba(255,255,255,.18) !important; padding-inline-start: 8px !important;
+  color: #5eead4 !important; box-shadow: none !important; filter: drop-shadow(0 0 4px rgba(94,234,212,.6)); }
+html.glass .qs-in .qs-mic svg { width: 22px; height: 22px; }
+html.glass .qs-in .qs-mic.on { color: #f87171 !important; filter: drop-shadow(0 0 6px rgba(248,113,113,.8)); animation: none; }
