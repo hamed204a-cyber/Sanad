@@ -517,6 +517,58 @@ async function readFile(f, onP) {
   if (n.endsWith(".doc")) throw new Error("صيغة .doc القديمة غير مدعومة، يُرجى حفظ الملف بصيغة .docx");
   return { lines: textLines(await f.text()), src: "txt" };
 }
+// تحديد جزء من الصورة قبل التفريغ: مربع بزوايا تُسحب، ويُقرأ ما بداخله فقط
+async function cropBox(src, label = "") {
+  const bmp = src instanceof HTMLCanvasElement ? src : await createImageBitmap(src);
+  const W = bmp.width, H = bmp.height, k = Math.min(1, 1200 / Math.max(W, H));
+  const pv = document.createElement("canvas"); pv.width = Math.round(W * k); pv.height = Math.round(H * k);
+  pv.getContext("2d").drawImage(bmp, 0, 0, pv.width, pv.height);
+  const r = { x: 0.03, y: 0.03, w: 0.94, h: 0.94 }, MIN = 0.06;
+  const d = document.createElement("dialog"); d.className = "confirm-dialog ml-crop";
+  d.innerHTML = `<h3>تحديد منطقة التفريغ${escH(label)}</h3>
+    <p class="hint small">اسحب زوايا المربع لتحديد الجزء المطلوب، أو حرّك المربع كاملاً. يُفرَّغ ما بداخله فقط.</p>
+    <div class="crop-stage"><div class="crop-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+    <div class="row"><button class="primary" data-v="1">تفريغ المحدد</button><button type="button" data-v="all">الصورة كاملة</button><button type="button" data-v="0">إلغاء</button></div>`;
+  const stage = d.querySelector(".crop-stage"), box = d.querySelector(".crop-box"); stage.prepend(pv);
+  const lay = () => { box.style.left = r.x * 100 + "%"; box.style.top = r.y * 100 + "%"; box.style.width = r.w * 100 + "%"; box.style.height = r.h * 100 + "%"; };
+  const cl = (v, a, z) => Math.min(z, Math.max(a, v));
+  let drag = null;
+  stage.addEventListener("pointerdown", (e) => {
+    const h = e.target.closest("[data-h]")?.dataset.h || (e.target.closest(".crop-box") ? "move" : ""); if (!h) return;
+    e.preventDefault(); stage.setPointerCapture(e.pointerId); drag = { h, x: e.clientX, y: e.clientY, o: { ...r } };
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!drag) return; const b = stage.getBoundingClientRect(), o = drag.o;
+    const dx = (e.clientX - drag.x) / b.width, dy = (e.clientY - drag.y) / b.height;
+    if (drag.h === "move") { r.x = cl(o.x + dx, 0, 1 - o.w); r.y = cl(o.y + dy, 0, 1 - o.h); }
+    else {
+      let L = o.x, T = o.y, R = o.x + o.w, B = o.y + o.h;
+      if (drag.h.includes("w")) L = cl(L + dx, 0, R - MIN); else R = cl(R + dx, L + MIN, 1);
+      if (drag.h.includes("n")) T = cl(T + dy, 0, B - MIN); else B = cl(B + dy, T + MIN, 1);
+      r.x = L; r.y = T; r.w = R - L; r.h = B - T;
+    }
+    lay();
+  });
+  const end = () => { drag = null; }; stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+  return new Promise((res) => {
+    let out = null;
+    d.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]"); if (!b) return;
+      if (b.dataset.v !== "0") {
+        const q = b.dataset.v === "all" ? { x: 0, y: 0, w: 1, h: 1 } : r;
+        const sx = Math.round(q.x * W), sy = Math.round(q.y * H), sw = Math.max(1, Math.round(q.w * W)), sh = Math.max(1, Math.round(q.h * H));
+        const c = document.createElement("canvas"); c.width = sw; c.height = sh;
+        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, sw, sh); g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+        out = c;
+      }
+      d.close();
+    });
+    d.addEventListener("cancel", () => d.close());
+    d.addEventListener("close", () => { d.remove(); res(out); });
+    document.body.appendChild(d); lay(); d.showModal();
+  });
+}
+const isPic = (f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/.test(f.name.toLowerCase());
 async function importFiles(files) {
   files = [...files]; if (!files.length) return;
   const imgs = files.filter((f) => f.type.startsWith("image/"));
@@ -548,11 +600,18 @@ async function importFiles(files) {
   for (let gi = 0; gi < groups.length; gi++) {
     const g = groups[gi], tag = groups.length > 1 ? `الخطاب ${gi + 1} من ${groups.length}: ` : "";
     try {
-      let lines = [], html = "", src = "";
+      let lines = [], html = "", src = "", skip = false;
       for (let pi = 0; pi < g.length; pi++) {
-        const r = await readFile(g[pi], (m) => prog(tag + (g.length > 1 ? `الصفحة ${pi + 1}: ` : "") + m));
+        const onP = (m) => prog(tag + (g.length > 1 ? `الصفحة ${pi + 1}: ` : "") + m);
+        let r;
+        if (isPic(g[pi])) {
+          const c = await cropBox(g[pi], g.length > 1 ? ` (الصفحة ${pi + 1})` : groups.length > 1 ? ` (الخطاب ${gi + 1})` : "");
+          if (!c) { skip = true; break; }
+          r = { lines: await ocrLines(c, onP), src: "ocr" };
+        } else r = await readFile(g[pi], onP);
         src = r.src; if (r.html) html += r.html; else lines.push(...r.lines, []);
       }
+      if (skip) continue;
       if (lines.length) html += linesHtml(lines);
       if (!plainOf(html).trim()) { C.toast(`تعذّرت قراءة نص من «${g[0].name}»، يُرجى استخدام صورة أوضح.`, 4000); continue; }
       const l = applyParts(newLetter({ html, src, file: g.map((f) => f.name).join("، ") }), true);
@@ -611,7 +670,8 @@ async function transcribe(l) {
   const lines = [];
   for (let i = 0; i < l.scan.length; i++) {
     const img = new Image(); img.src = l.scan[i]; await img.decode();
-    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext("2d").drawImage(img, 0, 0);
+    const c0 = document.createElement("canvas"); c0.width = img.naturalWidth; c0.height = img.naturalHeight; c0.getContext("2d").drawImage(img, 0, 0);
+    const c = await cropBox(c0, l.scan.length > 1 ? ` (الصفحة ${i + 1})` : ""); if (!c) return openEditor(l);
     lines.push(...(await ocrLines(c, (m) => { const b = $("#ml-tr"); if (b) b.textContent = (l.scan.length > 1 ? `الصفحة ${i + 1}: ` : "") + m; })), []);
   }
   const html = linesHtml(lines); if (!plainOf(html).trim()) { C.toast("تعذّرت قراءة نص واضح من الصورة.", 4000); return openEditor(l); }
