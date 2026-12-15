@@ -2703,3 +2703,10 @@ html.glass .home-stats.hs-mini .stat { background: rgba(94, 234, 212, .07) !impo
 .disc-body .link-btn { align-self: flex-start; }
 .disc-ack { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--brand) 10%, transparent); line-height: 1.7; font-size: .92rem; cursor: pointer; }
 .disc-ack input { flex: none; width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--brand); }
+
+/* حاسبة الغرامات في التكييف: الوصف يلتف داخل البطاقة */
+.fine-open > span:last-child { flex: 1 1 auto; min-width: 0; }
+.fine-open small { white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
+/* رابط أسفل الرئيسية */
+.home-legal { text-align: center; margin: 18px 0 6px; }
+.home-legal .link-btn { font-size: .8rem; color: var(--muted); }

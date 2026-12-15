@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.25";
+const APP_VERSION = "1.10.26";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -2889,7 +2889,7 @@ $("#inst-later").addEventListener("click", () => $("#inst").close());
 $("#inst").addEventListener("close", () => { if (!LS.get("sanad-tour", 0)) setTimeout(openTour, 300); });
 window.addEventListener("beforeinstallprompt", () => { if ($("#inst").open && $("#inst [data-os='android']").classList.contains("on")) setTimeout(() => instSteps("android"), 0); });
 if (FROM_QR && !isStandalone()) setTimeout(openInst, 900);
-else if (!LS.get("sanad-tour", 0) && LS.get("sanad-disc-ack", 0)) setTimeout(openTour, 900);
+else if (!LS.get("sanad-tour", 0) && LS.get("sanad-disc-seen", 0)) setTimeout(openTour, 900);
 
 /* ---------------- الاستشهاد والنسخ ---------------- */
 function citation(label, text) { return `استناداً إلى ${label}، والتي تنص على: «${text.replace(/\s+/g, " ").trim()}».`; }
@@ -3688,6 +3688,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.26": [
+    ["🔗", "رابط «عن سَنَد» في الرئيسية", "في أسفل الرئيسية رابط «عن سَنَد | إخلاء المسؤولية»، والتنويه عند الدخول يظهر مرة واحدة فقط."],
+    ["🎯", "«التدريب والمحاكاة»", "صار اسم وضع التدريب «التدريب والمحاكاة»."],
+    ["⚖", "حاسبة الغرامات في التكييف", "وصف البطاقة يلتف داخل إطارها ولا يخرج عنه."],
+  ],
   "1.10.25": [
     ["ℹ️", "«عن سند» والتنويه عند الدخول", "في الإعدادات بطاقة «عن سند» فيها التنويه وإخلاء المسؤولية كاملاً. وعند كل دخول تظهر نافذة تنويه قصيرة، وتختفي نهائياً بعد تأشير «فهمت طبيعة التطبيق واستخدامه الاسترشادي»."],
   ],
@@ -4175,16 +4180,17 @@ $("#wn-ok").addEventListener("click", () => $("#whatsnew").close());
 if (!LS.get("sanad-tour", 0)) LS.set("sanad-seen-ver", APP_VERSION); else whatsNew();
 /* ---------------- تنويه وإخلاء مسؤولية: يظهر عند كل دخول حتى يُؤشَّر على «فهمت طبيعة التطبيق» ---------------- */
 let discWait = false, discNav = false;
+// التنويه يظهر مرة واحدة فقط: يُحفظ عند إغلاقه بأي طريقة
 function discMaybe() {
-  if (LS.get("sanad-disc-ack", 0) || $("#disc").open) return;
+  if (LS.get("sanad-disc-seen", 0) || $("#disc").open) return;
   if (document.documentElement.classList.contains("locked")) { discWait = true; return; }
   discWait = false; $("#disc").showModal(); $("#disc-go").focus();
 }
-$("#disc-ok").checked = !!LS.get("sanad-disc-ack", 0);
-$("#disc-ok").addEventListener("change", (e) => LS.set("sanad-disc-ack", e.target.checked ? 1 : 0));
+function openAbout() { show("settings"); const c = $("#about"); c.classList.add("st-open"); c.querySelector(":scope > .st-h").setAttribute("aria-expanded", "true"); setTimeout(() => c.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
 $("#disc-go").addEventListener("click", () => $("#disc").close());
-$("#disc-about").addEventListener("click", () => { discNav = true; $("#disc").close(); show("settings"); const c = $("#about"); c.classList.add("st-open"); c.querySelector(":scope > .st-h").setAttribute("aria-expanded", "true"); setTimeout(() => c.scrollIntoView({ block: "start", behavior: "smooth" }), 80); });
-$("#disc").addEventListener("close", () => { if (!discNav && !LS.get("sanad-tour", 0)) setTimeout(openTour, 300); discNav = false; });
+$("#disc-about").addEventListener("click", () => { discNav = true; $("#disc").close(); openAbout(); });
+$("#home-about").addEventListener("click", openAbout);
+$("#disc").addEventListener("close", () => { LS.set("sanad-disc-seen", 1); if (!discNav && !LS.get("sanad-tour", 0)) setTimeout(openTour, 300); discNav = false; });
 setTimeout(discMaybe, 500);
 $("#quiz-tile-sub").textContent = `${QUIZ.length} واقعة من جولات التفتيش · مستويات`;
 
@@ -4469,7 +4475,7 @@ function trFilter() {
 }
 $("#tr-body").addEventListener("input", (e) => { if (e.target.id === "tr-q") trFilter(); });
 function trHome() {
-  TR.sc = null; $("#tr-title").textContent = "🎯 وضع التدريب"; $("#tr-score").textContent = "";
+  TR.sc = null; $("#tr-title").textContent = "🎯 التدريب والمحاكاة"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<div class="tr-sq"><input type="search" id="tr-q" class="lib-q" placeholder="ابحث عن مكان أو مخالفة…" autocomplete="off" aria-label="البحث في أماكن التدريب"></div><p class="hint small" id="tr-qn" hidden></p>
     <p class="hint">اختر المكان، وتدخل جولة تفتيش على نسخة عشوائية منه: قد تكون ممتثلة، وقد تكون فيها مخالفات.</p>

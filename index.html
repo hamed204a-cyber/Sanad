@@ -126,7 +126,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>تقييم ذاتي خاص بك، نتيجته لا تُرسل لأحد</small></button>
         <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
         <button type="button" id="chat-open" class="tile tile-chat"><span class="tile-ic">💬</span><b>حاورني</b><small>اسألني عن أي مخالفة، بدون إنترنت</small></button>
-        <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>وضع التدريب</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
+        <button type="button" id="tr-open" class="tile tile-train"><span class="tile-ic">🎯</span><b>التدريب والمحاكاة</b><small>جولة افتراضية: اكتشف المخالفات بنفسك</small></button>
         <button type="button" id="fn-open" class="tile tile-fines"><span class="tile-ic">🧮</span><b>حاسبة الغرامات</b><small>الغرامة وسندها والجهة المختصة</small></button>
         <button type="button" id="hd-open" class="tile tile-hd"><span class="tile-ic">📅</span><b>الأيام الصحية</b><small>التقويم الصحي وأفكار تفعيله</small></button>
         <button type="button" id="ml-open" class="tile tile-ml"><span class="tile-ic">✉️</span><b>خطاباتي</b><small>كتابة الخطابات وتنظيمها حسب الجهة</small></button>
@@ -176,6 +176,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       </details>
       </div>
     </div>
+    <p class="home-legal"><button type="button" id="home-about" class="link-btn">عن سَنَد | إخلاء المسؤولية</button></p>
   </section>
 
   <!-- ========== التكييف ========== -->
@@ -626,8 +627,8 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 </dialog>
 
 <!-- وضع التدريب -->
-<dialog id="train" class="quiz train" aria-label="وضع التدريب">
-  <div class="qz-top"><b id="tr-title">🎯 وضع التدريب</b><span id="tr-score"></span><button type="button" id="tr-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<dialog id="train" class="quiz train" aria-label="التدريب والمحاكاة">
+  <div class="qz-top"><b id="tr-title">🎯 التدريب والمحاكاة</b><span id="tr-score"></span><button type="button" id="tr-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="tr-body"></div>
 </dialog>
 
@@ -660,7 +661,6 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     <p>سَنَد اجتهاد شخصي غير تابع لأي جهة حكومية، ومحتواه استرشادي وتثقيفي، ولا يغني عن الرجوع إلى النصوص الرسمية والمختصين.</p>
     <p>يمكنك قراءة التنويه وإخلاء المسؤولية كاملاً من صفحة «عن سند».</p>
     <button type="button" id="disc-about" class="link-btn">الذهاب إلى «عن سند»</button>
-    <label class="disc-ack"><input type="checkbox" id="disc-ok"><span>فهمت طبيعة التطبيق واستخدامه الاسترشادي.</span></label>
   </div>
   <div class="tour-nav"><span></span><button type="button" id="disc-go" class="primary">متابعة</button></div>
 </dialog>
