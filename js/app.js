@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.6";
+const APP_VERSION = "1.10.7";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3572,6 +3572,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.7": [
+    ["🗣️", "أسئلة مساعدة", "حُذفت خانة الملاحظة على الإجابة، وصار زرّا «الإجابة مستوفاة» و«غير مستوفاة» أصغر."],
+  ],
   "1.10.6": [
     ["✨", "الجملة التعريفية", "«الكل في واحد.. استرشادي» في الشريط العلوي والتذييل ورسائل المشاركة."],
     ["ℹ️", "تنويه", "(سَنَد) اجتهاد شخصي لا يمثل أي جهة حكومية."],
@@ -4944,7 +4947,6 @@ function askDraw() {
         ${open ? `<div class="ask-a"><b>الإجابة المطلوبة:</b> ${esc(it.a)}</div>
           <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.q + " " + it.a)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
           <div class="ask-btns"><button type="button" class="ask-ok" data-v="ok">✓ الإجابة مستوفاة</button><button type="button" class="ask-no" data-v="no">✗ غير مستوفاة</button></div>
-          ${st === "no" ? `<label class="ask-note-w"><span>✏️ اكتب ملاحظتك على الإجابة <small>(اختياري)</small></span><textarea class="ask-note" rows="3" placeholder="مثال: العقد منتهٍ منذ شهرين">${esc(AK.ans[i].note || "")}</textarea></label>` : ""}
           <button type="button" class="link-btn ask-skip" data-v="skip" title="السؤال لا يخص هذه المنشأة، فلا يُحسب في النتيجة">⏭ لا ينطبق على المنشأة، تخطَّه</button>` : ""}
       </div>`; }).join("")}</div>
     <div class="ask-foot"><button type="button" id="ask-sum" class="primary"${nAns ? "" : " disabled"}>عرض النتيجة</button>${nAns ? `<button type="button" id="ask-reset">بدء من جديد</button>` : ""}</div>`;
@@ -4955,7 +4957,7 @@ function askSummary() {
   const ok = Object.values(A).filter((x) => x.v === "ok").length, no = Object.entries(A).filter(([, x]) => x.v === "no");
   $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(no.length)}</b><small>غير مستوفاة</small></div><div><b>${arNum(its.length)}</b><small>سؤال</small></div></div>
     ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة، ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
-      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b>${x.note ? `<p>${esc(x.note)}</p>` : ""}<div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
+      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b><div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
       <button type="button" id="ask-tay" class="primary">✍️ أضفها للتكييف كمخالفات</button>
       <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>`
     : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة، لا توجد ملاحظات.</p>`}
@@ -4968,7 +4970,6 @@ function askText() {
 }
 $("#ask-open").addEventListener("click", askOpen);
 $("#ask-close").addEventListener("click", () => $("#ask").close());
-$("#ask-body").addEventListener("input", (e) => { const t = e.target.closest(".ask-note"); if (t && AK.ans[AK.cur]) AK.ans[AK.cur].note = t.value.trim(); });
 $("#ask-body").addEventListener("click", (e) => {
   const art = e.target.closest(".kit-art"); if (art) return openArticle(qzArt(art.dataset.k), null, [], art.dataset.h, art.dataset.h);
   const c = e.target.closest(".kit-chip");

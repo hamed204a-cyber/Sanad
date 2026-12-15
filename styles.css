@@ -1352,11 +1352,10 @@ html[data-theme="light"]:not(.night) .tile-ask .tile-ic { background: #d4f1ea; }
 .ask-tag.sk { background: var(--bg); color: var(--muted); }
 .ask-a { background: var(--gold-soft, #f6f1e4); color: var(--ink); border-radius: 10px; padding: 9px 11px; font-size: .84rem; line-height: 1.8; }
 .ask-a b { color: var(--gold-ink, #8a7646); }
-.ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-#ask .ask-btns button { margin: 0; min-height: 0; padding: 10px 6px; font-size: .88rem; border-radius: 11px; white-space: normal; }
+.ask-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+#ask .ask-btns button { margin: 0; min-height: 0; width: auto; padding: 3px 11px; font-size: .74rem; font-weight: 600; line-height: 1.45; border-radius: 8px; white-space: nowrap; }
 #ask .ask-ok { background: color-mix(in srgb, #2f8a4c 12%, var(--card)) !important; color: #2f8a4c; border-color: color-mix(in srgb, #2f8a4c 35%, transparent); }
 #ask .ask-no { background: color-mix(in srgb, #c0392b 10%, var(--card)) !important; color: #c0392b; border-color: color-mix(in srgb, #c0392b 35%, transparent); }
-.ask-note { width: 100%; font: inherit; font-size: .86rem; border-radius: 10px; border: 1px solid var(--line); padding: 8px 10px; background: var(--bg); color: var(--ink); resize: vertical; }
 .ask-skip { align-self: flex-start; font-size: .8rem; }
 .ask-foot, .ask-row, .ex-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 0; }
 .ask-foot button, .ask-row button, .ex-nav button { margin: 0; min-height: 0; padding: 10px; font-size: .9rem; white-space: normal; }
@@ -1496,11 +1495,6 @@ html.night #kit .kit-acts button.kit-cp { color: var(--gold, #c9a45c); border-co
 .off-st .ok { color: #1f8a4c; } .off-st .no { color: #b5551d; }
 :root.night .off-st .ok, :root.dark .off-st .ok { color: #5fd08d; }
 
-.ask-note-w { display: block; margin-top: 4px; }
-.ask-note-w > span { display: block; font-size: .86rem; font-weight: 700; color: var(--brand); margin-bottom: 6px; }
-.ask-note-w small { font-weight: 400; color: var(--muted); }
-.ask-note-w .ask-note { min-height: 84px; border: 1.5px solid color-mix(in srgb, var(--brand) 55%, var(--line)); background: var(--card); box-shadow: inset 0 1px 3px rgb(0 0 0 / .06); }
-.ask-note-w .ask-note:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
 
 /* ===== لون موحّد: درجات الأخضر المائل للزرقة (لون الهوية) بدل الأزرق، وزر أساسي واحد بتصميم واحد ===== */
 button.primary { background: var(--brand); color: var(--brand-ink); border: 0; border-radius: 14px; min-height: 50px; font-weight: 700;
