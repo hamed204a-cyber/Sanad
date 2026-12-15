@@ -233,6 +233,10 @@ tilesVis(); new MutationObserver(tilesFix).observe(document.querySelector(".home
 
 // السحب للأسفل يخفي الأشرطة الثابتة في الأعلى، والسحب للأعلى يعيدها (الصفحة الرئيسية وكل نافذة تتمرر بنفسها)
 const HDR = new WeakMap();
+// شريط البحث في المكتبة: يأخذ .stuck حين يلتصق بالأعلى (يُلوَّن في المظهر الزجاجي فقط)
+const sqwStuck = () => { const q = document.querySelector(".lib-sqw"); if (!q || !q.offsetParent) return; const t = parseFloat(getComputedStyle(q).top) || 0; q.classList.toggle("stuck", scrollY > 0 && q.getBoundingClientRect().top <= t + 1); };
+addEventListener("scroll", sqwStuck, { passive: true }); addEventListener("resize", sqwStuck, { passive: true });
+document.addEventListener("transitionend", (e) => { if (e.target.classList?.contains("lib-sqw")) sqwStuck(); });
 document.addEventListener("scroll", (e) => {
   const tg = e.target === document ? document.documentElement : e.target;
   const host = tg === document.documentElement ? tg : tg.tagName === "DIALOG" ? tg : null; if (!host) return;
