@@ -376,6 +376,13 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <label class="tool-row"><span class="tool-txt"><b>خانة عنوان الخطاب</b><small>تظهر في المحرر لتسمية الخطاب عند الحفظ، ولا تظهر داخل الخطاب. وإن لم تُكتب يظهر الخطاب باسم «خطاب دون عنوان».</small></span><input type="checkbox" id="ltr-show-title" class="tool-sw" role="switch" aria-label="إظهار خانة عنوان الخطاب"></label>
       <label class="tool-row"><span class="tool-txt"><b>الحفظ التلقائي للخطاب</b><small>يُحفظ الخطاب أثناء الكتابة دون سؤال. وإذا كان متوقفاً يُسأل عند الخروج من الخطاب: هل تود حفظ المسودة؟</small></span><input type="checkbox" id="ltr-auto" class="tool-sw" role="switch" aria-label="الحفظ التلقائي للخطاب"></label>
     </div>
+    <div class="card orig-card">
+      <h3>الأصول الرسمية بدون إنترنت</h3>
+      <p class="hint small">ملفات الجهات الرسمية (PDF) تُحفظ على هذا الجهاز لتفتح بدون إنترنت. تحفظ ملفاً واحداً من زر «حفظ للعمل بدون إنترنت» داخل العارض، أو كل الأصول من هنا (نحو 90 ميجا).</p>
+      <p class="hint small" id="orig-stat"></p>
+      <div class="row"><button type="button" id="orig-all">حفظ كل الأصول</button><button type="button" id="orig-clear">مسح المحفوظ</button></div>
+      <p class="hint small" id="orig-prog" hidden></p>
+    </div>
     <div class="card tiles-card">
       <h3>أيقونات الصفحة الرئيسية</h3>
       <p class="hint small">اختر الأيقونات التي تظهر في الصفحة الرئيسية، ويُحفظ اختيارك على هذا الجهاز.</p>
@@ -606,7 +613,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 <!-- عارض الأصل: ملف الجهة الرسمية مفتوحاً على صفحة المادة -->
 <dialog id="pv" class="quiz full" aria-label="الأصل">
   <div class="qz-top"><b id="pv-t">الأصل</b><span></span><button type="button" id="pv-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="pv-bar" class="pv-bar"><button type="button" data-pv="next" aria-label="الصفحة التالية">التالية</button><span id="pv-pg" class="pv-pg"></span><button type="button" data-pv="prev" aria-label="الصفحة السابقة">السابقة</button><button type="button" data-pv="out" class="pv-z" aria-label="تصغير">−</button><button type="button" data-pv="in" class="pv-z" aria-label="تكبير">+</button><button type="button" data-pv="ext" class="pv-ext">ملف الجهة</button></div>
+  <div id="pv-bar" class="pv-bar"><button type="button" data-pv="next" aria-label="الصفحة التالية">التالية</button><span id="pv-pg" class="pv-pg"></span><button type="button" data-pv="prev" aria-label="الصفحة السابقة">السابقة</button><button type="button" data-pv="out" class="pv-z" aria-label="تصغير">−</button><button type="button" data-pv="in" class="pv-z" aria-label="تكبير">+</button><button type="button" data-pv="ext" class="pv-ext">ملف الجهة</button><button type="button" id="pv-save" class="pv-ext" data-on="0">حفظ للعمل بدون إنترنت</button></div>
   <div id="pv-body" class="pv-body"><p id="pv-msg" class="pv-msg"></p><div class="pv-wrap"><canvas id="pv-cv"></canvas><div id="pv-hl" class="pv-hl"></div></div></div>
 </dialog>
 

@@ -1,19 +1,19 @@
 // يحفظ التطبيق كاملاً على الجهاز ليعمل بدون إنترنت
-const CACHE = "sanad-v1.10.33";
+const CACHE = "sanad-v1.10.34";
 const SHELL = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
   "vendor/ai.bundle.js", "vendor/export.bundle.js", "js/ocr.js", "js/classify.js", "js/fines.js", "js/annexmap.js", "js/dialect.js", "js/train.js", "js/chat.js", "js/chkdata.js", "js/icons.js", "js/letters.js", "js/healthdays.js", "img/waste-room.webp", "img/waste-room-bad.webp", "img/pharm-bad.webp", "img/ster-bad.webp", "img/exam-bad.webp", "img/ster-good.webp", "img/lab-bad.webp", "img/lab-good.webp", "img/er-bad.webp", "img/er-good.webp", "img/store-good.webp", "img/store-bad.webp", "img/store-bad2.webp", "img/pharm-bad2.webp", "img/pharm-good2.webp", "img/ward-bad.webp", "img/ward-good.webp", "img/xray-bad.webp", "img/cos-bad.webp", "img/cos-good.webp", "img/xray-good.webp", "img/exam-good.webp", "img/dent-bad.webp", "img/pharm-good.webp", "img/dent-good.webp", "img/exam-mix.webp", "img/dent-mix.webp", "img/ster-mix.webp", "img/pharm-mix.webp", "img/store-mix.webp", "img/lab-mix.webp", "img/er-mix.webp", "img/waste-mix.webp", "img/cos-mix.webp", "img/er-mix2.webp", "img/waste-mix2.webp", "img/cos-mix2.webp", "img/proc-mix.webp", "img/dial-mix.webp", "img/fire-mix.webp",
   "vendor/tesseract/tesseract.esm.min.js", "vendor/tesseract/worker.min.js", "vendor/tesseract/lang/ara.traineddata.gz.b64.txt", "vendor/pdf.min.mjs", "vendor/pdf.worker.min.mjs", "vendor/mammoth.browser.min.js", "vendor/qrcode.js", "vendor/pdf-lib.esm.min.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png",
-  "data/library.json", "fonts/majalla.ttf", "fonts/khalid-art.ttf", "fonts/plex-ar-400-arabic.woff2", "fonts/plex-ar-600-arabic.woff2", "fonts/plex-ar-700-arabic.woff2", "fonts/plex-ar-400-latin.woff2", "fonts/plex-ar-600-latin.woff2", "fonts/plex-ar-700-latin.woff2", "img/letterhead.png", "img/tpl-default.jpg",
+  "data/library.json", "orig/index.json", "fonts/majalla.ttf", "fonts/khalid-art.ttf", "fonts/plex-ar-400-arabic.woff2", "fonts/plex-ar-600-arabic.woff2", "fonts/plex-ar-700-arabic.woff2", "fonts/plex-ar-400-latin.woff2", "fonts/plex-ar-600-latin.woff2", "fonts/plex-ar-700-latin.woff2", "img/letterhead.png", "img/tpl-default.jpg",
 ];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "sanad-orig").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);

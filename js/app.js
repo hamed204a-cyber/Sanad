@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.33";
+const APP_VERSION = "1.10.34";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -2076,16 +2076,72 @@ async function pvOpen(local, ext, pg, title, find) {
       // إغلاق الملف السابق عبر مهمة التحميل (لا يوجد destroy على المستند في هذا الإصدار، فكان فتح ملف ثانٍ يفشل دائماً)
       const old = PV.task; PV.task = null; PV.pdf = null; PV.src = "";
       if (old) await old.destroy().catch(() => {});
-      PV.task = lib.getDocument({ url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144, disableFontFace: true });
+      // نسخة محفوظة على الجهاز تُقرأ كاملة (تعمل بدون إنترنت)، وغيرها يُقرأ من الشبكة بأجزاء
+      const saved = await origGet(local).catch(() => null);
+      const src = saved ? { data: new Uint8Array(await saved.arrayBuffer()) } : { url: new URL(local, location.href).href, disableAutoFetch: true, disableStream: true, rangeChunkSize: 262144 };
+      PV.task = lib.getDocument({ ...src, disableFontFace: true });
       PV.pdf = await PV.task.promise;
       PV.src = local;
     }
     PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
     PV.pg0 = PV.pg;
     await pvRender();
+    pvSyncSave();
   } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال). افتح ملف الجهة من الزر أعلاه."; }
 }
 $("#pv-close").addEventListener("click", () => $("#pv").close());
+
+/* ---------------- الأصول بدون إنترنت: نسخ orig/ المحفوظة في Cache Storage باسم ORIG_CACHE ---------------- */
+const ORIG_CACHE = "sanad-orig"; // sw.js لا يحذف هذا المخزن عند تحديث الإصدار
+const origKey = (local) => new URL(local, location.href).href;
+async function origGet(local) { return (await caches.open(ORIG_CACHE)).match(origKey(local)); }
+async function origSave(local) {
+  const r = await fetch(local);
+  if (!r.ok) throw new Error("http " + r.status);
+  await (await caches.open(ORIG_CACHE)).put(origKey(local), r);
+}
+async function origRemove(local) { return (await caches.open(ORIG_CACHE)).delete(origKey(local)); }
+async function origAllLocals() {
+  if (!ORIG_MAP) ORIG_MAP = await fetch("orig/index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  return [...new Set(Object.values(ORIG_MAP).map((f) => "orig/" + f))];
+}
+async function pvSyncSave() {
+  const b = $("#pv-save"); if (!b || !PV.src) return;
+  const on = !!(await origGet(PV.src).catch(() => null));
+  b.dataset.on = on ? "1" : "0";
+  b.textContent = on ? "✓ محفوظ بدون إنترنت (إزالة)" : "حفظ للعمل بدون إنترنت";
+}
+$("#pv-save").addEventListener("click", async () => {
+  const local = PV.src; if (!local) return;
+  const b = $("#pv-save"); b.disabled = true;
+  try {
+    if (b.dataset.on === "1") { await origRemove(local); toast("أُزيل الأصل من الجهاز"); }
+    else { b.textContent = "جارٍ الحفظ…"; await origSave(local); toast("حُفظ الأصل على الجهاز، ويفتح بدون إنترنت"); }
+  } catch { toast("تعذّر الحفظ، تأكد من الاتصال بالإنترنت"); }
+  b.disabled = false; pvSyncSave(); origStat();
+});
+async function origStat() {
+  const el = $("#orig-stat"); if (!el) return;
+  const all = await origAllLocals().catch(() => []);
+  const keys = await (await caches.open(ORIG_CACHE)).keys().catch(() => []);
+  el.textContent = `محفوظ على الجهاز: ${keys.length} من ${all.length} ملف.`;
+}
+$("#orig-all")?.addEventListener("click", async () => {
+  const prog = $("#orig-prog"), btn = $("#orig-all"); btn.disabled = true;
+  const all = await origAllLocals(); let done = 0, failed = 0;
+  for (const local of all) {
+    prog.hidden = false; prog.textContent = `جارٍ الحفظ: ${done + failed + 1} من ${all.length}…`;
+    if (await origGet(local).catch(() => null)) { done++; continue; }
+    try { await origSave(local); done++; } catch { failed++; }
+  }
+  prog.textContent = failed ? `حُفظ ${done} ملفاً، وتعذّر ${failed} (تحقق من الاتصال وأعد المحاولة).` : `تم حفظ ${done} ملفاً على الجهاز.`;
+  btn.disabled = false; origStat();
+});
+$("#orig-clear")?.addEventListener("click", async () => {
+  if (!window.confirm("مسح كل الأصول المحفوظة من الجهاز؟")) return;
+  await caches.delete(ORIG_CACHE); toast("أُزيلت الأصول المحفوظة"); origStat();
+});
+origStat();
 // النقر المزدوج (نقرتان متتاليتان قريبتان) يكبّر ضعفين عند موضع النقرة، ونقرتان أخريان ترجعان للحجم العادي
 let pvTap = { t: 0, x: 0, y: 0 };
 $("#pv-cv").addEventListener("click", (e) => {
@@ -3689,6 +3745,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.34": [
+    ["📴", "الأصول الرسمية بدون إنترنت", "زر «حفظ للعمل بدون إنترنت» داخل العارض يحفظ ملف الجهة على الجهاز، وفي الإعدادات زر «حفظ كل الأصول» و«مسح المحفوظ»."],
+  ],
   "1.10.33": [
     ["📤", "مشاركة صورة الخطاب بعد التصوير", "في نافذة تحديد المنطقة زر «مشاركة المحدد» يرسل الصورة مباشرة عبر قائمة مشاركة الجهاز، دون انتظار التفريغ."],
   ],
