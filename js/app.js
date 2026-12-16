@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.26";
+const APP_VERSION = "1.10.27";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3688,6 +3688,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.27": [
+    ["🖼️", "إطارات ذهبية", "بطاقة «عن سند» والتنويه، وبطاقات المواد في البحث، ونافذة التنويه عند الدخول صارت بإطار ذهبي، والتنبيه عن سريان المواد في صندوق ذهبي خفيف."],
+  ],
   "1.10.26": [
     ["🔗", "رابط «عن سَنَد» في الرئيسية", "في أسفل الرئيسية رابط «عن سَنَد | إخلاء المسؤولية»، والتنويه عند الدخول يظهر مرة واحدة فقط."],
     ["🎯", "«التدريب والمحاكاة»", "صار اسم وضع التدريب «التدريب والمحاكاة»."],
