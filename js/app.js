@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.35";
+const APP_VERSION = "1.10.36";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -485,7 +485,7 @@ function renderLibrary() {
         <div class="meta doc-src">${srcLine}</div>
         ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
           : `<div class="meta doc-n">${n}${src}</div></div>
-        <div class="acts"><button data-act="view">المواد</button><button data-act="del">حذف</button></div>`}
+        <div class="acts"><button data-act="view">المواد</button>${d.url ? `<button data-act="offline" hidden>حفظ للعمل بدون إنترنت</button>` : ""}<button data-act="del">حذف</button></div>`}
       </div>
       <div class="doc-arts" hidden></div>
     </div>`; }).join("");
@@ -494,6 +494,20 @@ function renderLibrary() {
   const tabsTop = tabs && getComputedStyle(tabs).position === "sticky" ? tabs.offsetHeight : 0;
   document.documentElement.style.setProperty("--lib-top", ((tb?.offsetHeight || 0) + tabsTop) + "px");
   libFilter();
+  syncOfflineBtns();
+}
+// زر «حفظ للعمل بدون إنترنت» في بطاقة الوثيقة: يظهر فقط إن كان للوثيقة ملف في orig/
+async function syncOfflineBtns() {
+  for (const w of document.querySelectorAll("#docs .doc-wrap")) {
+    const b = w.querySelector('[data-act="offline"]'); if (!b) continue;
+    const d = state.docs.get(w.dataset.id);
+    const local = d?.url ? await origLocal(d.url) : "";
+    if (!local) { b.hidden = true; continue; }
+    b.hidden = false; b.dataset.local = local;
+    const on = !!(await origGet(local).catch(() => null));
+    b.dataset.on = on ? "1" : "0";
+    b.textContent = on ? "✓ محفوظ بدون إنترنت (إزالة)" : "حفظ للعمل بدون إنترنت";
+  }
 }
 
 // بحث المكتبة: يصفّي البطاقات بالاسم والنبذة ورقم المرفق
@@ -525,6 +539,19 @@ $("#docs").addEventListener("click", async (e) => {
   if (btn?.dataset.act === "del") {
     if (!(await askConfirm(`سيُحذف «${state.docs.get(id)?.title}» وجميع مواده من هذا الجهاز.`, { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف", danger: true }))) return;
     await db.deleteDocument(id); await loadLibrary(); renderLibrary(); toast("تم الحذف");
+    return;
+  }
+  if (btn?.dataset.act === "offline") {
+    const local = btn.dataset.local; if (!local) return;
+    if (btn.dataset.on === "1") {
+      if (!(await askConfirm(`سيُحذف «${state.docs.get(id)?.title || ""}» من هذا الجهاز، ولن يفتح بدون إنترنت حتى تحفظه مرة أخرى.`, { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف", danger: true }))) return;
+      btn.disabled = true;
+      try { await origRemove(local); toast("أُزيل الأصل من الجهاز"); } catch { toast("تعذّر الحذف، حاول مرة أخرى"); }
+    } else {
+      btn.disabled = true; btn.textContent = "جارٍ الحفظ…";
+      try { await origSave(local); toast("حُفظ الأصل على الجهاز، ويفتح بدون إنترنت"); } catch { toast("تعذّر الحفظ، تأكد من الاتصال بالإنترنت"); }
+    }
+    btn.disabled = false; syncOfflineBtns(); origStat();
     return;
   }
   if (btn?.dataset.act === "view") {
@@ -3750,6 +3777,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.36": [
+    ["📴", "حفظ الأصل من المكتبة", "زر «حفظ للعمل بدون إنترنت» في بطاقة الوثيقة بجانب «المواد» و«حذف»، يظهر للوثائق التي لها ملف أصل."],
+  ],
   "1.10.35": [
     ["⚠️", "تأكيد قبل الحذف", "حذف أصل محفوظ أو مسح كل الأصول يعرض تنويهاً ثم يطلب التأكيد."],
   ],
