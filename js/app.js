@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.36";
+const APP_VERSION = "1.10.37";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -485,7 +485,7 @@ function renderLibrary() {
         <div class="meta doc-src">${srcLine}</div>
         ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
           : `<div class="meta doc-n">${n}${src}</div></div>
-        <div class="acts"><button data-act="view">المواد</button>${d.url ? `<button data-act="offline" hidden>حفظ للعمل بدون إنترنت</button>` : ""}<button data-act="del">حذف</button></div>`}
+        <div class="acts"><button data-act="view">المواد</button>${d.url ? `<button data-act="offline" hidden>حفظ الملف كاملاً للعمل بدون إنترنت</button>` : ""}<button data-act="del">حذف</button></div>`}
       </div>
       <div class="doc-arts" hidden></div>
     </div>`; }).join("");
@@ -496,7 +496,7 @@ function renderLibrary() {
   libFilter();
   syncOfflineBtns();
 }
-// زر «حفظ للعمل بدون إنترنت» في بطاقة الوثيقة: يظهر فقط إن كان للوثيقة ملف في orig/
+// زر «حفظ الملف كاملاً للعمل بدون إنترنت» في بطاقة الوثيقة: يظهر فقط إن كان للوثيقة ملف في orig/
 async function syncOfflineBtns() {
   for (const w of document.querySelectorAll("#docs .doc-wrap")) {
     const b = w.querySelector('[data-act="offline"]'); if (!b) continue;
@@ -506,7 +506,7 @@ async function syncOfflineBtns() {
     b.hidden = false; b.dataset.local = local;
     const on = !!(await origGet(local).catch(() => null));
     b.dataset.on = on ? "1" : "0";
-    b.textContent = on ? "✓ محفوظ بدون إنترنت (إزالة)" : "حفظ للعمل بدون إنترنت";
+    b.textContent = on ? "✓ محفوظ كاملاً بدون إنترنت (إزالة)" : "حفظ الملف كاملاً للعمل بدون إنترنت";
   }
 }
 
@@ -2136,7 +2136,7 @@ async function pvSyncSave() {
   const b = $("#pv-save"); if (!b || !PV.src) return;
   const on = !!(await origGet(PV.src).catch(() => null));
   b.dataset.on = on ? "1" : "0";
-  b.textContent = on ? "✓ محفوظ بدون إنترنت (إزالة)" : "حفظ للعمل بدون إنترنت";
+  b.textContent = on ? "✓ محفوظ كاملاً بدون إنترنت (إزالة)" : "حفظ الملف كاملاً للعمل بدون إنترنت";
 }
 $("#pv-save").addEventListener("click", async () => {
   const local = PV.src; if (!local) return;
@@ -3777,14 +3777,17 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.37": [
+    ["📴", "الحفظ يشمل الملف كاملاً", "صار اسم الزر «حفظ الملف كاملاً للعمل بدون إنترنت»، فيُحفظ الملف كله وليس صفحة واحدة."],
+  ],
   "1.10.36": [
-    ["📴", "حفظ الأصل من المكتبة", "زر «حفظ للعمل بدون إنترنت» في بطاقة الوثيقة بجانب «المواد» و«حذف»، يظهر للوثائق التي لها ملف أصل."],
+    ["📴", "حفظ الأصل من المكتبة", "زر «حفظ الملف كاملاً للعمل بدون إنترنت» في بطاقة الوثيقة بجانب «المواد» و«حذف»، يظهر للوثائق التي لها ملف أصل."],
   ],
   "1.10.35": [
     ["⚠️", "تأكيد قبل الحذف", "حذف أصل محفوظ أو مسح كل الأصول يعرض تنويهاً ثم يطلب التأكيد."],
   ],
   "1.10.34": [
-    ["📴", "الأصول الرسمية بدون إنترنت", "زر «حفظ للعمل بدون إنترنت» داخل العارض يحفظ ملف الجهة على الجهاز، وفي الإعدادات زر «حفظ كل الأصول» و«مسح المحفوظ»."],
+    ["📴", "الأصول الرسمية بدون إنترنت", "زر «حفظ الملف كاملاً للعمل بدون إنترنت» داخل العارض يحفظ ملف الجهة على الجهاز، وفي الإعدادات زر «حفظ كل الأصول» و«مسح المحفوظ»."],
   ],
   "1.10.33": [
     ["📤", "مشاركة صورة الخطاب بعد التصوير", "في نافذة تحديد المنطقة زر «مشاركة المحدد» يرسل الصورة مباشرة عبر قائمة مشاركة الجهاز، دون انتظار التفريغ."],
