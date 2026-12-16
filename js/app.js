@@ -5246,10 +5246,11 @@ function homeDaily(openNow) {
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), it = pool[day % pool.length], a = qzArt(it.k);
   dailyDay = day;
   const done = LS.get("sanad-daily-ans", -1) === day;
-  box.innerHTML = `<div class="dl-h"><span class="dl-badge">${ico("bulb")}واقعة اليوم</span><span class="muted small">ما المادة المنطبقة؟</span></div>
+  // البطاقة كلها منسدلة: مفتوحة قبل الإجابة، ومطوية بعدها حتى الغد
+  box.innerHTML = `<details class="dl-all"${openNow || !done ? " open" : ""}><summary class="dl-h"><span class="dl-badge">${ico("bulb")}واقعة اليوم</span><span class="muted small">ما المادة المنطبقة؟</span></summary>
     <p class="dl-q">${esc(it.q)}</p>` + (done
-      ? `<details class="dl-fold"${openNow ? " open" : ""}><summary>الإجابة</summary><div class="dl-ans">${qzAnswer(a, it.k, it.q)}</div></details>`
-      : `<div class="dl-ans" hidden>${qzAnswer(a, it.k, it.q)}</div><button type="button" class="dl-go">${ico("eye")}اكشف الإجابة</button>`);
+      ? `<div class="dl-ans">${qzAnswer(a, it.k, it.q)}</div>`
+      : `<div class="dl-ans" hidden>${qzAnswer(a, it.k, it.q)}</div><button type="button" class="dl-go">${ico("eye")}اكشف الإجابة</button>`) + `</details>`;
   box.hidden = false;
 }
 $("#daily").addEventListener("click", (e) => {

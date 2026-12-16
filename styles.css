@@ -2739,3 +2739,11 @@ html[data-theme="light"]:not(.night) { --frame: #9c7a2e; }
 .dl-fold summary::-webkit-details-marker { display: none; }
 .dl-fold summary::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; margin-inline-start: auto; }
 .dl-fold[open] summary::after { transform: rotate(-135deg); }
+
+/* واقعة اليوم كلها منسدلة */
+.dl-all > summary { list-style: none; cursor: pointer; }
+.dl-all > summary::-webkit-details-marker { display: none; }
+.dl-all > summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; margin-inline-start: auto; }
+.dl-all[open] > summary::after { transform: rotate(-135deg); }
+/* خط الزخرفة الذهبي: أخف */
+.home-tiles .tile::after, .tr-pick::after { opacity: .55; height: 1.5px; box-shadow: 0 0 3px 0 rgba(220,184,102,.22); background: linear-gradient(90deg, transparent, rgba(220,184,102,.8) 30%, rgba(243,220,152,.9) 50%, rgba(220,184,102,.8) 70%, transparent); }
