@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.29";
+const APP_VERSION = "1.10.30";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3688,6 +3688,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.30": [
+    ["🗂️", "واقعة اليوم منسدلة", "صارت البطاقة كلها منسدلة: مفتوحة قبل الإجابة، ومطوية بعد كشفها حتى الغد."],
+    ["✨", "خط ذهبي أخف", "الخط الذهبي على البلاطات صار أخف، وحُذفت فقرة «سَنَد هو اجتهاد…» من أسفل الرئيسية لأنها في «عن سند»."],
+  ],
   "1.10.29": [
     ["✨", "خط ذهبي لامع على البلاطات", "بدل الموجة، صار خط ذهبي لامع على الحافة العلوية لبلاطات الرئيسية وبلاطات التدريب والمحاكاة."],
   ],
