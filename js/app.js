@@ -3372,7 +3372,7 @@ function chkItem(it, si, i, tag) {
   const [r, k, f] = it, cb = String(k).startsWith("cbahi|"), a = cb ? null : chkArt(k, f);
   const lbl = a ? (/^\d+$/.test(String(a.num)) ? artNo(a) : articleLabel(a)) : "";
   const full = a ? `${articleLabel(a)}، ${state.docs.get(a.docId)?.title || ""}` : "";
-  return `<div class="chk-it${CK_SEEN.has(si + "|" + i) ? " seen" : ""}">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${cb ? `<span class="chk-ref">${esc(k.slice(6))}</span>` : ""}${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
+  return `<div class="chk-it${CK_SEEN.has(si + "|" + i) ? " seen" : ""}">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${cb ? `<button type="button" class="chk-ref" aria-expanded="false">${esc(k.slice(6))}</button><span class="chk-cbnote" hidden>مرجع نصي من معايير سباهي (الإصدار الظاهر: الثالث 1436هـ/2016). لا توجد مادة من المكتبة لهذا البند، ونصه هو المرجع.</span>` : ""}${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
 }
 function chkOpen() {
   if (!CK.sec && !CK.q && FAC_CHK[$("#fac-type").value]) { CK.sec = FAC_CHK[$("#fac-type").value]; ckSave(); }
@@ -3476,6 +3476,7 @@ $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") {
 $("#chk-body").addEventListener("click", (e) => {
   const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
   if (e.target.closest("#chk-back")) { CK.sec = null; ckSave(); return chkDraw(); }
+  const cr = e.target.closest(".chk-ref"); if (cr) { const nt = cr.parentElement.querySelector(".chk-cbnote"); if (nt) { nt.hidden = !nt.hidden; cr.setAttribute("aria-expanded", String(!nt.hidden)); } return; }
   const ar = e.target.closest(".chk-art"); if (ar) { CK_SEEN.add(ar.dataset.s + "|" + ar.dataset.i); ar.closest(".chk-it").classList.add("seen"); const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || "", !!f); return chkMark(f); }
 });
 // إن لم يُظلَّل شاهد (المرفقات تُعرض صفحتها كاملة) تُظلَّل عبارة البند الحرفية ويُمرَّر إليها
@@ -4559,7 +4560,7 @@ function trPrevSpot() {
   for (let k = (TR.cur ?? 0) - 1; k >= 0; k--) if (TR.st[k] !== "skip") return k;
   return -1;
 }
-const trPrevBtn = () => trPrevSpot() >= 0 ? `<div class="tr-prevrow"><button type="button" class="tr-prev" id="tr-prev">▶ السابق</button></div>` : "";
+const trPrevBtn = () => trPrevSpot() >= 0 ? `<div class="tr-prevrow"><button type="button" class="tr-prev" id="tr-prev"><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 1 L9 5 L2 9 Z" fill="currentColor"/></svg>السابق</button></div>` : "";
 function trOpenSpot(i) {
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];

@@ -2748,7 +2748,9 @@ html[data-theme="light"]:not(.night) { --frame: #9c7a2e; }
 /* خط الزخرفة الذهبي: أخف */
 .home-tiles .tile::after, .tr-pick::after { opacity: .55; height: 1.5px; box-shadow: 0 0 3px 0 rgba(220,184,102,.22); background: linear-gradient(90deg, transparent, rgba(220,184,102,.8) 30%, rgba(243,220,152,.9) 50%, rgba(220,184,102,.8) 70%, transparent); }
 
-.tr-prevrow { display: flex; justify-content: flex-start; margin: 0 0 8px; }
-.tr-prev { flex: 0 0 auto; margin: 0; padding: 4px 12px; font-size: .8rem; background: transparent; border: 1px solid var(--frame); color: inherit; border-radius: 999px; }
+.tr-prevrow { display: flex; justify-content: flex-start; margin: 0 0 10px; }
+.tr-prev { display: inline-flex; align-items: center; gap: 7px; margin: 0; padding: 6px 15px 6px 13px; font: inherit; font-size: .85rem; font-weight: 600; line-height: 1; color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); border: 1px solid color-mix(in srgb, var(--brand) 45%, transparent); border-radius: 999px; cursor: pointer; }
+.tr-prev svg { flex: 0 0 auto; }
 
-.chk-ref { display: inline-block; margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--frame); font-size: .72rem; opacity: .9; white-space: nowrap; }
+.chk-ref { flex: 0 0 auto; margin-inline-start: 6px; padding: 1px 8px; font: inherit; font-size: .72rem; line-height: 1.6; color: inherit; background: transparent; border-radius: 999px; border: 1px solid var(--frame); white-space: nowrap; cursor: pointer; }
+.chk-cbnote { flex: 1 1 100%; font-size: .8rem; line-height: 1.7; opacity: .85; padding: 2px 4px 0; }
