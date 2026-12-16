@@ -2748,6 +2748,7 @@ html[data-theme="light"]:not(.night) { --frame: #9c7a2e; }
 /* خط الزخرفة الذهبي: أخف */
 .home-tiles .tile::after, .tr-pick::after { opacity: .55; height: 1.5px; box-shadow: 0 0 3px 0 rgba(220,184,102,.22); background: linear-gradient(90deg, transparent, rgba(220,184,102,.8) 30%, rgba(243,220,152,.9) 50%, rgba(220,184,102,.8) 70%, transparent); }
 
-.tr-prev { flex: 0 0 auto; margin: 0; background: transparent; border: 1.5px solid var(--frame); color: inherit; }
+.tr-prevrow { display: flex; justify-content: flex-start; margin: 0 0 8px; }
+.tr-prev { flex: 0 0 auto; margin: 0; padding: 4px 12px; font-size: .8rem; background: transparent; border: 1px solid var(--frame); color: inherit; border-radius: 999px; }
 
 .chk-ref { display: inline-block; margin-inline-start: 6px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--frame); font-size: .72rem; opacity: .9; white-space: nowrap; }

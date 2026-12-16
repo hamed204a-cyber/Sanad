@@ -4554,13 +4554,13 @@ function trPrevSpot() {
   for (let k = (TR.cur ?? 0) - 1; k >= 0; k--) if (TR.st[k] !== "skip") return k;
   return -1;
 }
-const trPrevBtn = () => trPrevSpot() >= 0 ? `<button type="button" class="tr-prev" id="tr-prev">→ السابق</button>` : "";
+const trPrevBtn = () => trPrevSpot() >= 0 ? `<div class="tr-prevrow"><button type="button" class="tr-prev" id="tr-prev">→ السابق</button></div>` : "";
 function trOpenSpot(i) {
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];
   if (s) return trResult(i);
-  $("#tr-card").innerHTML = `<span class="tr-here">● النقطة المضيئة في الصورة</span><div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">ما حكمك؟</div>
-    <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>${trPrevBtn() ? `<div class="tr-nav">${trPrevBtn()}</div>` : ""}`;
+  $("#tr-card").innerHTML = `${trPrevBtn()}<span class="tr-here">● النقطة المضيئة في الصورة</span><div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">ما حكمك؟</div>
+    <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>`;
 }
 function trJudge(bad) {
   const i = TR.cur, p = TR.sc.spots[i], right = bad === p.bad;
@@ -4588,11 +4588,11 @@ function trResult(i) {
     ? ln(s.ok, s.ok ? "حكمك: <b>سليم</b>، صحيح" : "خطأ، والصحيح أنها <b>سليمة</b>")
     : ln(s.judged, s.judged ? "حكمك: <b>مخالفة</b>، صحيح (5 نقاط)" : "خطأ، والصحيح أنها <b>مخالفة</b>")
       + ln(s.art, s.art ? `المادة: <b>${esc(s.pick || trArtName(p))}</b>، صحيحة (10 نقاط)` : `اخترت: <b>${esc(s.pick || "")}</b>، خطأ<br>والصحيحة: <b>${esc(trArtName(p))}</b>`);
-  $("#tr-card").innerHTML = `<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
+  $("#tr-card").innerHTML = `${trPrevBtn()}<div class="tr-h ${s.ok ? "good" : "oops"}">${head}</div>${verdict}<p>${esc(p.see)}</p>
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
     ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
     ${p.bad ? trPath(p) : ""}
-    <div class="tr-nav">${trPrevBtn()}<button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
+    <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
 }
 // مسار الإجراء والإثبات للمخالفة: من لوائح التفتيش نصاً، ومن سياسة الالتزام إن أضافها المستخدم للمكتبة (pol: أرقام الإجراءات فقط)
 const TR_SRC = {
