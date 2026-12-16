@@ -4554,7 +4554,7 @@ function trPrevSpot() {
   for (let k = (TR.cur ?? 0) - 1; k >= 0; k--) if (TR.st[k] !== "skip") return k;
   return -1;
 }
-const trPrevBtn = () => trPrevSpot() >= 0 ? `<div class="tr-prevrow"><button type="button" class="tr-prev" id="tr-prev">◀ السابق</button></div>` : "";
+const trPrevBtn = () => trPrevSpot() >= 0 ? `<div class="tr-prevrow"><button type="button" class="tr-prev" id="tr-prev">▶ السابق</button></div>` : "";
 function trOpenSpot(i) {
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];
