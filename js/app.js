@@ -3369,10 +3369,10 @@ const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `الم
 // البنود التي فُتحت مادتها في هذه الجلسة تبقى مميزة عند الرجوع، وتُنسى عند تحديث الصفحة
 const CK_SEEN = new Set();
 function chkItem(it, si, i, tag) {
-  const [r, k, f] = it, a = chkArt(k, f);
+  const [r, k, f] = it, cb = String(k).startsWith("cbahi|"), a = cb ? null : chkArt(k, f);
   const lbl = a ? (/^\d+$/.test(String(a.num)) ? artNo(a) : articleLabel(a)) : "";
   const full = a ? `${articleLabel(a)}، ${state.docs.get(a.docId)?.title || ""}` : "";
-  return `<div class="chk-it${CK_SEEN.has(si + "|" + i) ? " seen" : ""}">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
+  return `<div class="chk-it${CK_SEEN.has(si + "|" + i) ? " seen" : ""}">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${cb ? `<span class="chk-ref">${esc(k.slice(6))}</span>` : ""}${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
 }
 function chkOpen() {
   if (!CK.sec && !CK.q && FAC_CHK[$("#fac-type").value]) { CK.sec = FAC_CHK[$("#fac-type").value]; ckSave(); }
@@ -3392,6 +3392,7 @@ function chkDraw() {
   const si = CHK_SEC.indexOf(S);
   $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="ابحث في ${esc(S.t)}…" autocomplete="off"></div>
     <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.</p>
+    ${S.note ? `<p class="hint small chk-hint">${esc(S.note)}</p>` : ""}
     <div class="chk-list">${S.items.map((it, i) => chkItem(it, si, i)).join("")}</div>`;
   $("#chk-body").scrollTop = 0;
   // البحث يثبت تحت الشريط العلوي أثناء التمرير
