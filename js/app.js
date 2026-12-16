@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.34";
+const APP_VERSION = "1.10.35";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -2113,11 +2113,16 @@ async function pvSyncSave() {
 }
 $("#pv-save").addEventListener("click", async () => {
   const local = PV.src; if (!local) return;
-  const b = $("#pv-save"); b.disabled = true;
-  try {
-    if (b.dataset.on === "1") { await origRemove(local); toast("أُزيل الأصل من الجهاز"); }
-    else { b.textContent = "جارٍ الحفظ…"; await origSave(local); toast("حُفظ الأصل على الجهاز، ويفتح بدون إنترنت"); }
-  } catch { toast("تعذّر الحفظ، تأكد من الاتصال بالإنترنت"); }
+  const b = $("#pv-save");
+  if (b.dataset.on === "1") {
+    // الحذف يحتاج تأكيداً بعد تنويه واضح
+    if (!(await askConfirm(`سيُحذف «${$("#pv-t").textContent}» من هذا الجهاز، ولن يفتح بدون إنترنت حتى تحفظه مرة أخرى.`, { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف", danger: true }))) return;
+    b.disabled = true;
+    try { await origRemove(local); toast("أُزيل الأصل من الجهاز"); } catch { toast("تعذّر الحذف، حاول مرة أخرى"); }
+  } else {
+    b.disabled = true; b.textContent = "جارٍ الحفظ…";
+    try { await origSave(local); toast("حُفظ الأصل على الجهاز، ويفتح بدون إنترنت"); } catch { toast("تعذّر الحفظ، تأكد من الاتصال بالإنترنت"); }
+  }
   b.disabled = false; pvSyncSave(); origStat();
 });
 async function origStat() {
@@ -2138,7 +2143,7 @@ $("#orig-all")?.addEventListener("click", async () => {
   btn.disabled = false; origStat();
 });
 $("#orig-clear")?.addEventListener("click", async () => {
-  if (!window.confirm("مسح كل الأصول المحفوظة من الجهاز؟")) return;
+  if (!(await askConfirm("سيُحذف كل الأصول المحفوظة من هذا الجهاز (نحو 90 ميجا)، ولن تفتح بدون إنترنت حتى تحفظها مرة أخرى.", { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف الكل", danger: true }))) return;
   await caches.delete(ORIG_CACHE); toast("أُزيلت الأصول المحفوظة"); origStat();
 });
 origStat();
@@ -3745,6 +3750,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.35": [
+    ["⚠️", "تأكيد قبل الحذف", "حذف أصل محفوظ أو مسح كل الأصول يعرض تنويهاً ثم يطلب التأكيد."],
+  ],
   "1.10.34": [
     ["📴", "الأصول الرسمية بدون إنترنت", "زر «حفظ للعمل بدون إنترنت» داخل العارض يحفظ ملف الجهة على الجهاز، وفي الإعدادات زر «حفظ كل الأصول» و«مسح المحفوظ»."],
   ],
