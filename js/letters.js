@@ -529,7 +529,7 @@ async function cropBox(src, label = "") {
   d.innerHTML = `<h3>تحديد منطقة التفريغ${escH(label)}</h3>
     <p class="hint small">اسحب زوايا المربع لتحديد الجزء المطلوب، أو حرّك المربع كاملاً. يُفرَّغ ما بداخله فقط.</p>
     <div class="crop-stage"><div class="crop-box"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
-    <div class="row"><button class="primary" data-v="1">تفريغ المحدد</button><button type="button" data-v="all">الصورة كاملة</button><button type="button" data-v="0">إلغاء</button></div>`;
+    <div class="row"><button class="primary" data-v="1">تفريغ المحدد</button><button type="button" data-v="all">الصورة كاملة</button><button type="button" data-v="share">مشاركة المحدد</button><button type="button" data-v="0">إلغاء</button></div>`;
   const stage = d.querySelector(".crop-stage"), box = d.querySelector(".crop-box"); stage.prepend(pv);
   const lay = () => { box.style.left = r.x * 100 + "%"; box.style.top = r.y * 100 + "%"; box.style.width = r.w * 100 + "%"; box.style.height = r.h * 100 + "%"; };
   const cl = (v, a, z) => Math.min(z, Math.max(a, v));
@@ -553,21 +553,34 @@ async function cropBox(src, label = "") {
   const end = () => { drag = null; }; stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
   return new Promise((res) => {
     let out = null;
-    d.addEventListener("click", (e) => {
+    const cut = (q) => {
+      const sx = Math.round(q.x * W), sy = Math.round(q.y * H), sw = Math.max(1, Math.round(q.w * W)), sh = Math.max(1, Math.round(q.h * H));
+      const c = document.createElement("canvas"); c.width = sw; c.height = sh;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, sw, sh); g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+      return c;
+    };
+    d.addEventListener("click", async (e) => {
       const b = e.target.closest("button[data-v]"); if (!b) return;
-      if (b.dataset.v !== "0") {
-        const q = b.dataset.v === "all" ? { x: 0, y: 0, w: 1, h: 1 } : r;
-        const sx = Math.round(q.x * W), sy = Math.round(q.y * H), sw = Math.max(1, Math.round(q.w * W)), sh = Math.max(1, Math.round(q.h * H));
-        const c = document.createElement("canvas"); c.width = sw; c.height = sh;
-        const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, sw, sh); g.drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
-        out = c;
-      }
+      // مشاركة المحدد: ترسل الصورة مباشرة ولا تغلق النافذة (يبقى التفريغ متاحاً)
+      if (b.dataset.v === "share") return shareImage(cut(r));
+      if (b.dataset.v !== "0") out = cut(b.dataset.v === "all" ? { x: 0, y: 0, w: 1, h: 1 } : r);
       d.close();
     });
     d.addEventListener("cancel", () => d.close());
     d.addEventListener("close", () => { d.remove(); res(out); });
     document.body.appendChild(d); lay(); d.showModal();
   });
+}
+// مشاركة صورة الخطاب المحددة مباشرة (كما في shareLetter: مشاركة الجهاز، وإن لم تتوفر يُحفظ الملف)
+async function shareImage(canvas) {
+  const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", 0.92));
+  if (!blob) return C.toast("تعذّر تجهيز الصورة للمشاركة", 4000);
+  const file = new File([blob], "letter-" + Date.now() + ".jpg", { type: "image/jpeg" });
+  if (!C.IN_CLAUDE && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "صورة خطاب" }); return; }
+    catch (e) { if (e?.name === "AbortError") return; }
+  }
+  if (await C.download(file.name, blob)) C.toast("المشاركة غير مدعومة هنا، وحُفظت الصورة لإرسالها.", 4500);
 }
 const isPic = (f) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic)$/.test(f.name.toLowerCase());
 async function importFiles(files) {
