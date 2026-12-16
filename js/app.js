@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.30";
+const APP_VERSION = "1.10.31";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3688,6 +3688,10 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.31": [
+    ["🛠️", "إصلاح أزرار التدريب", "كانت أزرار «سليم» و«مخالفة» لا تستجيب في بعض العلامات (الكوب والشطيرة، وطعام الكاونتر، والمفارش، والمراييل على الأرض)، وصارت تعمل."],
+    ["⬅️", "زر «السابق» في التدريب", "صار في كل مشاهد التدريب والمحاكاة زر «السابق» للرجوع إلى العلامة التي قبل الحالية."],
+  ],
   "1.10.30": [
     ["🗂️", "واقعة اليوم منسدلة", "صارت البطاقة كلها منسدلة: مفتوحة قبل الإجابة، ومطوية بعد كشفها حتى الغد."],
     ["✨", "خط ذهبي أخف", "الخط الذهبي على البلاطات صار أخف، وحُذفت فقرة «سَنَد هو اجتهاد…» من أسفل الرئيسية لأنها في «عن سند»."],
@@ -4544,18 +4548,24 @@ function trDraw() {
   }
   if (TR.cur == null) $("#tr-card").innerHTML = done === spots.length ? trSummary() : `<p class="hint tr-tip">اضغط على أي علامة <b>؟</b> في المشهد لتفحصها.</p>`;
 }
+// السابق: آخر علامة قبل الحالية لم تُستبعد (في كل المشاهد)، أو -1 إن لم توجد
+function trPrevSpot() {
+  for (let k = (TR.cur ?? 0) - 1; k >= 0; k--) if (TR.st[k] !== "skip") return k;
+  return -1;
+}
+const trPrevBtn = () => trPrevSpot() >= 0 ? `<button type="button" class="tr-prev" id="tr-prev">→ السابق</button>` : "";
 function trOpenSpot(i) {
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];
   if (s) return trResult(i);
   $("#tr-card").innerHTML = `<span class="tr-here">● النقطة المضيئة في الصورة</span><div class="tr-h">${esc(p.t)}</div><p>${esc(p.see)}</p><div class="tr-q">ما حكمك؟</div>
-    <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>`;
+    <div class="tr-jd"><button type="button" class="tr-bad" data-j="1">❌ مخالفة</button><button type="button" class="tr-ok" data-j="0">✓ سليم</button></div>${trPrevBtn() ? `<div class="tr-nav">${trPrevBtn()}</div>` : ""}`;
 }
 function trJudge(bad) {
   const i = TR.cur, p = TR.sc.spots[i], right = bad === p.bad;
   if (right) TR.score += 5;
   if (p.bad) {
-    const opts = trShuffle([p, ...p.d.filter((k) => trArt(k))]); TR.opts = opts;
+    const opts = trShuffle([p, ...(p.d || []).filter((k) => trArt(k))]); TR.opts = opts;
     $("#tr-card").innerHTML = `<div class="tr-h ${right ? "good" : "oops"}">${right ? "إجابة صحيحة، هذه مخالفة! حصلت على 5 نقاط" : "انتبه: هذه مخالفة"}</div><p>${esc(p.see)}</p><div class="tr-q">ما المادة المنطبقة؟</div>
       <div class="tr-opts">${opts.map((o, j) => `<button type="button" data-o="${j}">${esc(trArtName(o))}</button>`).join("")}</div>`;
     TR.pend = { right };
@@ -4581,7 +4591,7 @@ function trResult(i) {
     ${p.info ? `<div class="tr-info"><b>💡 المعلومة</b>${esc(p.info)}</div>` : ""}
     ${p.k && trArt(p) ? `<button type="button" class="tr-art" data-i="${i}">📄 ${p.bad ? "" : "المرجع: "}${esc(trArtName(p))}</button>` : ""}
     ${p.bad ? trPath(p) : ""}
-    <div class="tr-nav"><button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
+    <div class="tr-nav">${trPrevBtn()}<button type="button" class="primary" id="tr-next">${TR.sc.spots.every((_, j) => TR.st[j]) ? "النتيجة" : "النقطة التالية"}</button></div>`;
 }
 // مسار الإجراء والإثبات للمخالفة: من لوائح التفتيش نصاً، ومن سياسة الالتزام إن أضافها المستخدم للمكتبة (pol: أرقام الإجراءات فقط)
 const TR_SRC = {
@@ -4661,6 +4671,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0], false, !!r.f); }
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, p.see || false, true); }
   if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
+  if (t.closest("#tr-prev")) { const pv = trPrevSpot(); if (pv >= 0) { TR.cur = null; trOpenSpot(pv); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
   if (t.closest("#tr-other")) return trStart(trPickScene(trGroup(TR.sc.id)));
   if (t.closest("#tr-home")) return trHome();
