@@ -11,7 +11,7 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.27";
+const APP_VERSION = "1.10.28";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3688,6 +3688,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.28": [
+    ["🔔", "واقعة اليوم بعد الإجابة", "بعد كشف الإجابة تبقى الواقعة منسدلة مطوية، وتتجدد مع اليوم التالي."],
+    ["✨", "لمسة ذهبية على البلاطات", "بلاطات الرئيسية وبلاطات التدريب والمحاكاة صارت بموجة ذهبية خفيفة أعلاها، وأزرار التكييف بإطار ذهبي."],
+    ["🪟", "نافذة «واقعة جديدة»", "أزرارها تلتف داخل النافذة ولا تخرج عن حدها."],
+  ],
   "1.10.27": [
     ["🖼️", "إطارات ذهبية", "بطاقة «عن سند» والتنويه، وبطاقات المواد في البحث، ونافذة التنويه عند الدخول صارت بإطار ذهبي، والتنبيه عن سريان المواد في صندوق ذهبي خفيف."],
   ],
@@ -5231,16 +5236,21 @@ function homeGreet() {
   try { $("#hh-date").textContent = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura", { weekday: "long", day: "numeric", month: "long" }).format(new Date()); } catch {}
 }
 homeGreet();
-function homeDaily() {
+let dailyDay = 0;
+// واقعة اليوم: تتجدد كل يوم؛ بعد كشف الإجابة تبقى منسدلة مطوية حتى الغد
+function homeDaily(openNow) {
   const pool = QUIZ.filter((x) => qzArt(x.k)), box = $("#daily"); if (!pool.length || !box) return;
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), it = pool[day % pool.length], a = qzArt(it.k);
+  dailyDay = day;
+  const done = LS.get("sanad-daily-ans", -1) === day;
   box.innerHTML = `<div class="dl-h"><span class="dl-badge">${ico("bulb")}واقعة اليوم</span><span class="muted small">ما المادة المنطبقة؟</span></div>
-    <p class="dl-q">${esc(it.q)}</p><div class="dl-ans" hidden>${qzAnswer(a, it.k, it.q)}</div>
-    <button type="button" class="dl-go">${ico("eye")}اكشف الإجابة</button>`;
+    <p class="dl-q">${esc(it.q)}</p>` + (done
+      ? `<details class="dl-fold"${openNow ? " open" : ""}><summary>الإجابة</summary><div class="dl-ans">${qzAnswer(a, it.k, it.q)}</div></details>`
+      : `<div class="dl-ans" hidden>${qzAnswer(a, it.k, it.q)}</div><button type="button" class="dl-go">${ico("eye")}اكشف الإجابة</button>`);
   box.hidden = false;
 }
 $("#daily").addEventListener("click", (e) => {
-  if (e.target.closest(".dl-go")) { $("#daily .dl-ans").hidden = false; e.target.closest(".dl-go").remove(); return; }
+  if (e.target.closest(".dl-go")) { LS.set("sanad-daily-ans", dailyDay); homeDaily(true); return; }
   const l = e.target.closest(".ans-link"); if (l) openArticle(qzArt(l.dataset.k));
 });
 
