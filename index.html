@@ -121,7 +121,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <div class="home-tiles">
         <button type="button" id="quiz-open" class="tile tile-quiz"><span class="tile-ic">💡</span><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
         <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>أكثر من 1000 بند فحص بموادها</small></button>
-        <button type="button" id="ask-open" class="tile tile-ask"><span class="tile-ic">🗣️</span><b>أسئلة مساعدة</b><small>أسئلة توجّهها لمسؤول المنشأة وتقيّم إجابته</small></button>
+        <button type="button" id="ask-open" class="tile tile-ask"><span class="tile-ic">🗣️</span><b>أسئلة الجولة</b><small>أسئلة تعليمية وإجابات موثّقة بأسانيدها</small></button>
         <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
         <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>تقييم ذاتي خاص بك، نتيجته لا تُرسل لأحد</small></button>
         <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
@@ -597,8 +597,8 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 </dialog>
 
 <!-- حقيبة المفتش -->
-<dialog id="ask" class="quiz full" aria-label="أسئلة مساعدة">
-  <div class="qz-top"><b>🗣️ أسئلة مساعدة</b><span id="ask-prog"></span><button type="button" id="ask-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<dialog id="ask" class="quiz full" aria-label="أسئلة الجولة">
+  <div class="qz-top"><b>🗣️ أسئلة الجولة</b><button type="button" id="ask-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="ask-body"></div>
 </dialog>
 <dialog id="exam" class="quiz full" aria-label="اختبار الكفاءة المهنية">
