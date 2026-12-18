@@ -1,3 +1,4 @@
+import { BACKUP_META, validateBackup } from "./audit.js";
 // تخزين محلي على الجهاز (IndexedDB) — يعمل بدون إنترنت
 const DB_NAME = "tayyeef";
 const DB_VER = 2;
@@ -28,10 +29,12 @@ function tx(stores, mode, fn) {
   return open().then((db) => new Promise((resolve, reject) => {
     const t = db.transaction(stores, mode);
     let result;
-    Promise.resolve(fn(t)).then((r) => (result = r));
-    t.oncomplete = () => resolve(result);
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error);
+    let failure;
+    t.oncomplete = () => failure ? reject(failure) : resolve(result);
+    t.onerror = () => reject(failure || t.error);
+    t.onabort = () => reject(failure || t.error || new Error("أُلغي الحفظ"));
+    const abort = (err) => { failure = err; try { t.abort(); } catch { reject(err); } };
+    try { Promise.resolve(fn(t)).then((r) => (result = r), abort); } catch (err) { abort(err); }
   }));
 }
 
@@ -67,16 +70,30 @@ export const db = {
   },
 
   async exportAll() {
-    const [docs, articles, history, letters] = await Promise.all([this.getAll("docs"), this.getAll("articles"), this.getAll("history"), this.getAll("letters")]);
-    return { app: "tayyeef", version: 1, exportedAt: new Date().toISOString(), docs, articles, history, letters };
+    const stores = ["docs", "articles", "history", "letters", "meta"];
+    const [docs, articles, history, letters, meta] = await tx(stores, "readonly",
+      t => Promise.all(stores.map(s => reqP(t.objectStore(s).getAll()))));
+    return { app: "tayyeef", version: 2, exportedAt: new Date().toISOString(), docs, articles, history, letters, meta: meta.filter(r => BACKUP_META.includes(r.key)) };
   },
 
   importAll(data) {
-    return tx(["docs", "articles", "history", "letters"], "readwrite", (t) => {
-      for (const d of data.docs || []) t.objectStore("docs").put(d);
-      for (const a of data.articles || []) t.objectStore("articles").put(a);
-      for (const h of data.history || []) t.objectStore("history").put(h);
-      for (const l of data.letters || []) if (l && l.id) t.objectStore("letters").put(l);
+    validateBackup(data);
+    return tx(["docs", "articles", "history", "letters", "meta"], "readwrite", async (t) => {
+      const ds = t.objectStore("docs"), as = t.objectStore("articles");
+      const accepted = new Set(), skipped = [];
+      for (const d of data.docs) {
+        const current = await reqP(ds.get(d.id));
+        // المرجع المدمج الحالي لا يُستبدل بنسخة قديمة من جهاز آخر.
+        if (current?.source === "bundled" || d.source === "bundled") { skipped.push(d.id); continue; }
+        for (const k of await reqP(as.index("docId").getAllKeys(d.id))) as.delete(k);
+        ds.put(d); accepted.add(d.id);
+      }
+      let articles = 0;
+      for (const a of data.articles) if (accepted.has(a.docId)) { as.put(a); articles++; }
+      for (const h of data.history) t.objectStore("history").put(h);
+      for (const l of data.letters) t.objectStore("letters").put(l);
+      for (const m of data.meta || []) t.objectStore("meta").put(m);
+      return { docs: accepted.size, articles, skipped: skipped.length };
     });
   },
 };
