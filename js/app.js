@@ -13,7 +13,7 @@ import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, 
 
 import { answerStats, validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
 
-const APP_VERSION = "1.10.38";
+const APP_VERSION = "1.10.40";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -352,6 +352,8 @@ window.addEventListener("offline", updateNet);
 /* ---------------- المكتبة ---------------- */
 // وثائق محمية: تُعرض بعنوانها فقط مهما كانت النسخة المحفوظة على الجهاز (حتى لو حُفظت قبل إضافة علامة الحماية)
 const LOCKED_DOCS = new Set(["pol-compl"]);
+// الأدلة الإرشادية متاحة للبحث والمكتبة والجولة، لا تدخل في التكييف النظامي الآلي.
+const GUIDANCE_ONLY = new Set(["guide-mpox", "guide-deaths"]);
 async function loadLibrary() {
   let [docs, arts] = await Promise.all([db.getAll("docs"), db.getAll("articles")]);
   for (const d of docs) if (LOCKED_DOCS.has(d.id)) { d.locked = true; d.count = 0; }
@@ -437,7 +439,7 @@ function scopePicker(px, key, onChange) {
 function qsNorm(x) { return x.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ً-ْـ]/g, ""); }
 const QS = scopePicker("qs", "qsScope2", () => { if ($("#qs-input").value.trim()) runQuick(); });
 const DS = scopePicker("ds", "dsScope", () => { if (state.lastQ && !$("#results-wrap").hidden) $("#btn-search").click(); });
-function fillQsScope(docs) { QS.fill(docs); DS.fill(docs); }
+function fillQsScope(docs) { QS.fill(docs); DS.fill(docs.filter((d) => !GUIDANCE_ONLY.has(d.id))); }
 
 async function loadBundled(force = false) {
   try {
@@ -667,7 +669,7 @@ function catsFor(text) {
 function runSearch(q, append = false, limit = 30) {
   q = dialect(q);
   // النطاق: مصادر محددة (واحد أو أكثر)، أو الكل مع تقديم الأنسب، أو الكل شاملاً بلا أولوية
-  const F = DS.get(), wide = !F && DS.wide, inF = (id) => !F || F.has(id);
+  const F = DS.get(), wide = !F && DS.wide, inF = (id) => (!F || F.has(id)) && !GUIDANCE_ONLY.has(id);
   if (!append) { state.lastQ = q; state.limit = limit; }
   const cats = catsFor(q);
   // الشامل: كل الوثائق بوزن متساوٍ وعدد نتائج أكبر؛ الافتراضي: كل الوثائق مع تقديم الأنسب لنوع المخالفة
@@ -681,7 +683,8 @@ function runSearch(q, append = false, limit = 30) {
     boost = new Map(cats.slice(0, 2).flatMap((c) => [...c.annexes.map((n) => ["annex-" + n, 1.35]), ...c.docs.map((d) => [d, 1.35])]));
     for (const n of ax) boost.set("annex-" + n, 1.7); // المرفق الخاص بالنشاط المذكور في الواقعة
   }
-  let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: F, boostDocs: boost });
+  const legalScope = new Set([...state.docs.keys()].filter(inF));
+  let found = state.index.search(q, { limit: wide ? limit * 2 : limit, docIds: legalScope, boostDocs: boost });
   // المواد النظامية الأساسية لنوع المخالفة الأرجح (الحظر والعقوبة) تُقدَّم دائماً
   // الوقائع المحددة المعروفة (صيدلي في صيدليتين، صرف بلا وصفة، إفشاء سر…) ← المادة الحاكمة لها أولاً
   const qx0 = append ? null : qsExpand(q), byId = (id) => artBy(...id.split(":"));
@@ -1498,7 +1501,7 @@ function quickResults(q, n = 12, scope = null) {
   for (const o of annexOut.filter((o) => o.strong)) add(o.a, "البند المنطبق", o.c);
   for (const p of pins) add(p.a, p.pen ? "عقوبة" : "مادة أساسية");
   for (const o of annexOut) add(o.a, "المرفق المختص", o.c);
-  for (const r of found) { if (out.length >= n) break; add(r.article, ""); }
+  for (const r of found) { if (out.length >= n) break; add(r.article, GUIDANCE_ONLY.has(r.article.docId) ? "مرجع استرشادي" : ""); }
   return out.slice(0, n);
 }
 const PENALTY_TAG = /يعاقب|يُعاقب|بغرامة|غرامة مالية/;
@@ -2302,8 +2305,8 @@ function openArticle(a, docLine, terms, hint, ctx, exact) {
   const lat = (a.text.match(/[A-Za-z]/g) || []).length, arb = (a.text.match(/[\u0600-\u06FF]/g) || []).length;
   $("#art-text").classList.toggle("ltr", lat > arb * 2);
   // صفحة بالإنجليزية: ترجمة عربية استرشادية تحتها، موسومة بأنها ليست النص الرسمي (أو إحالة إلى النص العربي الصادر في المرفق نفسه)
-  if (a.tr || a.trRef) $("#art-text").insertAdjacentHTML("beforeend", `<div class="art-tr"><div class="art-tr-h">${a.tr ? "ترجمة عربية استرشادية" : "النص العربي"}</div>
-    ${a.tr ? `<p class="art-tr-n">ترجمة غير رسمية للتوضيح فقط، وليست جزءاً من النص. المعتمد هو النص الإنجليزي أعلاه كما صدر من وزارة الصحة.</p><div class="art-tr-t">${highlight(esc(a.tr), terms || [])}</div>` : `<p class="art-tr-n">${esc(a.trRef)}</p>`}</div>`);
+  if (a.tr || a.trRef) $("#art-text").insertAdjacentHTML("beforeend", `<div class="art-tr"><div class="art-tr-h">${a.tr ? (a.docId === "guide-mpox" ? "ملخص عربي استرشادي" : "ترجمة عربية استرشادية") : "النص العربي"}</div>
+    ${a.tr ? `<p class="art-tr-n">${a.docId === "guide-mpox" ? "ملخص للتوضيح فقط وليس جزءاً من الدليل الرسمي. المرجع هو النص الإنجليزي أعلاه كما صدر من الجهة المصدرة." : "ترجمة غير رسمية للتوضيح فقط، وليست جزءاً من النص. المعتمد هو النص الإنجليزي أعلاه كما صدر من الجهة المصدرة."}</p><div class="art-tr-t">${highlight(esc(a.tr), terms || [])}</div>` : `<p class="art-tr-n">${esc(a.trRef)}</p>`}</div>`);
   $("#art-doc").classList.remove("open");
   $("#art-cite").onclick = () => copyText(citation(`${articleLabel(a)}${d ? " من " + d.title : ""}`, a.text.trim()), "تم نسخ الاستشهاد، الصقه في المذكرة");
   $("#art-listen").onclick = () => toggleListen(`${articleLabel(a)}. ${a.text}`);
@@ -2839,9 +2842,20 @@ const AP = {
   },
   applyFs() { const n=Math.min(1.5,Math.max(.85,Number(this.fs)||1)); document.documentElement.style.setProperty("--ui-scale", n); document.documentElement.style.setProperty("--txt", 1); },
   sync() {
-    for (const b of document.querySelectorAll("#ap-theme button")) b.classList.toggle("on", b.dataset.v === this.theme);
-    for (const b of document.querySelectorAll("#ap-fs button")) b.classList.toggle("on", b.dataset.v === this.fs);
-    const na = document.getElementById("nt-auto"); if (na) { na.checked = this.night.auto; $("#nt-from").value = this.night.from; $("#nt-to").value = this.night.to; $("#nt-times").classList.toggle("off", !this.night.auto); }
+    for (const [selector, selected] of [["#ap-theme button",this.theme],["#ap-fs button",this.fs]]) {
+      for (const b of document.querySelectorAll(selector)) {
+        const on=b.dataset.v===selected; b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on));
+      }
+    }
+    const na = document.getElementById("nt-auto"); if (na) {
+      const enabled=!!this.night.auto;
+      na.checked=enabled;
+      const from=$("#nt-from"),to=$("#nt-to");
+      from.value=this.night.from;to.value=this.night.to;
+      from.disabled=to.disabled=!enabled;
+      $("#nt-times").classList.toggle("off",!enabled);
+      const hint=$("#nt-hint"); if(hint) hint.textContent=enabled?"حدّد وقت البداية والنهاية. إذا تساوى الوقتان فلن يعمل التفعيل التلقائي.":"اختر «ليلي» يدوياً أو فعّل الجدولة لتعديل وقت البداية والنهاية.";
+    }
   },
   saveNight() { localStorage.setItem("sanad-night", JSON.stringify(this.night)); this.applyTheme(); this.sync(); },
 };
@@ -3535,7 +3549,7 @@ function chkArt(k, f) {
 const ckNorm = (s) => String(s).replace(/[ًٌٍَُِّْـ]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي").toLowerCase();
 // اسم مختصر للمرجع يتسع في زر المادة أمام البند
 const artNo = (a) => a.page ? `ص ${a.num}` : a.unit ? `${a.unit} ${a.num}` : `م ${a.num}`;
-const CK_DOC = { "law-hiv": "نظام الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء", "moh-cssd": "معايير التعقيم المركزي" };
+const CK_DOC = { "reg-bms": "لائحة بدائل الحليب", "guide-mpox": "دليل جدري القردة", "guide-deaths": "دليل الوفيات 2017",  "law-hiv": "نظام الإيدز", "law-phi": "نظام المؤسسات", "reg-phi": "لائحة المؤسسات", "law-hp": "نظام المهن الصحية", "reg-hp": "لائحة المهن الصحية", "law-pharm": "نظام الصيدلة", "reg-pharm": "لائحة الصيدلة", "pharm-a6": "مرفق 6 للائحة الصيدلة", "pharm-a10": "مدونة التوزيع والتخزين", "law-bms": "نظام بدائل حليب الأم", "guide-sec": "دليل الأمن والسلامة", "sfda-mds12": "اشتراطات الغذاء والدواء", "moh-cssd": "معايير التعقيم المركزي" };
 const ckDoc = (a) => CK_DOC[a.docId] || (/^annex-(\d+)$/.test(a.docId) ? `المرفق ${a.docId.slice(6)}` : shortTitle(state.docs.get(a.docId)?.title || "", 20));
 // البنود التي فُتحت مادتها في هذه الجلسة تبقى مميزة عند الرجوع، وتُنسى عند تحديث الصفحة
 const CK_SEEN = new Set();
@@ -3860,6 +3874,12 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.40": [
+    ["✓", "دليل الجولة", "إضافة جدري القردة واستكمال بدائل حليب الأم والعوز المناعي والوفيات بأسانيدها، مع تمييز الإرشادات عن الأحكام النظامية."],
+  ],
+  "1.10.39": [
+    ["✓", "إعدادات المظهر", "ترتيب أوضح لخيارات المظاهر وحجم الخط، وتوقيت الليل التلقائي بتسميات مستقلة."],
+  ],
   "1.10.38": [
     ["✓", "دقة المحتوى والنتائج", "توضيح نطاق الأسانيد والاستثناءات، وتمييز الإجابات الجزئية وغير المنطبقة، وتعليق الحسابات التي تحتاج تحققاً."],
     ["📴", "تحسين العمل بدون إنترنت", "اكتمال صور التدريب، والتحقق من ملفات الأصول وتحديث حالة حفظها."],
