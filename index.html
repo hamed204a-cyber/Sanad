@@ -18,6 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="fonts/majalla.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="devices.css">
 <script>/* المظهر المحفوظ يُطبَّق قبل أول رسم للصفحة (لا ومضة بالمظهر الافتراضي عند التحديث)، نفس منطق AP.applyTheme */
 try{var L=localStorage;if(!L.getItem("sanad-glass-def")){L.setItem("sanad-glass-def","1");var o0=L.getItem("sanad-theme");if(!o0||o0==="auto")L.setItem("sanad-theme","glass")}
 var th=L.getItem("sanad-theme")||"glass",fs=L.getItem("sanad-fs"),nt={};try{nt=JSON.parse(L.getItem("sanad-night")||"{}")}catch(e){}
@@ -121,6 +122,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
       <div class="home-tiles">
         <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>الاشتراطات والأسئلة وأسانيدها</small></button>
+        <button type="button" id="devices-open" class="tile tile-devices"><span class="tile-ic">🩺</span><b>موسوعة الأجهزة</b><small>أجهزة صحية مصوّرة وأسانيدها</small></button>
         <button type="button" id="quiz-open" class="tile tile-quiz"><span class="tile-ic">💡</span><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
         <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
         <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>تقييم ذاتي خاص بك، نتيجته لا تُرسل لأحد</small></button>
@@ -591,6 +593,11 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
   <div id="ask-body" hidden></div>
 </dialog>
 
+<!-- موسوعة الأجهزة الصحية التعليمية -->
+<dialog id="devices" class="quiz full" aria-label="موسوعة الأجهزة الصحية">
+  <div class="qz-top"><b>موسوعة الأجهزة</b><span></span><button id="devices-close" type="button" class="qz-x" aria-label="إغلاق">×</button></div>
+  <div id="devices-root"></div>
+</dialog>
 <!-- خطاباتي -->
 <dialog id="ml" class="quiz full" aria-label="خطاباتي">
   <div class="qz-top"><button type="button" id="ml-up" class="chk-up ml-up" hidden aria-label="الرجوع إلى خطاباتي"><span class="chk-up-ar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>خطاباتي</span></button><b id="ml-ttl">✉️ خطاباتي</b><span id="ml-sub"></span><button type="button" id="ml-more" class="ml-more" hidden aria-label="خيارات الخطاب"><svg class="sv" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button><button type="button" id="ml-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
