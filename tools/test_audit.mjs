@@ -50,7 +50,7 @@ test("Round questions: selected category, expandable answers, references and no 
     $:id=>els[id], esc:String, arNum:String, nW:String,
     qzArt:k=>keys.get(k), artNo:a=>a.num, KIT_DOC:{}, state:{docs}, shortTitle:String,
     openArticle:a=>{opened=a;}, CK, CHK_SEC:[{id:"lab",items:[1,2],t:"المختبر"}], FAC_CHK:{}, ckSave(){}, ico:String,
-    chkDraw(){draws++;vm.runInContext("chkHeader()",context);}, chkUp(){ups++;CK.sec=null;}, requestAnimationFrame:fn=>fn()
+    dlgInner(){}, chkDraw(){draws++;vm.runInContext("chkHeader()",context);}, chkUp(){ups++;CK.sec=null;}, requestAnimationFrame:fn=>fn()
   });
   vm.runInContext(app.slice(app.indexOf("const ROUND ="),app.indexOf("function chkDraw()")),context);
   vm.runInContext(src,context);
@@ -143,5 +143,39 @@ test("Main quick search accepts three meaningful words; punctuation does not cou
   }
   assert.match(html,/id="qs-word-note"[^>]*>٣ كلمات على الأقل/);
   assert(!app.includes("أربع كلمات"));
+});
+
+test("Nested dialog history: one back per internal page, source closes first, repeated back preserves guide",()=>{
+ const app=readFileSync("js/app.js","utf8");
+ const ev={};let stack=[null],pos=0;const hist={pushState(s){stack=stack.slice(0,pos+1);stack.push(s);pos++},back(){this.go(-1)},go(n){pos+=n;assert(pos>=0);ev.popstate({state:stack[pos]})}};
+ class Dialog{constructor(){this.open=false;this.handlers={}}showModal(){this.open=true}close(){this.open=false;this.handlers.close?.()}addEventListener(k,f){this.handlers[k]=f}dispatchEvent(e){this.handlers.cancel?.(e);return !e.defaultPrevented}}
+ const ctx=vm.createContext({HTMLDialogElement:Dialog,history:hist,addEventListener:(k,f)=>ev[k]=f,TA:{pushed:false},show(){},tilesArrange(){},Event, setTimeout,console});
+ vm.runInContext(app.slice(app.indexOf("const DLG ="),app.indexOf("// أيقونة المشاركة")),ctx);
+ const guide=new Dialog(),art=new Dialog(),pdf=new Dialog();
+ ctx.guide=guide;ctx.art=art;ctx.pdf=pdf;ctx.section="hiv";
+ guide.showModal();vm.runInContext('dlgInner(guide,()=>section=null,"round-sec")',ctx);art.showModal();pdf.showModal();
+ assert.equal(pos,4);
+ hist.back();assert(!pdf.open&&art.open&&guide.open);assert.equal(ctx.section,"hiv");
+ hist.back();assert(!art.open&&guide.open);assert.equal(ctx.section,"hiv");
+ hist.back();assert(guide.open);assert.equal(ctx.section,null);
+ hist.back();assert(!guide.open);
+ guide.showModal();ctx.section="hiv";vm.runInContext('dlgInner(guide,()=>section=null,"round-sec")',ctx);
+ // Native gesture that skipped history entries: remain in guide and reconstruct guard.
+ hist.go(-2);assert(guide.open);assert.equal(ctx.section,null);assert.equal(pos,1);
+ hist.back();assert(!guide.open);
+ const css=readFileSync("styles.css","utf8");
+ assert.match(css,/#qs-input[^\n]+font-size:\s*max\(16px, 1rem\) !important/);
+ assert.match(app,/navigator\.standalone === true/);assert.match(app,/touchcancel/);
+});
+test("Devices: all card IDs, defined image keys, declared source, quiz answers, official page and local original",()=>{
+ const raw=readFileSync("js/devices-data.js","utf8"),p=JSON.parse(raw.slice("export default ".length).trim().replace(/;$/,""));
+ const {cards,sources,categories}=p.data;
+ assert.equal(cards.length,71);assert.equal(new Set(cards.map(c=>c.id)).size,71);
+ const ref=k=>assert(sources[k],k); const img=k=>assert(p.images[k.split(":")[0]],k);
+ for(const c of cards){assert(categories[c.cat]);img(c.img);c.ds.forEach(ref);c.numbers.forEach(x=>ref(x[2]));[...c.req,...c.eyes,...c.uses].forEach(x=>ref(x[1]));c.components.forEach(x=>ref(x[2]));(c.parts||[]).forEach(x=>{ref(x.src);assert(x.x>=0&&x.x<=100&&x.y>=0&&x.y<=100)});(c.variants||[]).forEach(x=>ref(x[2]));ref(c.comparison.src);c.comparison.imgs.forEach(img);ref(c.quiz.src);assert(Number.isInteger(c.quiz.answer)&&c.quiz.answer>=0&&c.quiz.answer<c.quiz.options.length);assert(c.scope);}
+ for(const s of Object.values(sources)){assert(s.authority&&s.meta&&s.loc&&s.kind);assert(/^https:\/\//.test(s.url));assert(s.page>=1);if(s.local)assert(readFileSync(s.local).subarray(0,5).equals(Buffer.from("%PDF-")));}
+ const code=readFileSync("js/devices.js","utf8");
+ assert.match(code,/chosen&&ok/);assert.match(code,/chosen&&!ok/);
+ assert.match(code,/index===q.answer/);
 });
 console.log(n,"test groups passed");
