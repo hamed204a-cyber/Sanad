@@ -98,7 +98,8 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     <div class="card qs-card qs-hero" id="qs-hero">
       <div class="hh-top"><span id="hh-greet">أهلاً بك</span><span id="hh-date"></span></div>
       <label for="qs-input" class="lbl qs-title sr-only">المساعد السريع<small>اكتب المخالفة كجملة، ويظهر لك نص المادة مباشرة</small></label>
-      <div class="qs-in"><input id="qs-input" type="search" enterkeyhint="search" autocomplete="off" placeholder="ابحث… ممرضة تعمل بدون ترخيص مهني"><button type="button" id="qs-filter" class="qs-filter" aria-label="تحديد مصادر البحث" title="تحديد مصادر البحث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><button type="button" id="qs-mic" class="qs-mic" aria-label="البحث بالصوت" title="البحث بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+      <div class="qs-in"><input id="qs-input" type="search" aria-describedby="qs-word-note" enterkeyhint="search" autocomplete="off" placeholder="ابحث… ممرضة تعمل بدون ترخيص مهني"><button type="button" id="qs-filter" class="qs-filter" aria-label="تحديد مصادر البحث" title="تحديد مصادر البحث"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button><button type="button" id="qs-mic" class="qs-mic" aria-label="البحث بالصوت" title="البحث بالصوت" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+      <p id="qs-word-note" class="qs-word-note">٣ كلمات على الأقل؛ كلما زادت التفاصيل ذات الصلة، ساعد ذلك على دقة الإجابة.</p>
       <div class="qs-scope">
         <button type="button" id="qs-scope-btn" class="qs-scope-btn" aria-expanded="false">البحث في: كل الأنظمة والمرفقات</button>
         <div id="qs-scope-panel" class="qs-scope-panel" hidden>
@@ -119,9 +120,8 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <div id="qs-results"></div>
     </div>
       <div class="home-tiles">
+        <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>الاشتراطات والأسئلة وأسانيدها</small></button>
         <button type="button" id="quiz-open" class="tile tile-quiz"><span class="tile-ic">💡</span><b>نشّط معلوماتك</b><small id="quiz-tile-sub">تدريب المفتش على وقائع التفتيش</small></button>
-        <button type="button" id="chk-open" class="tile tile-chk"><span class="tile-ic">📋</span><b>دليل الجولة</b><small>أكثر من 1000 بند فحص بموادها</small></button>
-        <button type="button" id="ask-open" class="tile tile-ask"><span class="tile-ic">🗣️</span><b>أسئلة الجولة</b><small>أسئلة تعليمية وإجابات موثّقة بأسانيدها</small></button>
         <button type="button" id="kit-open" class="tile tile-kit"><span class="tile-ic">🧰</span><b>حقيبة المفتش</b><small>مواقف الجولة وصلاحياتك والعقوبات</small></button>
         <button type="button" id="ex-open" class="tile tile-exam"><span class="tile-ic">🎓</span><b>اختبار الكفاءة المهنية</b><small>تقييم ذاتي خاص بك، نتيجته لا تُرسل لأحد</small></button>
         <button type="button" id="cam-open" class="tile tile-cam" hidden><span class="tile-ic">📷</span><b>الكاميرا الذكية</b><small>صوّر الترخيص ويطلع لك سريانه والمادة</small></button>
@@ -581,8 +581,14 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 
 <!-- قائمة الزيارة -->
 <dialog id="chk" class="quiz full" aria-label="دليل الجولة">
-  <div class="qz-top"><button type="button" id="chk-up" class="chk-up" hidden aria-label="الرجوع إلى الأقسام"><span class="chk-up-ar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>الأقسام</span></button><b id="chk-ttl">دليل الجولة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="qz-top"><button type="button" id="chk-up" class="chk-up" hidden aria-label="الرجوع إلى الأقسام"><span class="chk-up-ar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span><span>الأقسام</span></button><b id="chk-ttl">دليل الجولة</b><span id="chk-prog"></span><button type="button" id="chk-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="round-tabs" role="group" aria-label="محتوى دليل الجولة">
+      <button type="button" id="round-requirements" data-round-tab="requirements" aria-controls="chk-body" aria-pressed="true">الاشتراطات</button>
+      <button type="button" id="round-questions" data-round-tab="questions" aria-controls="ask-body" aria-pressed="false">أسئلة الجولة</button>
+    </div>
+  </div>
   <div id="chk-body"></div>
+  <div id="ask-body" hidden></div>
 </dialog>
 
 <!-- خطاباتي -->
@@ -597,10 +603,6 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
 </dialog>
 
 <!-- حقيبة المفتش -->
-<dialog id="ask" class="quiz full" aria-label="أسئلة الجولة">
-  <div class="qz-top"><b>🗣️ أسئلة الجولة</b><button type="button" id="ask-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div id="ask-body"></div>
-</dialog>
 <dialog id="exam" class="quiz full" aria-label="اختبار الكفاءة المهنية">
   <div class="qz-top"><b id="ex-title">🎓 اختبار الكفاءة المهنية</b><span id="ex-prog"></span><button type="button" id="ex-close" class="qz-x" aria-label="إغلاق"><svg class="sv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="ex-body"></div>

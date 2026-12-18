@@ -1334,8 +1334,8 @@ html.night .tool-sw:not(:checked), html[data-theme="dark"] .tool-sw:not(:checked
 html[data-theme="light"]:not(.night) .tile-ask .tile-ic { background: #d4f1ea; } html[data-theme="light"]:not(.night) .tile-exam .tile-ic { background: #dbe6f8; }
 #ask-body, #ex-body { padding: 0 16px max(18px, env(safe-area-inset-bottom)); max-width: 680px; margin: 0 auto; }
 .ask-head { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 0 10px; }
-#ask .kit-chip { flex: none; margin: 0; min-height: 0; height: 34px; line-height: 1; padding: 0 12px; border-radius: 99px; font-size: .82rem; }
-#ask .kit-chip.on { background: var(--brand) !important; color: #fff !important; border-color: transparent !important; }
+#ask-body .kit-chip { flex: none; margin: 0; min-height: 0; height: 34px; line-height: 1; padding: 0 12px; border-radius: 99px; font-size: .82rem; }
+#ask-body .kit-chip.on { background: var(--brand) !important; color: #fff !important; border-color: transparent !important; }
 .ask-hint { margin: 8px 2px 6px; font-size: .8rem; color: var(--muted); }
 .ask-bar, .ex-tb { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; }
 .ask-bar i, .ex-tb i { display: block; height: 100%; background: var(--brand); border-radius: 99px; transition: width .3s; }
@@ -1353,9 +1353,9 @@ html[data-theme="light"]:not(.night) .tile-ask .tile-ic { background: #d4f1ea; }
 .ask-a { background: var(--gold-soft, #f6f1e4); color: var(--ink); border-radius: 10px; padding: 9px 11px; font-size: .84rem; line-height: 1.8; }
 .ask-a b { color: var(--gold-ink, #8a7646); }
 .ask-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-#ask .ask-btns button { margin: 0; min-height: 0; width: auto; padding: 3px 11px; font-size: .74rem; font-weight: 600; line-height: 1.45; border-radius: 8px; white-space: nowrap; }
-#ask .ask-ok { background: color-mix(in srgb, #2f8a4c 12%, var(--card)) !important; color: #2f8a4c; border-color: color-mix(in srgb, #2f8a4c 35%, transparent); }
-#ask .ask-no { background: color-mix(in srgb, #c0392b 10%, var(--card)) !important; color: #c0392b; border-color: color-mix(in srgb, #c0392b 35%, transparent); }
+#ask-body .ask-btns button { margin: 0; min-height: 0; width: auto; padding: 3px 11px; font-size: .74rem; font-weight: 600; line-height: 1.45; border-radius: 8px; white-space: nowrap; }
+#ask-body .ask-ok { background: color-mix(in srgb, #2f8a4c 12%, var(--card)) !important; color: #2f8a4c; border-color: color-mix(in srgb, #2f8a4c 35%, transparent); }
+#ask-body .ask-no { background: color-mix(in srgb, #c0392b 10%, var(--card)) !important; color: #c0392b; border-color: color-mix(in srgb, #c0392b 35%, transparent); }
 .ask-skip { align-self: flex-start; font-size: .8rem; }
 .ask-foot, .ask-row, .ex-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 0; }
 .ask-foot button, .ask-row button, .ex-nav button { margin: 0; min-height: 0; padding: 10px; font-size: .9rem; white-space: normal; }
@@ -1917,7 +1917,7 @@ html[data-theme=dark] .lib-sqw, html.night .lib-sqw { background: var(--card) !i
 .tr-pick .chk-ic .sv { width: 26px; height: 26px; stroke-width: 1.7; }
 .doc-src { font-size: .76rem; color: var(--muted); margin-top: 2px; }
 .doc-src a { color: var(--brand); text-decoration: none; font-weight: 600; }
-/* تنبيه «خمس كلمات» في المساعد السريع: ظاهر بوضوح ولا يختفي */
+/* تنبيه «ثلاث كلمات» في المساعد السريع: ظاهر بوضوح ولا يختفي */
 .qs-warn { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; font-size: .9rem; font-weight: 600; line-height: 1.6;
   background: color-mix(in srgb, var(--warn) 14%, #fff); color: #6b3f00; border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
 html.night .qs-warn, html[data-theme=dark] .qs-warn { background: rgba(224,162,74,.14); color: #f1c27d; border-color: rgba(224,162,74,.35); }
@@ -2824,7 +2824,7 @@ html.glass .home-tiles .tile > b { overflow-wrap:anywhere; white-space:normal; }
 .fn-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .ask-sum { grid-template-columns:repeat(4,minmax(0,1fr)); }
 .ask-sum small,.ask-li { overflow-wrap:anywhere; }
-#ask .ask-btns button,.ask-row button { white-space:normal; max-width:100%; min-height:42px; }
+#ask-body .ask-btns button,.ask-row button { white-space:normal; max-width:100%; min-height:42px; }
 .hc-row { z-index:5; }
 .hc-row .hc-panel { position:relative; inset:auto; top:auto; max-height:none; margin-top:8px; background:var(--surface-raised); }
 .hc-row:has(details[open]) { flex-wrap:wrap; }
@@ -2889,35 +2889,51 @@ html[data-theme] .topbar .net:not(.off)::before { color:var(--positive-text); }
 }
 
 /* أسئلة الجولة: شريط القسم المختار واضح في جميع المظاهر دون تقييم للمنشأة */
-#ask .qz-top > b { flex:1 1 0; min-width:0; }
-#ask .qz-top .qz-x { flex:none; margin-inline-start:auto; }
-#ask .ask-head { background:var(--surface-raised); }
-#ask .ask-section { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; min-width:0; }
-#ask .ask-current {
+#chk .qz-top .qz-x { flex:none; margin-inline-start:auto; }
+#ask-body .ask-head { background:var(--surface-raised); }
+#ask-body .ask-section { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; min-width:0; }
+#ask-body .ask-current {
   flex:1 1 180px; min-width:0; max-width:100%; padding:8px 12px; border-radius:10px;
   background:var(--active-bg); color:var(--on-brand); font-size:.93rem; line-height:1.5;
   overflow-wrap:anywhere;
 }
-#ask .ask-current b { font-weight:700; }
-#ask .ask-section small { font-size:.8rem; color:var(--muted); }
-#ask .kit-chip { min-height:40px; height:auto; padding:7px 10px; white-space:normal; line-height:1.4; }
-#ask .kit-chip.on { background:var(--active-bg)!important; color:var(--on-brand)!important; }
-#ask .kit-chip.on .sv { color:currentColor; }
-#ask .ask-it { cursor:default; padding:8px 10px; min-width:0; }
-#ask .ask-it.cur { gap:8px; }
-#ask .ask-q {
+#ask-body .ask-current b { font-weight:700; }
+#ask-body .ask-section small { font-size:.8rem; color:var(--muted); }
+#ask-body .kit-chip { min-height:40px; height:auto; padding:7px 10px; white-space:normal; line-height:1.4; }
+#ask-body .kit-chip.on { background:var(--active-bg)!important; color:var(--on-brand)!important; }
+#ask-body .kit-chip.on .sv { color:currentColor; }
+#ask-body .ask-it { cursor:default; padding:8px 10px; min-width:0; }
+#ask-body .ask-it.cur { gap:8px; }
+#ask-body .ask-q {
   display:flex; align-items:center; flex-wrap:nowrap; text-align:start; gap:8px;
   width:100%; min-width:0; min-height:44px; padding:3px 0; margin:0;
   background:transparent; border:0; box-shadow:none; color:var(--ink);
   white-space:normal; overflow-wrap:anywhere; 
 }
-#ask .ask-q b { flex:1; min-width:0; overflow-wrap:anywhere; }
-#ask .ask-chevron { flex:none; width:8px; height:8px; border-bottom:2px solid var(--brand); border-inline-end:2px solid var(--brand); transform:rotate(45deg); margin-inline:4px; }
-#ask .ask-it.cur .ask-chevron { transform:rotate(225deg); }
-#ask .ask-detail { display:grid; gap:8px; min-width:0; overflow-wrap:anywhere; }
-#ask .ask-detail[hidden] { display:none!important; }
-#ask .ask-a { max-width:100%; overflow-wrap:anywhere; background:var(--brand-soft); }
-#ask .ask-a b { color:var(--ink); }
-#ask .ask-n { background:var(--active-bg); color:var(--on-brand); }
-#ask .kit-art { max-width:100%; min-width:0; min-height:40px; overflow-wrap:anywhere; }
-#ask .kit-art b { white-space:normal; }
+#ask-body .ask-q b { flex:1; min-width:0; overflow-wrap:anywhere; }
+#ask-body .ask-chevron { flex:none; width:8px; height:8px; border-bottom:2px solid var(--brand); border-inline-end:2px solid var(--brand); transform:rotate(45deg); margin-inline:4px; }
+#ask-body .ask-it.cur .ask-chevron { transform:rotate(225deg); }
+#ask-body .ask-detail { display:grid; gap:8px; min-width:0; overflow-wrap:anywhere; }
+#ask-body .ask-detail[hidden] { display:none!important; }
+#ask-body .ask-a { max-width:100%; overflow-wrap:anywhere; background:var(--brand-soft); }
+#ask-body .ask-a b { color:var(--ink); }
+#ask-body .ask-n { background:var(--active-bg); color:var(--on-brand); }
+#ask-body .kit-art { max-width:100%; min-width:0; min-height:40px; overflow-wrap:anywhere; }
+#ask-body .kit-art b { white-space:normal; }
+
+/* دليل الجولة: تبويبان داخل النافذة نفسها، بألوان المظهر المختار. */
+#chk-body[hidden], #ask-body[hidden] { display:none!important; }
+#chk .round-tabs {
+  flex:0 0 100%; min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+}
+#chk .round-tabs button {
+  min-width:0; min-height:44px; height:auto; margin:0; padding:8px 10px;
+  font:inherit; font-weight:700; line-height:1.4; white-space:normal; overflow-wrap:anywhere;
+  background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px;
+}
+#chk .round-tabs button[aria-pressed="true"] {
+  background:var(--active-bg); color:var(--on-brand); border-color:var(--active-bg);
+}
+#chk .qz-top > b[hidden], #chk .qz-top > span[hidden], #chk .qz-top > button[hidden] { display:none!important; }
+
+.qs-word-note { margin:6px 7px 0; color:var(--muted); font-size:.78rem; line-height:1.6; overflow-wrap:anywhere; }
