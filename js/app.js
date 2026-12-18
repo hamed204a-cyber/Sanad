@@ -13,7 +13,7 @@ import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, 
 
 import { validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
 
-const APP_VERSION = "1.10.42";
+const APP_VERSION = "1.10.43";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -185,7 +185,27 @@ function tilesFix() { const t = [...document.querySelectorAll(".home-tiles .tile
   t[0].classList.add("tile-wide"); const rest = t.slice(1); if (rest.length % 2) rest[rest.length - 1].classList.add("tile-wide"); }
 // ترتيب الأيقونات بيد المستخدم: وضع ترتيب، تضغط أيقونة ثم أخرى فيتبادلان، والترتيب محفوظ على الجهاز
 const TILE_KEY = "sanad-tile-order";
+const TILE_OFF = "sanad-tile-off";
+// ترحيل تفضيلات الأيقونتين إلى دليل واحد: لا يُخفى إذا كانت إحداهما ظاهرة.
+function roundTilePrefs() {
+  try {
+    const order = JSON.parse(localStorage.getItem(TILE_KEY) || "[]");
+    const off = JSON.parse(localStorage.getItem(TILE_OFF) || "[]");
+    if (!Array.isArray(order) || !Array.isArray(off)) return;
+    const oldAsk = "ask-open", guide = "chk-open", marker = "sanad-round-tile-v1";
+    if (localStorage.getItem(marker) && !order.includes(oldAsk) && !off.includes(oldAsk)) return;
+    const hideGuide = off.includes(guide), hideAsk = off.includes(oldAsk);
+    // الدليل أول أيقونة عريضة عند التحديث، وبقية الترتيب يبقى كما هو.
+    const migratedOrder = [guide, ...new Set(order.filter(id => id !== guide && id !== oldAsk))];
+    const migratedOff = [...new Set(off.filter(id => id !== guide && id !== oldAsk))];
+    if (hideGuide && hideAsk) migratedOff.push(guide);
+    if (order.length) localStorage.setItem(TILE_KEY, JSON.stringify(migratedOrder));
+    if (off.length) localStorage.setItem(TILE_OFF, JSON.stringify(migratedOff));
+    localStorage.setItem(marker, "1");
+  } catch {}
+}
 function tilesOrder() {
+  roundTilePrefs();
   const box = document.querySelector(".home-tiles"); let ids = [];
   try { ids = JSON.parse(localStorage.getItem(TILE_KEY) || "[]"); } catch {}
   ids.forEach((id) => { const t = document.getElementById(id); if (t && t.parentElement === box) box.appendChild(t); });
@@ -260,7 +280,6 @@ document.querySelector(".tile-arr-bar").addEventListener("click", (e) => {
   document.addEventListener("click", (e) => { if (TA.on && !e.target.closest(".home-tiles, .tile-arr-bar")) tilesArrange(false); }, true);
 }
 // إظهار الأيقونات وإخفاؤها من الإعدادات (المخفية بيد المستخدم تأخذ .tile-off، و hidden تبقى لما يخفيه التطبيق نفسه مثل الكاميرا)
-const TILE_OFF = "sanad-tile-off";
 const tilesOff = () => { try { return new Set(JSON.parse(localStorage.getItem(TILE_OFF) || "[]")); } catch { return new Set(); } };
 function tilesVis() {
   const off = tilesOff();
@@ -1944,14 +1963,17 @@ function qsCompute(q0, scope = null, n = 4) {
   return { q, top: quickRank(qx.q, list, n, qx.targets, !!scope) };
 }
 let qsTimer = null;
-// البحث السريع يحتاج أربع كلمات على الأقل
+// البحث السريع يحتاج ثلاث كلمات على الأقل، مع إبقاء حدود حاورني والتكييف كما هي.
 const qsWords = (t) => String(t || "").trim().split(/[\s،,؟?.!]+/).filter((w) => w.length >= 2 || /\d/.test(w)).length;
+const QS_MIN_WORDS = 3;
+// احسب الكلمات الفعلية والأرقام، لا علامات الترقيم وحدها.
+const qsHomeWords = (t) => (String(t || "").match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) || []).length;
 function runQuick() {
   const q0 = $("#qs-input").value.trim(), box = $("#qs-results");
   $("#qs-home").hidden = q0.length >= 3 && state.articles.length > 0;
   { const ht = document.querySelector(".home-tiles"); if (ht) ht.hidden = $("#qs-home").hidden; }
   if (q0.length < 3 || !state.articles.length) { box.innerHTML = ""; state.qs = []; return; }
-  if (qsWords(q0) < 4) { box.innerHTML = `<p class="qs-warn" role="alert">اكتب المخالفة بجملة لا تقل عن أربع كلمات حتى يكون البحث دقيقاً (كتبت ${qsWords(q0)}).</p>`; state.qs = []; return; }
+  if (qsHomeWords(q0) < QS_MIN_WORDS) { box.innerHTML = `<p class="qs-warn" role="alert">اكتب وصف الواقعة بثلاث كلمات على الأقل (كتبت ${qsHomeWords(q0)}).</p>`; state.qs = []; return; }
   // اللهجة الدارجة (كتابةً أو صوتاً) تُحوَّل لألفاظ الأنظمة قبل التصحيح والبحث
   const scope = QS.get(), { q, top } = qsCompute(q0, scope, 4);
   state.qsQuery = q; state.qs = top;
@@ -1970,7 +1992,7 @@ function runQuick() {
 }
 $("#qs-home").addEventListener("click", (e) => {
   const b = e.target.closest(".qs-chips button"); if (!b) return;
-  $("#qs-input").value = b.textContent; clearTimeout(qsTimer); runQuick(); addRecent(b.textContent);
+  $("#qs-input").value = b.textContent; clearTimeout(qsTimer); runQuick(); if (qsHomeWords(b.textContent) >= QS_MIN_WORDS) addRecent(b.textContent);
   $("#qs-input").scrollIntoView({ block: "start", behavior: "smooth" });
 });
 $("#qs-input").addEventListener("input", () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 300); });
@@ -1988,20 +2010,20 @@ document.addEventListener("click", (e) => {
   if (!$("#qs-scope-panel").hidden) QS.toggle(false);
   qsOpen(false); $("#qs-input").blur();
 });
-// تنبيه «أربع كلمات» بعد إغلاق لوحة المفاتيح، حتى لا يختفي خلفها
+// تنبيه «ثلاث كلمات» بعد إغلاق لوحة المفاتيح، حتى لا يختفي خلفها
 function qsShort() {
   $("#qs-input").blur();
-  setTimeout(() => { toast("اكتب المخالفة بجملة لا تقل عن أربع كلمات", 4500); $("#qs-results").scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 350);
+  setTimeout(() => { toast("اكتب وصف الواقعة بثلاث كلمات على الأقل", 4500); $("#qs-results").scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 350);
 }
 $("#qs-input").addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
   e.preventDefault(); clearTimeout(qsTimer); runQuick();
-  if (qsWords($("#qs-input").value) < 4) return qsShort();
+  if (qsHomeWords($("#qs-input").value) < QS_MIN_WORDS) return qsShort();
   $("#qs-input").blur(); addRecent($("#qs-input").value);
 });
 $("#qs-input").addEventListener("change", () => { if (state.qs?.length) addRecent($("#qs-input").value); });
 $("#qs-go").addEventListener("click", () => {
-  if (qsWords($("#qs-input").value) < 4) { clearTimeout(qsTimer); runQuick(); return qsShort(); }
+  if (qsHomeWords($("#qs-input").value) < QS_MIN_WORDS) { clearTimeout(qsTimer); runQuick(); return qsShort(); }
   clearTimeout(qsTimer); if (!$("#qs-scope-panel").hidden) QS.toggle(false); runQuick(); addRecent($("#qs-input").value);
 });
 $("#qs-results").addEventListener("click", async (e) => {
@@ -2584,6 +2606,10 @@ $("#bk-import").addEventListener("change", async (e) => {
     }
     const r = await db.importAll(data);
     let prefsFailed = false;
+    // النسخة القديمة قد لا تحتوي علامة ترحيل الدليل؛ أعد ترحيل تفضيلاتها عند فتح التطبيق.
+    if (data.prefs && ("sanad-tile-order" in data.prefs || "sanad-tile-off" in data.prefs) && !("sanad-round-tile-v1" in data.prefs)) {
+      try { localStorage.removeItem("sanad-round-tile-v1"); } catch { prefsFailed = true; }
+    }
     for (const [k,v] of Object.entries(data.prefs||{})) { try { localStorage.setItem(k,v); } catch { prefsFailed = true; } }
     await loadLibrary(); await facLoad();
     $("#bk-status").textContent = `استُوردت ${r.docs} وثيقة شخصية و${r.articles} مادة و${data.history.length} مذكرة و${data.letters.length} خطاب. لم تُستبدل ${r.skipped} وثيقة مدمجة. ${prefsFailed?"تعذّر حفظ بعض التفضيلات. ":""}أعد فتح التطبيق لتطبيق الإعدادات المستوردة.`;
@@ -2955,7 +2981,7 @@ function micFor(mic, inp, { append = false, onText = null, onDone = null, listen
 }
 micFor($("#qs-mic"), $("#qs-input"), { listening: "تكلّم الآن… صِف المخالفة",
   onText: () => { clearTimeout(qsTimer); qsTimer = setTimeout(runQuick, 250); },
-  onDone: (q) => { if (q.length >= 3) { clearTimeout(qsTimer); runQuick(); addRecent(q); } } });
+  onDone: (q) => { if (q.trim()) { clearTimeout(qsTimer); runQuick(); if (qsHomeWords(q) >= QS_MIN_WORDS) addRecent(q); } } });
 micFor($("#facts-mic"), $("#facts"), { append: true, listening: "تكلّم الآن… صِف الواقعة، واضغط الزر مرة أخرى للإيقاف" });
 
 /* ---------------- مشاركة التطبيق برمز QR ---------------- */
@@ -3019,7 +3045,7 @@ const TOUR = [
   { ic: emo("🧮"), t: "احسب الغرامة", p: "من أيقونة «حاسبة الغرامات» في الرئيسية اختر المخالفات، ويُحسب لك مقدار الغرامة وفق الجداول المعتمدة." },
   { ic: tabIcon("history"), t: "صدّر واحفظ", p: "أنشئ المذكرة وصدّرها PDF أو Word، واحفظها في «المحفوظات». ويمكنك نسخ مذكرة قديمة كقالب، وما تحذفه يبقى في سلة المحذوفات 30 يوماً." },
   { ic: emo("🧰"), t: "حقيبة المفتش", p: "المواقف الأكثر تكراراً في الجولة جاهزة بموادها، مع صلاحياتك بصفتك مفتشاً والإغلاق التحفظي والتظلم، وجدول العقوبات. واضغط «كيّف هذه الحالة» لتُكتب الواقعة تلقائياً.", go: ["افتح الحقيبة", () => kitOpen()] },
-  { ic: emo("📋"), t: "دليل الجولة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيه بحث يشمل كل الأقسام. وينبّهك التطبيق إذا كانت للمنشأة مذكرات سابقة.", go: ["افتح الدليل", () => chkOpen()] },
+  { ic: emo("📋"), t: "دليل الجولة", p: "بنود الفحص جاهزة لكل أقسام المنشأة (الطوارئ، التعقيم، المختبر، الأشعة، ثلاجة الموتى…)، وأمام كل بند مادته. وفيه بحث يشمل كل الأقسام، وتبويب لأسئلة الجولة وإجاباتها وأسانيدها للتعلّم والاسترشاد.", go: ["افتح الدليل", () => chkOpen()] },
   { ic: emo("🧠"), t: "نشّط معلوماتك", p: "تدريب للمفتش على وقائع من تفتيش المنشآت الصحية الخاصة والصيدليات. اختر المستوى (مبتدئ أو متقدم) وعدد الأسئلة، وتابع نتائجك وراجع أخطاءك.", go: ["جرّب الآن", () => quizStart()] },
   { ic: emo("🔒"), t: "خصوصيتك", p: "فعّل قفل التطبيق برمز سري من «الإعدادات»، فيُقفل تلقائياً إذا غبت عنه 3 دقائق. وكل بياناتك محفوظة على جهازك فقط." },
   { ic: tabIcon("settings"), t: "خصّص وشارك", p: "من «الإعدادات»: بيانات المفتش للمذكرة، والوضع الداكن وحجم الخط، وتذكير النسخ الاحتياطي، ورمز QR لمشاركة التطبيق مع زملائك. وعلى أندرويد اضغط مطولاً على أيقونة التطبيق لاختصارات البحث والتكييف." },
@@ -3559,21 +3585,73 @@ function chkItem(it, si, i, tag) {
   const full = a ? `${articleLabel(a)}، ${state.docs.get(a.docId)?.title || ""}` : "";
   return `<div class="chk-it${CK_SEEN.has(si + "|" + i) ? " seen" : ""}">${tag ? `<span class="chk-sec">${tag}</span>` : ""}<span class="chk-t">${esc(r)}</span>${cb ? `<span class="chk-ref">${esc(k.slice(6))}</span>` : ""}${a ? `<button type="button" class="chk-art" data-s="${si}" data-i="${i}" title="${esc(full)}" aria-label="نص ${esc(full)}"><b>${esc(lbl)}</b><small>${esc(ckDoc(a))}</small></button>` : ""}</div>`;
 }
-function chkOpen() {
-  if (!CK.sec && !CK.q && FAC_CHK[$("#fac-type").value]) { CK.sec = FAC_CHK[$("#fac-type").value]; ckSave(); }
-  chkDraw(); if (!$("#chk").open) $("#chk").showModal(); }
-function chkDraw() {
+const ROUND = { tab: null, drawn: { requirements: false, questions: false }, scroll: { requirements: 0, questions: 0 } };
+function roundMeasure() {
+  const dlg = $("#chk"), top = $("#chk .qz-top");
+  if (!dlg.open || !top.offsetHeight) return;
+  dlg.style.setProperty("--chk-top", top.offsetHeight + "px");
+  dlg.style.setProperty("--qzh", top.offsetHeight + "px");
+}
+function chkHeader() {
   const S = CHK_SEC.find((x) => x.id === CK.sec);
   const total = CHK_SEC.reduce((n, s) => n + s.items.length, 0);
+  $("#chk-prog").hidden = false;
   $("#chk-up").hidden = !S; $("#chk-ttl").hidden = !!S; $("#chk .qz-top").classList.toggle("in-sec", !!S);
+  if (S) $("#chk-prog").innerHTML = `<span class="chk-sec-ic">${ico(S.ic, "chk-sv")}</span><span class="chk-sec-t">${esc(S.t)}</span>`;
+  else $("#chk-prog").textContent = nW(total, ["بند واحد", "بندان", "بنود", "بنداً", "بند"]);
+  requestAnimationFrame(roundMeasure);
+}
+function roundSelect(tab) {
+  if (!["requirements", "questions"].includes(tab)) return;
+  const dlg = $("#chk");
+  if (ROUND.tab === tab && ROUND.drawn[tab]) return;
+  if (ROUND.tab) ROUND.scroll[ROUND.tab] = dlg.scrollTop;
+  ROUND.tab = tab;
+  const req = tab === "requirements";
+  $("#chk-body").hidden = !req; $("#ask-body").hidden = req;
+  $("#round-requirements").setAttribute("aria-pressed", String(req));
+  $("#round-questions").setAttribute("aria-pressed", String(!req));
+  const first = !ROUND.drawn[tab];
+  if (req) {
+    if (first) {
+      if (!CK.sec && !CK.q && FAC_CHK[$("#fac-type").value]) { CK.sec = FAC_CHK[$("#fac-type").value]; ckSave(); }
+      chkDraw();
+    } else chkHeader();
+  } else {
+    $("#chk-up").hidden = true; $("#chk-prog").hidden = true; $("#chk-ttl").hidden = false;
+    $("#chk .qz-top").classList.remove("in-sec");
+    if (first) { AK.cur = 0; askDraw(); }
+  }
+  ROUND.drawn[tab] = true;
+  dlg.classList.remove("hdr-hide");
+  roundMeasure();
+  if (!req && first && dlg.open) askTop();
+  dlg.scrollTop = ROUND.scroll[tab];
+  requestAnimationFrame(roundMeasure);
+}
+function roundOpen(tab) {
+  const dlg = $("#chk");
+  if (!dlg.open) {
+    ROUND.tab = null; ROUND.drawn = { requirements: false, questions: false };
+    ROUND.scroll = { requirements: 0, questions: 0 };
+    // جهّز التبويب قبل الفتح حتى يتوجه التركيز إلى العناصر الظاهرة فقط.
+    roundSelect(tab); dlg.showModal(); if (tab === "questions") askTop(); dlg.scrollTop = 0;
+  } else roundSelect(tab);
+  requestAnimationFrame(roundMeasure);
+}
+function chkOpen() { roundOpen("requirements"); }
+$("#round-requirements").addEventListener("click", chkOpen);
+$("#round-questions").addEventListener("click", () => roundOpen("questions"));
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(roundMeasure).observe($("#chk .qz-top"));
+function chkDraw() {
+  const S = CHK_SEC.find((x) => x.id === CK.sec);
+  chkHeader();
   if (!S) {
-    $("#chk-prog").textContent = nW(total, ["بند واحد", "بندان", "بنود", "بنداً", "بند"]);
     $("#chk-body").innerHTML = `<input type="search" id="chk-q" class="chk-q" placeholder="ابحث في كل الأقسام… (مثلاً: عزل، ثلاجة، طفاية)" value="${esc(CK.q)}" autocomplete="off">
       <div id="chk-res"></div>`;
     chkRes();
     return;
   }
-  $("#chk-prog").innerHTML = `<span class="chk-sec-ic">${ico(S.ic, "chk-sv")}</span><span class="chk-sec-t">${esc(S.t)}</span>`;
   const si = CHK_SEC.indexOf(S);
   $("#chk-body").innerHTML = `<div class="chk-sqw"><input type="search" id="chk-sq" class="chk-q" placeholder="ابحث في ${esc(S.t)}…" autocomplete="off"></div>
     <p class="hint small chk-hint" id="chk-sn">${nW(S.items.length, ["بند واحد", "بندان", "بنود", "بنداً", "بند"])}، اضغط على المادة أمام البند لعرض نصها.</p>
@@ -3656,7 +3734,7 @@ $("#chk-close").addEventListener("click", () => $("#chk").close());
 function chkUp() { const sec = CK.sec; CK.sec = null; ckSave(); chkDraw();
   const b = sec && $(`#chk-body [data-sec="${sec}"]`); if (b) b.scrollIntoView({ block: "center" }); }
 $("#chk-up").addEventListener("click", chkUp);
-$("#chk").addEventListener("cancel", (e) => { if (CK.sec) { e.preventDefault(); chkUp(); } });
+$("#chk").addEventListener("cancel", (e) => { if (ROUND.tab === "requirements" && CK.sec) { e.preventDefault(); chkUp(); } });
 $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") { CK.q = e.target.value; ckSave(); chkRes(); } else if (e.target.id === "chk-sq") chkSecFilter(e.target.value); });
 $("#chk-body").addEventListener("click", (e) => {
   const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
@@ -3874,6 +3952,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.43": [
+    ["✓", "دليل الجولة", "أيقونة عريضة أعلى الرئيسية تضم الاشتراطات وأسئلة الجولة بتبويبين للتعلّم والاسترشاد، مع إبقاء المحتوى والأسانيد دون تغيير."],
+    ["✓", "واقعة اليوم", "تنويع الموضوعات التعليمية بعيداً عن وقائع التراخيص، من البنك الموجود بأسانيده."],
+    ["✓", "بحث الرئيسية", "ثلاث كلمات على الأقل، مع توضيح أهمية التفاصيل ذات الصلة لدقة الإجابة."],
+  ],
   "1.10.42": [
     ["✓", "أسئلة الجولة", "عرض اسم القسم المختار بلون واضح أعلى الصفحة، وإبقاء الأسئلة والإجابات والأسانيد للتعلّم دون تقييم أو نتائج للمنشأة."],
     ["✓", "دليل الجولة", "إزالة الأوصاف المكررة من عناوين البنود مع إبقاء الأسانيد وتوضيح المصدر."],
@@ -5253,7 +5336,7 @@ function chMenu(m, intro) {
     $("#chat").close(); show("tayyeef"); $("#btn-search").click();
     selectOnly(it.ks, it.h); return toast("✅ حدّدت لك مواد الحالة، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
-  if (k === "prep") return chAdd("bot", "ماذا تريد أن تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ الأسئلة المساعدة للمنشأة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
+  if (k === "prep") return chAdd("bot", "ماذا تريد أن تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ أسئلة الجولة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
   if (k === "learn") return chAdd("bot", "كيف تريد أن تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني بسؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
   if (k === "go") { setTimeout(() => { $("#chat").close(); CH_OPEN[x]?.(); }, 350); return; }
   if (k === "type") { chAdd("bot", "تفضّل، اكتب الواقعة أو سؤالك في الأسفل 👇 وسأعرض لك المادة.", [CH_HOME]); return setTimeout(() => $("#ch-input").focus(), 50); }
@@ -5390,14 +5473,9 @@ const ASK = [
     { q: "هل يمكن الاطلاع على سجل الحوادث والإصابات والوفيات؟", a: "سجل كامل للحوادث والإصابات، مع التبليغ الفوري عن الحوادث الجنائية والوفيات.", ks: ["law-phi|30"], h: {"law-phi|30": "تبلغ فوراً عن أي حادث جنائي أو وفاة وتحتفظ بسجل كامل عن الحوادث المرورية والإصابات"}, v: "لا يحتفظ المستشفى بسجل للحوادث والإصابات" }] },
 ];
 const AK = { t: 0, cur: 0 };
-function askOpen() {
-  AK.cur = 0;
-  askDraw();
-  if (!$("#ask").open) $("#ask").showModal();
-  askTop();
-}
+function askOpen() { roundOpen("questions"); }
 function askTop() {
-  const dlg = $("#ask");
+  const dlg = $("#chk");
   dlg.scrollTop = 0;
   const active = $("#ask-body").querySelector(".kit-chip.on");
   // إبقاء القسم المختار ظاهراً في شريط الأقسام.
@@ -5422,8 +5500,6 @@ function askDraw() {
         </div>
       </div>`; }).join("")}</div>`;
 }
-$("#ask-open").addEventListener("click", askOpen);
-$("#ask-close").addEventListener("click", () => $("#ask").close());
 $("#ask-body").addEventListener("click", (e) => {
   const art = e.target.closest(".kit-art");
   if (art) { const a = qzArt(art.dataset.k); if (a) openArticle(a, null, [], art.dataset.h, art.dataset.h); return; }
@@ -5457,9 +5533,33 @@ function homeGreet() {
 }
 homeGreet();
 let dailyDay = 0;
+// مجموعات تعليمية من التصنيف الموجود، لا وقائع جديدة أو أحكام جديدة.
+const DAILY_TOPICS = [
+  ["secret","dignity","consent","records","consult","detain"],
+  ["build"], ["report"], ["pharm","stock"], ["emerg"], ["price"],
+  ["care","place","abort"], ["ads","kick","colleague","insur","hr"]
+];
+function dailyPool() {
+  const buckets = DAILY_TOPICS.map(() => []);
+  for (const it of QUIZ) {
+    const gs = qzGroups(it.k);
+    if (gs.includes("lic") || gs.includes("penalty") || !qzArt(it.k)) continue;
+    const topic = DAILY_TOPICS.findIndex(group => group.some(g => gs.includes(g)));
+    if (topic >= 0) buckets[topic].push(it);
+  }
+  // وزّع موضوعات البنك عبر دورة كاملة، بدل عرض الوقائع المتشابهة متتابعة.
+  const order = buckets.flatMap((items, topic) => items.map((it, i) => ({ it, topic, pos:(i + .5) / items.length })))
+    .sort((a,b) => a.pos - b.pos || a.topic - b.topic);
+  if (order.length > 2 && order[0].topic === order.at(-1).topic &&
+      order.at(-2).topic !== order[0].topic && order.at(-3).topic !== order[0].topic) {
+    const n = order.length;
+    [order[n-2], order[n-1]] = [order[n-1], order[n-2]];
+  }
+  return order.map(x => x.it);
+}
 // واقعة اليوم: تتجدد كل يوم؛ بعد كشف الإجابة تبقى منسدلة مطوية حتى الغد
 function homeDaily(openNow) {
-  const pool = QUIZ.filter((x) => qzArt(x.k)), box = $("#daily"); if (!pool.length || !box) return;
+  const pool = dailyPool(), box = $("#daily"); if (!box) return; if (!pool.length) { box.hidden = true; return; }
   const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), it = pool[day % pool.length], a = qzArt(it.k);
   dailyDay = day;
   const done = LS.get("sanad-daily-ans", -1) === day;

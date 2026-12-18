@@ -20,7 +20,7 @@ export function validLibrary(x) {
     x.docs.every(d => d && typeof d.id === "string" && typeof d.title === "string" && Array.isArray(d.articles) && d.articles.every(a => a && typeof a.text === "string"));
 }
 export const BACKUP_META = ["facilities", "tpl", "fontData", "ltrFonts", "ltrHead", "ltrLearn", "recipGroups", "pendingEvidence"];
-export const BACKUP_PREFS = ["author", "org", "sigTitle", "model", "topk", "fnBasket", "sanad-theme", "sanad-fs", "sanad-night", "sanad-pins", "sanad-recent", "sanad-qz", "sanad-exam", "sanad-train-seen", "sanad-train-last", "sanad-train-best", "sanad-artfs", "sanad-ltr-title", "sanad-ltr-auto", "sanad-tile-order", "sanad-tile-off", "sanad-tool-cam", "sanad-bk-every", "sanad-daily-ans"];
+export const BACKUP_PREFS = ["author", "org", "sigTitle", "model", "topk", "fnBasket", "sanad-theme", "sanad-fs", "sanad-night", "sanad-pins", "sanad-recent", "sanad-qz", "sanad-exam", "sanad-train-seen", "sanad-train-last", "sanad-train-best", "sanad-artfs", "sanad-ltr-title", "sanad-ltr-auto", "sanad-tile-order", "sanad-tile-off", "sanad-round-tile-v1", "sanad-tool-cam", "sanad-bk-every", "sanad-daily-ans"];
 // لا تُنسخ مفاتيح الاتصال أو رمز القفل أو بيانات استرجاعه.
 export function encodeBackup(_k, v) {
   if (v instanceof ArrayBuffer) {
@@ -54,7 +54,7 @@ function validPref(k,v) {
   if (k==="topk") return /^\d+$/.test(v)&&+v>=1&&+v<=40;
   if (k==="sanad-theme") return ["auto","dark","light","night","glass"].includes(v);
   if (k==="sanad-fs") return ["0.9","1","1.15","1.3"].includes(v);
-  if (["sanad-ltr-title","sanad-ltr-auto"].includes(k)) return ["0","1"].includes(v);
+  if (["sanad-ltr-title","sanad-ltr-auto","sanad-round-tile-v1"].includes(k)) return ["0","1"].includes(v);
   let x; try{x=JSON.parse(v);}catch{return false;}
   if (k==="sanad-tool-cam") return typeof x==="boolean";
   if (k==="sanad-bk-every") return [0,7,30].includes(x);
