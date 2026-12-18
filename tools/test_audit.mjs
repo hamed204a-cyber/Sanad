@@ -23,4 +23,48 @@ const base={app:"tayyeef",version:2,docs:[{id:"doc",title:"test",count:1}],artic
 test("Restore and preserve binary",()=>{const b=validateBackup(JSON.parse(JSON.stringify(base,encodeBackup),decodeBackup));assert.deepEqual([...new Uint8Array(b.meta[0].value)],[1,2,3]);});
 test("Reject mismatched content/keys/types and secrets",()=>{for(const x of [{...base,app:"x"},{...base,articles:[]},{...base,articles:[{...base.articles[0],docId:"bad"}]},{...base,meta:[{key:"apiKey",value:"secret"}]},{...base,prefs:{apiKey:"secret"}},{...base,prefs:{"sanad-theme":"bad"}},{...base,prefs:{"sanad-tile-order":"{}"}},{...base,history:[{id:"dup"},{id:"dup"}]}])assert.throws(()=>validateBackup(x));});
 test("Read old backup",()=>assert.equal(validateBackup({app:"tayyeef",version:1,docs:[],articles:[],history:[]}).letters.length,0));
+test("Round questions: selected category, expandable answers, references and no facility scoring",()=>{
+  const app=readFileSync("js/app.js","utf8");
+  const src=app.slice(app.indexOf("const ASK_GEN ="),app.indexOf("/* ---------------- الرئيسية: تحية"));
+  const docs=new Map(lib.docs.map(d=>[d.id,d]));
+  const keys=new Map(lib.docs.flatMap(d=>d.articles.map(a=>[d.id+"|"+a.num,{...a,docId:d.id}])));
+  const handlers={}; let opened=null; let cards=[]; let focused=false;
+  const dlg={open:false,scrollTop:100,showModal(){this.open=true;},close(){this.open=false;}};
+  const body={
+    innerHTML:"",
+    querySelector:(s)=>s===".kit-chip.on"?{scrollIntoView(){},focus(){focused=true;}}:null,
+    querySelectorAll:()=>cards,
+    addEventListener:(event,fn)=>{handlers.body=fn;}
+  };
+  const make=(id)=>({addEventListener:(event,fn)=>{handlers[id]=fn;}});
+  const els={"#ask":dlg,"#ask-body":body,"#ask-open":make("open"),"#ask-close":make("close")};
+  const context=vm.createContext({
+    $:id=>els[id], esc:String, arNum:String, nW:String,
+    qzArt:k=>keys.get(k), artNo:a=>a.num, KIT_DOC:{}, state:{docs}, shortTitle:String,
+    openArticle:a=>{opened=a;}
+  });
+  vm.runInContext(src,context);
+  const state=()=>vm.runInContext("({t:AK.t,cur:AK.cur,count:ASK[AK.t].items.length})",context);
+  const click=(map)=>handlers.body({target:{closest:s=>map[s]||null}});
+  handlers.open(); assert(dlg.open); assert.match(body.innerHTML,/القسم الحالي: <b>مجمع طبي أو عيادة/);
+  for (const [i,name] of ["مجمع طبي أو عيادة","عيادة أسنان","صيدلية","مختبر","مستشفى"].entries()){
+    click({".kit-chip":{dataset:{t:String(i)}}});
+    assert.equal(state().t,i); assert.equal(state().cur,0);
+    assert(body.innerHTML.includes("القسم الحالي: <b>"+name+"</b>"));
+    assert.equal((body.innerHTML.match(/aria-pressed="true"/g)||[]).length,1);
+    assert.equal((body.innerHTML.match(/aria-expanded="true"/g)||[]).length,1);
+    assert(!/data-v="(?:ok|no|skip)"|ask-sum|ask-tay|غير مستوفاة|لا ينطبق على المنشأة، تخط/.test(body.innerHTML));
+  }
+  click({".kit-chip":{dataset:{t:"3"}}}); assert(focused); assert.equal(dlg.scrollTop,0);
+  cards=Array.from({length:state().count},(_,i)=>{
+    const panel={hidden:i!==0},button={expanded:i===0?"true":"false",setAttribute(k,v){this.expanded=v;}},card={dataset:{i:String(i)},classList:{toggle(){}},querySelector:s=>s===".ask-q"?button:panel};
+    button.closest=()=>card;return card;
+  });
+  const second=cards[1].querySelector(".ask-q");click({".ask-q":second});
+  assert.equal(state().cur,1);assert(cards[0].querySelector(".ask-detail").hidden);assert.equal(second.expanded,"true");assert(!cards[1].querySelector(".ask-detail").hidden);
+  click({".ask-q":second});assert.equal(state().cur,-1);assert(cards[1].querySelector(".ask-detail").hidden);
+  const k=vm.runInContext("ASK[AK.t].items[0].ks[0]",context);
+  click({".kit-art":{dataset:{k,h:"شاهد"}}});assert.equal(opened,keys.get(k));
+  handlers.close();assert(!dlg.open);
+});
 console.log(n,"test groups passed");
