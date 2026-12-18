@@ -11,7 +11,9 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-const APP_VERSION = "1.10.37";
+import { answerStats, validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
+
+const APP_VERSION = "1.10.38";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -298,7 +300,7 @@ document.addEventListener("click", (e) => { if (e.target.closest(".tabs button")
 function updateNet() {
   const on = navigator.onLine;
   const n = $("#net"), r = OFF.st;
-  const ready = r && r.have === r.total;
+  const ready = r && r.total > 0 && r.have === r.total;
   n.textContent = (on ? "متصل" : "بدون إنترنت") + (ready ? " · جاهز ✓" : r && !on ? " · ناقص" : "");
   n.title = ready ? "التطبيق محفوظ كاملاً على الجهاز ويعمل بدون إنترنت" : r ? `محفوظ ${r.have} من ${r.total} ملف، افتح الإعدادات لإكمال التحميل` : "حالة الاتصال";
   n.classList.toggle("off", !on);
@@ -306,27 +308,34 @@ function updateNet() {
   offlineCard();
 }
 /* ---- الجاهزية بدون إنترنت: يسأل ملف الخدمة كم ملفاً من ملفات التطبيق محفوظ على الجهاز ---- */
-const OFF = { st: null, busy: false, tries: 0 };
+const OFF = { st: null, busy: false, tries: 0, error: false };
 function swAsk(t) {
   if (!("serviceWorker" in navigator)) return Promise.resolve(null);
-  return navigator.serviceWorker.ready.then((reg) => new Promise((res) => {
-    const w = navigator.serviceWorker.controller || reg.active; if (!w) return res(null);
-    const ch = new MessageChannel(); const tm = setTimeout(() => res(null), t === "offline-refill" ? 180000 : 8000);
-    ch.port1.onmessage = (e) => { clearTimeout(tm); res(e.data); };
-    w.postMessage({ t }, [ch.port2]);
-  })).catch(() => null);
+  return new Promise(resolve=>{
+    let done=false, port=null;
+    const finish=x=>{if(done)return;done=true;clearTimeout(tm);port?.close();resolve(x)};
+    // تبدأ المهلة قبل انتظار التسجيل، وليس بعده.
+    const tm=setTimeout(()=>finish(null),t==="offline-refill"?180000:8000);
+    navigator.serviceWorker.ready.then(reg=>{
+      if(done)return;
+      const w=navigator.serviceWorker.controller||reg.active;
+      if(!w)return finish(null);
+      const ch=new MessageChannel();port=ch.port1;
+      port.onmessage=e=>finish(e.data);w.postMessage({t},[ch.port2]);
+    }).catch(()=>finish(null));
+  });
 }
 async function offlineCheck() {
-  const r = await swAsk("offline-status"); if (!r) return;
-  OFF.st = r; updateNet();
-  // أول تثبيت: الملفات تُحفظ في الخلفية، فيُعاد الفحص حتى تكتمل
-  if (r.have < r.total && navigator.onLine && OFF.tries++ < 6) setTimeout(offlineCheck, 5000);
+  const r=await swAsk("offline-status");
+  if(!r){OFF.error=true;updateNet();return;}
+  OFF.error=false;OFF.st=r;updateNet();
+  if(r.have<r.total&&navigator.onLine&&OFF.tries++<6)setTimeout(offlineCheck,5000);
 }
 const fmtMB = (b) => (b / 1048576).toLocaleString("en-US", { maximumFractionDigits: 1 }) + " ميجابايت";
 async function offlineCard() {
   const el = $("#off-status"); if (!el) return;
   const r = OFF.st, btn = $("#off-refill");
-  el.innerHTML = !r ? "جاري فحص الملفات المحفوظة…" : r.have === r.total
+  el.innerHTML = !r ? (OFF.error ? "تعذّر فحص الملفات. أعد المحاولة عند توفر الاتصال." : "جاري فحص الملفات المحفوظة…") : r.have === r.total
     ? `<b class="ok">✓ جاهز للعمل بدون إنترنت</b><br>كل ملفات التطبيق محفوظة على الجهاز (${r.total} ملف)، ومعها المكتبة وصور التدريب.`
     : `<b class="no">⚠ محفوظ ${r.have} من ${r.total} ملف</b><br>اتصل بالإنترنت واضغط «إعادة تحميل ملفات التطبيق» قبل الخروج للميدان.`;
   btn.disabled = OFF.busy || !navigator.onLine;
@@ -435,6 +444,7 @@ async function loadBundled(force = false) {
     const res = await fetch("data/library.json", { cache: "no-cache" });
     if (!res.ok) return false;
     const lib = await res.json();
+    if (!validLibrary(lib)) return false;
     const have = await db.getMeta("bundledVersion", 0);
     // مع كل إصدار جديد للتطبيق تُعاد كتابة المكتبة أيضاً، حتى لا تبقى بيانات قديمة إن تغيّرت دون رفع رقم نسختها
     if (!force && have >= lib.version && (await db.getMeta("bundledApp", "")) === APP_VERSION) return false;
@@ -485,7 +495,7 @@ function renderLibrary() {
         <div class="meta doc-src">${srcLine}</div>
         ${d.locked ? `<div class="doc-lock">${LOCK_NOTE}</div></div>`
           : `<div class="meta doc-n">${n}${src}</div></div>
-        <div class="acts"><button data-act="view">المواد</button>${d.url ? `<button data-act="offline" hidden>حفظ الملف كاملاً للعمل بدون إنترنت</button>` : ""}<button data-act="del">حذف</button></div>`}
+        <div class="acts"><button data-act="view">المواد</button>${d.url ? `<button data-act="offline" hidden>حفظ بدون إنترنت</button>` : ""}<button data-act="del">حذف</button></div>`}
       </div>
       <div class="doc-arts" hidden></div>
     </div>`; }).join("");
@@ -498,15 +508,14 @@ function renderLibrary() {
 }
 // زر «حفظ الملف كاملاً للعمل بدون إنترنت» في بطاقة الوثيقة: يظهر فقط إن كان للوثيقة ملف في orig/
 async function syncOfflineBtns() {
-  for (const w of document.querySelectorAll("#docs .doc-wrap")) {
-    const b = w.querySelector('[data-act="offline"]'); if (!b) continue;
-    const d = state.docs.get(w.dataset.id);
-    const local = d?.url ? await origLocal(d.url) : "";
-    if (!local) { b.hidden = true; continue; }
-    b.hidden = false; b.dataset.local = local;
-    const on = !!(await origGet(local).catch(() => null));
-    b.dataset.on = on ? "1" : "0";
-    b.textContent = on ? "✓ محفوظ كاملاً بدون إنترنت (إزالة)" : "حفظ الملف كاملاً للعمل بدون إنترنت";
+  let map;
+  try { map=await origIndex(); } catch { for(const b of document.querySelectorAll("#docs [data-act=offline]")){b.hidden=true;} return; }
+  for(const w of document.querySelectorAll("#docs .doc-wrap")){
+    const b=w.querySelector('[data-act="offline"]');if(!b)continue;
+    const d=state.docs.get(w.dataset.id),local=d?.url&&map[d.url]?"orig/"+map[d.url]:"";
+    if(!local){b.hidden=true;continue;}
+    b.hidden=false;b.dataset.local=local;
+    await origButton(b,local);
   }
 }
 
@@ -542,16 +551,8 @@ $("#docs").addEventListener("click", async (e) => {
     return;
   }
   if (btn?.dataset.act === "offline") {
-    const local = btn.dataset.local; if (!local) return;
-    if (btn.dataset.on === "1") {
-      if (!(await askConfirm(`سيُحذف «${state.docs.get(id)?.title || ""}» من هذا الجهاز، ولن يفتح بدون إنترنت حتى تحفظه مرة أخرى.`, { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف", danger: true }))) return;
-      btn.disabled = true;
-      try { await origRemove(local); toast("أُزيل الأصل من الجهاز"); } catch { toast("تعذّر الحذف، حاول مرة أخرى"); }
-    } else {
-      btn.disabled = true; btn.textContent = "جارٍ الحفظ…";
-      try { await origSave(local); toast("حُفظ الأصل على الجهاز، ويفتح بدون إنترنت"); } catch { toast("تعذّر الحفظ، تأكد من الاتصال بالإنترنت"); }
-    }
-    btn.disabled = false; syncOfflineBtns(); origStat();
+    const local=btn.dataset.local;if(!local)return;
+    await origAction(local,state.docs.get(id)?.title||"الأصل",btn);
     return;
   }
   if (btn?.dataset.act === "view") {
@@ -930,7 +931,7 @@ function startMemo(mode, refs) {
 /* ---------------- حاسبة الغرامات (صفحة مستقلة) ---------------- */
 const fn = { group: "", q: "", open: "", opts: {}, basket: (() => { try { const b = JSON.parse(localStorage.getItem("fnBasket") || "[]"); return Array.isArray(b) ? b : []; } catch { return []; } })() };
 const fnNorm = (t) => (t || "").replace(/[ً-ْـ]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
-const fnRange = (r) => r.exact != null ? `${SAR(r.exact)} ريال`
+const fnRange = (r) => r.review ? "يحتاج تحققاً" : r.conditional ? `قيمة محتملة: ${SAR(r.exact)} ريال` : r.exact != null ? `${SAR(r.exact)} ريال (استرشادي)`
   : r.max ? (r.min ? `${SAR(r.min)} – ${SAR(r.max)} ريال` : `حتى ${SAR(r.max)} ريال`) : "إجراء، بلا غرامة";
 $("#fn-groups").innerHTML = [`<button data-g="" class="on">الكل</button>`, ...GROUPS.map((g) => `<button data-g="${g.id}">${esc(g.short)}</button>`)].join("");
 $("#fn-groups").addEventListener("click", (e) => {
@@ -948,20 +949,20 @@ function fnInputs(v, o) {
   const sel = (k, opts, lab) => `<label class="hint">${lab}<select data-k="${k}">${opts.map(([val, t]) => `<option value="${val}"${String(o[k]) === String(val) ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
   if (v.kind === "phi20") return sel("facility", [["", "— اختر نوع المنشأة —"], ...FACILITIES.map((f) => [f.id, f.name])], "نوع المنشأة");
   if (v.kind === "muni") return `<div class="fn-grid">${sel("cls", MUNI_CLASSES.map((c) => [c.n, c.name]), "تصنيف البلدية")}${sel("size", SIZES.map((x) => [x.id, `${x.name} (${x.pct}%)`]), "حجم المنشأة")}
-    <label class="hint">العدد (${esc(v.unit)})<input type="number" min="1" step="1" data-k="count" value="${o.count}"></label>
+    <label class="hint">العدد (${esc(v.unit)})<input type="number" min="1" max="100000" step="1" data-k="count" value="${esc(o.count)}"></label>
     ${sel("times", v.grave ? [[1, "أول مرة"], [2, "تكرار"]] : [[1, "أول مرة"], [2, "المرة الثانية"], [3, "المرة الثالثة فأكثر"]], "مرات الارتكاب")}</div>
-    <p class="hint small">${esc(MUNI_CLASSES[(+o.cls || 2) - 1].hint)}</p>`;
+    <p class="hint small">${esc(MUNI_CLASSES[Math.max(1,Math.min(5,Math.floor(+o.cls||2)))-1].hint)}</p>`;
   if (v.subs) return sel("sub", v.subs.map((t, i) => [i, t]), "الفعل المرتكب");
   return "";
 }
 function fnBody(v) {
   const o = fn.opts[v.id] ||= fnDefaults(v), r = computeFine(v.id, o);
   const res = r.need ? `<p class="fn-need">اختر نوع المنشأة لعرض الغرامة.</p>`
-    : `<div class="fn-amount"><span>${r.exact != null ? "الغرامة" : "الغرامة النظامية"}</span><b>${fnRange(r)}</b>${r.prison ? `<em>و/أو ${esc(r.prison)}</em>` : ""}</div>
+    : `<div class="fn-amount"><span>${r.review ? "الحساب معلّق" : r.conditional ? "قيمة مشروطة" : "قيمة مرجعية استرشادية"}</span><b>${fnRange(r)}</b>${r.prison ? `<em>و/أو ${esc(r.prison)}</em>` : ""}</div>
       <ul class="fn-lines">${r.lines.map((l) => `<li${l.startsWith("  ") ? ' class="sub"' : ""}>${esc(l.trim())}</li>`).join("")}</ul>`;
   return `<div class="fn-body">${fnInputs(v, o)}${res}
     <p class="fn-src"><b>السند:</b> ${esc(r.src)}<br><b>الجهة المختصة:</b> ${esc(r.body)}</p>
-    <div class="row wrap"><button class="primary" data-act="add"${r.need ? " disabled" : ""}>＋ اجمعها مع مخالفات أخرى</button>${state.memo ? `<button data-act="memo"${r.need ? " disabled" : ""}>إدراج في المذكرة</button>` : ""}</div></div>`;
+    <div class="row wrap"><button class="primary" data-act="add"${r.need || r.review ? " disabled" : ""}>＋ اجمعها مع مخالفات أخرى</button>${state.memo ? `<button data-act="memo"${r.need || r.review ? " disabled" : ""}>إدراج في المذكرة</button>` : ""}</div></div>`;
 }
 function renderFines() {
   const q = fnNorm(fn.q).trim().split(/\s+/).filter((w) => w.length > 1);
@@ -969,7 +970,7 @@ function renderFines() {
   const html = GROUPS.filter((g) => list.some((v) => v.group === g.id)).map((g) => `<div class="card fn-group"><h3>${esc(g.name)}</h3>${
     list.filter((v) => v.group === g.id).map((v) => {
       const r = computeFine(v.id, fn.opts[v.id] || fnDefaults(v));
-      const tag = v.kind === "phi20" ? "10,000 – 300,000 ريال" : r && !r.need ? fnRange(r) : "";
+      const tag = v.kind === "phi20" ? "حسب نوع المنشأة" : r && !r.need ? fnRange(r) : "";
       return `<div class="fn-item${fn.open === v.id ? " open" : ""}" data-id="${v.id}"><button class="fn-head" type="button"><span class="fn-code">${esc(v.code)}</span><span class="fn-name">${esc(v.name)}</span><span class="fn-tag">${esc(tag)}</span></button>${fn.open === v.id ? fnBody(v) : ""}</div>`;
     }).join("")}</div>`).join("");
   $("#fn-list").innerHTML = html || `<div class="card"><p class="hint">لا توجد مخالفة مطابقة.</p></div>`;
@@ -977,6 +978,7 @@ function renderFines() {
 }
 function fnResult(id) { return computeFine(id, fn.opts[id] || fnDefaults(VIOLATIONS.find((v) => v.id === id))); }
 function toMemo(texts) {
+  if (!texts.length) return toast("لا يوجد بند موثق قابل للإدراج");
   if (!state.memo) return toast("أنشئ مذكرة من صفحة التكييف أولاً");
   for (const t of texts) state.memo.md = insertFine(state.memo.md, t);
   if (!$("#output-edit").hidden) $("#output-edit").value = state.memo.md;
@@ -987,39 +989,43 @@ $("#fn-list").addEventListener("click", (e) => {
   const id = it.dataset.id;
   if (e.target.closest(".fn-head")) { fn.open = fn.open === id ? "" : id; renderFines(); if (fn.open) $(`.fn-item[data-id="${id}"]`).scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
   const act = e.target.closest("[data-act]")?.dataset.act; if (!act) return;
-  const r = fnResult(id); if (!r || r.need) return;
-  if (act === "add") { fn.basket.push({ id, o: { ...fn.opts[id] } }); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket(); toast(`أُضيفت إلى «مجموع المخالفات» أسفل الصفحة (${fn.basket.length})`, 3000); }
+  const r = fnResult(id); if (!r || r.need || r.review) return;
+  if (act === "add") { fn.basket.push({ id, o: { ...fn.opts[id] } }); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket(); toast(`أُضيفت إلى «قائمة المخالفات الاسترشادية» أسفل الصفحة (${fn.basket.length})`, 3000); }
   if (act === "memo") toMemo([fineMarkdown(r)]);
 });
 $("#fn-list").addEventListener("change", (e) => {
   const k = e.target.dataset.k, it = e.target.closest(".fn-item"); if (!k || !it) return;
   fn.opts[it.dataset.id][k] = e.target.value; renderFines();
 });
-function basketResults() { return fn.basket.map((b) => computeFine(b.id, b.o)).filter((r) => r && !r.need); }
+function basketResults() { return fn.basket.map((b,i) => ({ r: b && b.id ? computeFine(b.id, b.o || {}) : null, i })).filter(x => x.r && !x.r.need); }
 function renderBasket() {
-  const rs = basketResults();
-  $("#fn-basket").hidden = !rs.length;
+  const entries = basketResults();
+  $("#fn-basket").hidden = !fn.basket.length;
   $("#fn-to-memo").hidden = !state.memo;
-  if (!rs.length) return;
-  $("#fn-basket-items").innerHTML = rs.map((r, i) => `<div class="fn-bi"><span>${esc(r.v.code)}، ${esc(r.v.name)}</span><b>${fnRange(r)}</b><button data-i="${i}" aria-label="حذف">✕</button></div>`).join("");
-  const lo = rs.reduce((a, r) => a + (r.min || 0), 0), hi = rs.reduce((a, r) => a + (r.max || 0), 0);
-  $("#fn-total").innerHTML = `<span>الإجمالي</span><b>${lo === hi ? SAR(hi) : `${SAR(lo)} – ${SAR(hi)}`} ريال</b>${rs.some((r) => r.prison) ? `<em>إضافة إلى عقوبة السجن المحتملة (${esc(rs.filter((r) => r.prison).map((r) => r.v.code).join("، "))})</em>` : ""}${rs.some((r) => r.min === 0 && r.max && r.exact == null) ? "<em>الحد الأدنى صفر حيث لم يحدد النص حداً أدنى</em>" : ""}`;
+  if (!fn.basket.length) return;
+  $("#fn-basket-items").innerHTML = entries.map(({r,i}) => `<div class="fn-bi"><span>${esc(r.v.code)}، ${esc(r.v.name)}</span><b>${esc(fnRange(r))}</b><button data-i="${i}" aria-label="حذف">✕</button></div>`).join("") || '<p class="hint">بنود قديمة تحتاج إعادة اختيار.</p>';
+  // لا تُجمع العقوبات البديلة أو المشروطة وكأنها قرار أو مبلغ واجب السداد.
+  $("#fn-total").innerHTML = `<span>ملخص استرشادي</span><b>${entries.length} بند</b><em>لا يُحسب إجمالي غرامات؛ تختلف شروط الاستحقاق والاختصاص والعقوبات البديلة، ولا تمثل القائمة قراراً نظامياً.</em>`;
 }
-$("#fn-basket-items").addEventListener("click", (e) => {
+$("#fn-basket-items").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-i]"); if (!b) return;
-  fn.basket.splice(+b.dataset.i, 1); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket();
+  const i = +b.dataset.i, entry=fn.basket[i];
+  if (!entry || !(await askConfirm("حذف هذا البند من القائمة؟"))) return;
+  const at=fn.basket.indexOf(entry); if (at<0) return;
+  fn.basket.splice(at, 1); localStorage.setItem("fnBasket", JSON.stringify(fn.basket)); renderBasket();
 });
-$("#fn-clear").addEventListener("click", () => { fn.basket = []; localStorage.removeItem("fnBasket"); renderBasket(); });
+$("#fn-clear").addEventListener("click", async () => { if (!(await askConfirm("مسح جميع بنود القائمة؟", {danger:true}))) return; fn.basket = []; localStorage.removeItem("fnBasket"); renderBasket(); });
 $("#fn-copy").addEventListener("click", async () => {
-  const txt = basketResults().map((r) => `${r.v.name}: ${fnRange(r)}\n${r.lines.map((l) => "- " + l.trim()).join("\n")}\nالسند: ${r.src}`).join("\n\n") + "\n\n" + $("#fn-total").innerText;
+  const txt = basketResults().map(({r}) => `${r.v.name}: ${fnRange(r)}\n${r.lines.map((l) => "- " + l.trim()).join("\n")}\nالسند: ${r.src}`).join("\n\n") + "\n\n" + $("#fn-total").innerText;
   await copyText(txt, "نُسخت");
 });
-$("#fn-to-memo").addEventListener("click", () => toMemo(basketResults().map(fineMarkdown)));
+$("#fn-to-memo").addEventListener("click", () => toMemo(basketResults().filter(({r})=>!r.review).map(({r})=>fineMarkdown(r)).filter(Boolean)));
 function initFine(facts) {
   const g = guessViolation(facts, catsFor(facts)[0]?.id);
   fn.open = g.violation; fn.group = ""; fn.q = "";
   const v = VIOLATIONS.find((x) => x.id === g.violation);
-  fn.opts[v.id] = { ...fnDefaults(v), ...(g.facility && v.kind === "phi20" ? { facility: g.facility } : {}), ...(g.sub != null && v.subs ? { sub: g.sub } : {}) };
+  if (!v) return;
+  fn.opts[v.id] = { ...fnDefaults(v), /* نوع المنشأة يؤكده المتعلم يدوياً */ ...(g.sub != null && v.subs ? { sub: g.sub } : {}) };
 }
 $("#fine-open").addEventListener("click", () => {
   $("#fn-q").value = ""; $("#fn-groups").querySelectorAll("button").forEach((x) => x.classList.toggle("on", !x.dataset.g));
@@ -2032,12 +2038,21 @@ function origUrl(a) {
   return ou + (pg > 0 ? `#page=${pg}` : "");
 }
 // نسخ محفوظة من ملفات الجهات الرسمية (orig/) تُفتح في عارض داخلي على صفحة المادة، لأن عارض PDF في الجوال يتجاهل رقم الصفحة
-let ORIG_MAP = null;
-const origLocal = async (u) => {
-  if (!ORIG_MAP) ORIG_MAP = await fetch("orig/index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  return ORIG_MAP[u] ? "orig/" + ORIG_MAP[u] : "";
-};
-setTimeout(() => origLocal(""), 3000); // تحميل الفهرس مبكراً حتى يُفتح رابط الجهة مباشرة عند الضغط
+let ORIG_MAP=null, ORIG_HASH=null, ORIG_LOAD=null;
+async function origIndex() {
+  if(ORIG_MAP&&ORIG_HASH)return ORIG_MAP;
+  if(ORIG_LOAD)return ORIG_LOAD;
+  ORIG_LOAD=(async()=>{
+    const [lr,hr]=await Promise.all([fetch("orig/index.json"),fetch("orig/checksums.json")]);
+    if(!lr.ok||!hr.ok)throw new Error("index");
+    const [map,hash]=await Promise.all([lr.json(),hr.json()]);
+    if(!validOrigIndex(map)||!hash||typeof hash!=="object"||!Object.values(map).every(f=>/^[a-f0-9]{64}$/.test(hash["orig/"+f]||"")))throw new Error("index");
+    ORIG_MAP=map;ORIG_HASH=hash;return map;
+  })();
+  try{return await ORIG_LOAD;}finally{ORIG_LOAD=null;}
+}
+const origLocal=async u=>{try{const map=await origIndex();return map[u]?"orig/"+map[u]:"";}catch{return "";}};
+setTimeout(()=>origLocal(""),3000);
 const PV = { pdf: null, task: null, src: "", ext: "", pg: 1, zoom: 1, busy: false, want: 0, find: "" };
 // مطابقة نص الشاهد بطبقة نص الملف: طبقة النص تقلب أحياناً ترتيب اللام والألف («املرفق» بدل «المرفق»)،
 // فتُقارن الحروف بعد حذف اللام والألف والهمزات والتشكيل والمسافات وعلامات الترقيم
@@ -2094,10 +2109,12 @@ async function pvOpen(local, ext, pg, title, find) {
   $("#pv-t").textContent = title || "الأصل";
   $("#pv-msg").textContent = "جارٍ فتح الملف…";
   const cv = $("#pv-cv"); cv.width = 0; cv.height = 0; cv.style.width = cv.style.height = "0";
-  PV.ext = ext; PV.zoom = 1; PV.find = String(find || "").replace(/\s+/g, " ").trim(); $("#pv-hl").innerHTML = "";
+  PV.local=local; PV.ext = ext; PV.zoom = 1;
+  const save=$("#pv-save");save.disabled=true;save.dataset.on="0";save.textContent="جارٍ الفحص…"; PV.find = String(find || "").replace(/\s+/g, " ").trim(); $("#pv-hl").innerHTML = "";
   if (!dlg.open) dlg.showModal();
   try {
-    if (PV.src !== local) {
+    if (PV.src !== local || PV.stale) {
+      PV.stale=false;
       const lib = await import("../vendor/pdf.min.mjs");
       lib.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
       // إغلاق الملف السابق عبر مهمة التحميل (لا يوجد destroy على المستند في هذا الإصدار، فكان فتح ملف ثانٍ يفشل دائماً)
@@ -2113,65 +2130,104 @@ async function pvOpen(local, ext, pg, title, find) {
     PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
     PV.pg0 = PV.pg;
     await pvRender();
-    pvSyncSave();
-  } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال). افتح ملف الجهة من الزر أعلاه."; }
+  } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال أو أن النسخة المحفوظة قديمة). افتح ملف الجهة من الزر أعلاه."; }
+  finally { pvSyncSave(); }
 }
 $("#pv-close").addEventListener("click", () => $("#pv").close());
 
 /* ---------------- الأصول بدون إنترنت: نسخ orig/ المحفوظة في Cache Storage باسم ORIG_CACHE ---------------- */
-const ORIG_CACHE = "sanad-orig"; // sw.js لا يحذف هذا المخزن عند تحديث الإصدار
-const origKey = (local) => new URL(local, location.href).href;
-async function origGet(local) { return (await caches.open(ORIG_CACHE)).match(origKey(local)); }
+const ORIG_CACHE = "sanad-orig";
+const origKey=local=>new URL(local,location.href).href;
+const origLegacy=new Map();
+let origBusy=false;
+async function pdfHash(response) {
+  if(!response||!response.ok||response.status===206)throw new Error("pdf");
+  const buf=await response.arrayBuffer(),u=new Uint8Array(buf);
+  // نتحقق من التوقيع والبصمة قبل استبدال النسخة السابقة.
+  if(u.length<5||String.fromCharCode(...u.subarray(0,5))!=="%PDF-")throw new Error("pdf");
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf)),v=>v.toString(16).padStart(2,"0")).join("");
+  return {buf,hash};
+}
+async function origEntry(local) {
+  await origIndex();const expected=ORIG_HASH[local];if(!expected)throw new Error("unknown");
+  const r=await (await caches.open(ORIG_CACHE)).match(origKey(local));
+  if(!r)return {state:"missing"};
+  const stamped=r.headers.get("X-Sanad-SHA256");
+  let got=stamped||origLegacy.get(local);
+  if(!got){try{got=(await pdfHash(r.clone())).hash;}catch{got="invalid";}origLegacy.set(local,got);}
+  return {state:got===expected?"saved":"stale",response:r};
+}
+async function origGet(local){const x=await origEntry(local);return x.state==="saved"?x.response:null;}
 async function origSave(local) {
-  const r = await fetch(local);
-  if (!r.ok) throw new Error("http " + r.status);
-  await (await caches.open(ORIG_CACHE)).put(origKey(local), r);
+  await origIndex();const expected=ORIG_HASH[local];if(!expected)throw new Error("unknown");
+  const r=await fetch(local,{cache:"reload"}),{buf,hash}=await pdfHash(r);
+  if(hash!==expected)throw new Error("hash mismatch");
+  await (await caches.open(ORIG_CACHE)).put(origKey(local),new Response(buf,{headers:{"Content-Type":"application/pdf","X-Sanad-SHA256":hash}}));
+  origLegacy.delete(local);if(PV.local===local)PV.stale=true;
 }
-async function origRemove(local) { return (await caches.open(ORIG_CACHE)).delete(origKey(local)); }
-async function origAllLocals() {
-  if (!ORIG_MAP) ORIG_MAP = await fetch("orig/index.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  return [...new Set(Object.values(ORIG_MAP).map((f) => "orig/" + f))];
+async function origRemove(local){await (await caches.open(ORIG_CACHE)).delete(origKey(local));origLegacy.delete(local);if(PV.local===local)PV.stale=true;}
+async function origAllLocals(){return [...new Set(Object.values(await origIndex()).map(f=>"orig/"+f))];}
+async function origButton(b,local){
+  if(!b||!local)return;
+  try{
+    const {state}=await origEntry(local);
+    b.dataset.on=state==="saved"?"1":state==="stale"?"stale":"0";
+    b.textContent=state==="saved"?"✓ محفوظ (إزالة)":state==="stale"?"تحديث النسخة القديمة":"حفظ الملف كاملاً بدون إنترنت";
+    b.title=state==="stale"?"النسخة المحفوظة لا تطابق بصمة الإصدار الحالي؛ تُحفظ القديمة حتى نجاح التحديث.":"يحفظ الملف كاملاً أو يزيل نسخته المحفوظة من الجهاز.";
+    b.disabled=origBusy;
+  }catch{b.dataset.on="unknown";b.textContent="تعذر الفحص";b.disabled=origBusy;}
 }
-async function pvSyncSave() {
-  const b = $("#pv-save"); if (!b || !PV.src) return;
-  const on = !!(await origGet(PV.src).catch(() => null));
-  b.dataset.on = on ? "1" : "0";
-  b.textContent = on ? "✓ محفوظ كاملاً بدون إنترنت (إزالة)" : "حفظ الملف كاملاً للعمل بدون إنترنت";
+async function pvSyncSave(){const b=$("#pv-save"),local=PV.local||PV.src;if(b&&local)await origButton(b,local);}
+function origLock(on) {
+  origBusy=on;
+  for(const b of document.querySelectorAll('#orig-all,#orig-clear,#pv-save,#docs [data-act=offline]'))b.disabled=on;
 }
-$("#pv-save").addEventListener("click", async () => {
-  const local = PV.src; if (!local) return;
-  const b = $("#pv-save");
-  if (b.dataset.on === "1") {
-    // الحذف يحتاج تأكيداً بعد تنويه واضح
-    if (!(await askConfirm(`سيُحذف «${$("#pv-t").textContent}» من هذا الجهاز، ولن يفتح بدون إنترنت حتى تحفظه مرة أخرى.`, { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف", danger: true }))) return;
-    b.disabled = true;
-    try { await origRemove(local); toast("أُزيل الأصل من الجهاز"); } catch { toast("تعذّر الحذف، حاول مرة أخرى"); }
-  } else {
-    b.disabled = true; b.textContent = "جارٍ الحفظ…";
-    try { await origSave(local); toast("حُفظ الأصل على الجهاز، ويفتح بدون إنترنت"); } catch { toast("تعذّر الحفظ، تأكد من الاتصال بالإنترنت"); }
-  }
-  b.disabled = false; pvSyncSave(); origStat();
+async function origRefresh(){await Promise.all([pvSyncSave(),syncOfflineBtns(),origStat()]);}
+async function origAction(local,title,b) {
+  if(origBusy)return;
+  origLock(true);
+  try {
+    const x=await origEntry(local);
+    if(x.state==="saved"){
+      if(!(await askConfirm(`سيُحذف «${title}» من هذا الجهاز، ولن يفتح بدون إنترنت حتى تحفظه مرة أخرى.`,{title:"هل أنت متأكد من الحذف؟",ok:"نعم، احذف",danger:true})))return;
+      await origRemove(local);toast("أُزيل الأصل من الجهاز");
+    }else{
+      b.textContent="جارٍ الحفظ…";await origSave(local);toast("حُفظ الأصل وتحققت بصمته");
+    }
+  }catch{toast("تعذّر إتمام العملية، لم تُستبدل النسخة القديمة؛ تحقق من الاتصال");}
+  finally{origLock(false);await origRefresh();}
+}
+$("#pv-save").addEventListener("click",()=>{const local=PV.local||PV.src;if(local)origAction(local,$("#pv-t").textContent,$("#pv-save"));});
+async function origStat(){
+  const el=$("#orig-stat");if(!el)return;
+  try{
+    const all=await origAllLocals();let done=0,stale=0;
+    // تسلسل التحقق لأول مرة لتفادي تحميل جميع ملفات PDF في الذاكرة دفعة واحدة.
+    for(const local of all){const e=await origEntry(local);if(e.state==="saved")done++;else if(e.state==="stale")stale++;}
+    el.textContent=`محفوظ ومطابق: ${done} من ${all.length} ملف.${stale?" نسخ تحتاج تحديثاً: "+stale+".":""}`;
+  }catch{el.textContent="تعذّر تحميل فهرس الأصول؛ أعد المحاولة عند الاتصال.";}
+}
+$("#orig-all")?.addEventListener("click",async()=>{
+  if(origBusy)return;origLock(true);
+  const prog=$("#orig-prog");prog.hidden=false;
+  try{
+    const all=await origAllLocals();if(!all.length)throw new Error("empty");
+    let done=0,failed=0;
+    for(const local of all){
+      prog.textContent=`جارٍ الحفظ: ${done+failed+1} من ${all.length}…`;
+      try{if(!(await origGet(local)))await origSave(local);done++;}catch{failed++;}
+    }
+    prog.textContent=failed?`ملفات مطابقة: ${done}، تعذّر: ${failed}. بقيت النسخ القديمة دون استبدال.`:`تم حفظ ${done} ملفاً والتحقق من بصماتها.`;
+  }catch{prog.textContent="تعذّر فحص فهرس الأصول. لم تُحذف الملفات المحفوظة.";}
+  finally{origLock(false);await origRefresh();}
 });
-async function origStat() {
-  const el = $("#orig-stat"); if (!el) return;
-  const all = await origAllLocals().catch(() => []);
-  const keys = await (await caches.open(ORIG_CACHE)).keys().catch(() => []);
-  el.textContent = `محفوظ على الجهاز: ${keys.length} من ${all.length} ملف.`;
-}
-$("#orig-all")?.addEventListener("click", async () => {
-  const prog = $("#orig-prog"), btn = $("#orig-all"); btn.disabled = true;
-  const all = await origAllLocals(); let done = 0, failed = 0;
-  for (const local of all) {
-    prog.hidden = false; prog.textContent = `جارٍ الحفظ: ${done + failed + 1} من ${all.length}…`;
-    if (await origGet(local).catch(() => null)) { done++; continue; }
-    try { await origSave(local); done++; } catch { failed++; }
-  }
-  prog.textContent = failed ? `حُفظ ${done} ملفاً، وتعذّر ${failed} (تحقق من الاتصال وأعد المحاولة).` : `تم حفظ ${done} ملفاً على الجهاز.`;
-  btn.disabled = false; origStat();
-});
-$("#orig-clear")?.addEventListener("click", async () => {
-  if (!(await askConfirm("سيُحذف كل الأصول المحفوظة من هذا الجهاز (نحو 90 ميجا)، ولن تفتح بدون إنترنت حتى تحفظها مرة أخرى.", { title: "هل أنت متأكد من الحذف؟", ok: "نعم، احذف الكل", danger: true }))) return;
-  await caches.delete(ORIG_CACHE); toast("أُزيلت الأصول المحفوظة"); origStat();
+$("#orig-clear")?.addEventListener("click",async()=>{
+  if(origBusy)return;origLock(true);
+  try{
+    if(!(await askConfirm("سيُحذف كل الأصول المحفوظة من هذا الجهاز ولن تفتح بدون إنترنت حتى تحفظها مرة أخرى.",{title:"هل أنت متأكد من الحذف؟",ok:"نعم، احذف الكل",danger:true})))return;
+    await caches.delete(ORIG_CACHE);origLegacy.clear();PV.stale=true;toast("أُزيلت الأصول المحفوظة");
+  }catch{toast("تعذّر حذف الأصول");}
+  finally{origLock(false);await origRefresh();}
 });
 origStat();
 // النقر المزدوج (نقرتان متتاليتان قريبتان) يكبّر ضعفين عند موضع النقرة، ونقرتان أخريان ترجعان للحجم العادي
@@ -2499,20 +2555,37 @@ $("#set-save").addEventListener("click", () => {
 });
 $("#set-clear-key").addEventListener("click", () => { localStorage.removeItem("apiKey"); $("#set-key").value = ""; updateAiHint(); toast("تم حذف المفتاح"); });
 
+let backupBusy = false;
 $("#bk-export").addEventListener("click", async () => {
-  const data = await db.exportAll(); data.facilities = FACS;
-  const ok = await download(`Sanad-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data), "application/json");
-  if (ok !== false) { LS.set("sanad-bk-last", Date.now()); bkRemindUi(); }
+  if (backupBusy) return;
+  backupBusy = true;
+  try {
+    if (!(await askConfirm("ملف النسخة غير مشفّر وقد يتضمن بياناتك ومحفوظاتك. احفظه في مكان آمن ولا تشاركه مع غير المخوّلين.", { title:"تصدير نسخة احتياطية", ok:"تصدير" }))) return;
+    const data = await db.exportAll();
+    data.prefs = Object.fromEntries(BACKUP_PREFS.map(k => [k, localStorage.getItem(k)]).filter(([,v]) => v !== null));
+    const ok = await download(`Sanad-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, encodeBackup), "application/json");
+    if (ok !== false) { LS.set("sanad-bk-last", Date.now()); bkRemindUi(); }
+  } catch(err) { $("#bk-status").textContent = "تعذّر التصدير: " + err.message; }
+  finally { backupBusy = false; }
 });
 $("#bk-import").addEventListener("change", async (e) => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const f = e.target.files[0]; e.target.value = ""; if (!f || backupBusy) return;
+  backupBusy = true;
   try {
-    const data = JSON.parse(await f.text());
-    if (data.app !== "tayyeef") throw new Error("ملف غير صالح");
-    await db.importAll(data); await loadLibrary();
-    if (Array.isArray(data.facilities)) { for (const f of data.facilities) if (f && (f.name || f.lic) && !FACS.some((x) => facSame(x, f))) FACS.push(f); await db.setMeta("facilities", FACS); facLoad(); }
-    $("#bk-status").textContent = `تم الاستيراد: ${(data.docs || []).length} نظام، ${(data.articles || []).length} مادة، ${(data.history || []).length} مذكرة.`;
-  } catch (err) { $("#bk-status").textContent = "فشل الاستيراد: " + err.message; }
+    const data = validateBackup(JSON.parse(await f.text(), decodeBackup));
+    if (!(await askConfirm(`النسخة تحتوي على ${data.docs.length} وثيقة و${data.history.length} مذكرة و${data.letters.length} خطاب. تُستبدل السجلات الشخصية المطابقة وإعدادات النسخة، وتبقى المراجع المدمجة الحالية والبيانات الأخرى. يفضّل تصدير نسخة حالية أولاً.`, { title:"مراجعة قبل الاستيراد", ok:"استيراد" }))) return;
+    if (data.version === 1 && data.facilities) {
+      const merged = [...FACS];
+      for (const fac of data.facilities) if (!merged.some(x=>facSame(x,fac))) merged.push({...fac,id:fac.id||uid()});
+      data.meta = [...(data.meta||[]).filter(m=>m.key!=="facilities"), {key:"facilities",value:merged}];
+    }
+    const r = await db.importAll(data);
+    let prefsFailed = false;
+    for (const [k,v] of Object.entries(data.prefs||{})) { try { localStorage.setItem(k,v); } catch { prefsFailed = true; } }
+    await loadLibrary(); await facLoad();
+    $("#bk-status").textContent = `استُوردت ${r.docs} وثيقة شخصية و${r.articles} مادة و${data.history.length} مذكرة و${data.letters.length} خطاب. لم تُستبدل ${r.skipped} وثيقة مدمجة. ${prefsFailed?"تعذّر حفظ بعض التفضيلات. ":""}أعد فتح التطبيق لتطبيق الإعدادات المستوردة.`;
+  } catch (err) { $("#bk-status").textContent = "تعذّر إكمال الاستيراد: " + err.message; }
+  finally { backupBusy = false; }
 });
 $("#bk-bundled").addEventListener("click", async () => {
   const n = await loadBundled(true);
@@ -2527,11 +2600,9 @@ async function applyFont(buf) {
     await face.load(); document.fonts.add(face);
     // تعريف CSS للخط نفسه: تصدير PDF يصوّر نسخة من الصفحة لا تنتقل إليها الخطوط المضافة بالبرمجة،
     // أما قواعد @font-face في وسم <style> فتُنسخ معها فيظهر الخط المحمّل في الملف
-    const url = URL.createObjectURL(new Blob([buf]));
+    const url = "data:font/ttf;base64," + encodeBackup("",buf).__sanadBinary;
     let st = document.getElementById("user-font");
     if (!st) { st = document.createElement("style"); st.id = "user-font"; document.head.appendChild(st); }
-    else { const old = st.dataset.url; if (old) setTimeout(() => URL.revokeObjectURL(old), 5000); }
-    st.dataset.url = url;
     st.textContent = `@font-face{font-family:"Majalla";src:url(${url});font-weight:400;font-display:swap}`;
     return true;
   } catch { return false; }
@@ -2596,8 +2667,8 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
     $("#off-refill").addEventListener("click", async () => {
       if (OFF.busy) return; OFF.busy = true; offlineCard();
       const r = await swAsk("offline-refill"); OFF.busy = false;
-      if (r) { OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات، التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف، حاول مرة أخرى`, 4000); }
-      else toast("تعذّر الوصول لملف الخدمة، أعد فتح التطبيق وحاول مرة أخرى", 4000);
+      if (r) { OFF.error=false; OFF.st = r; toast(r.have === r.total ? "اكتمل تحميل الملفات، التطبيق جاهز بدون إنترنت" : `تعذّر تحميل ${r.total - r.have} ملف، حاول مرة أخرى`, 4000); }
+      else { OFF.error=true; toast("تعذّر الوصول لملف الخدمة، أعد فتح التطبيق وحاول مرة أخرى", 4000); }
       updateNet();
     });
   } else { const c = $("#off-card"); if (c) c.hidden = true; }
@@ -2766,7 +2837,7 @@ const AP = {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = night ? "#1c1610" : glass ? "#164943" : dark ? "#0f2524" : "#00817a";
   },
-  applyFs() { document.documentElement.style.setProperty("--txt", this.fs); },
+  applyFs() { const n=Math.min(1.5,Math.max(.85,Number(this.fs)||1)); document.documentElement.style.setProperty("--ui-scale", n); document.documentElement.style.setProperty("--txt", 1); },
   sync() {
     for (const b of document.querySelectorAll("#ap-theme button")) b.classList.toggle("on", b.dataset.v === this.theme);
     for (const b of document.querySelectorAll("#ap-fs button")) b.classList.toggle("on", b.dataset.v === this.fs);
@@ -2776,6 +2847,18 @@ const AP = {
 };
 // المظهر الزجاجي هو الافتراضي (1.10.17، بقرار المستخدم): يُطبَّق مرة واحدة على من لم يختر مظهراً أو اختار «تلقائي» (السكربت المضمّن في index.html)، ومن اختار غيره يبقى على اختياره
 AP.applyTheme(); AP.applyFs(); AP.sync();
+// قياس ارتفاع الأشرطة عند التفاف النص أو تغيير العرض بدلاً من قيمة ثابتة.
+function measureBars(){
+  const root=document.documentElement,top=$(".topbar"),tabs=$(".tabs");
+  if(!top||!tabs)return;
+  root.style.setProperty("--header-h",top.offsetHeight+"px");
+  const dock=getComputedStyle(tabs).position==="fixed";
+  root.style.setProperty("--nav-h",dock?tabs.offsetHeight+"px":"0px");
+  root.style.setProperty("--lib-top",(top.offsetHeight+(dock?0:tabs.offsetHeight))+"px");
+}
+if(window.ResizeObserver){const r=new ResizeObserver(measureBars);for(const el of [$(".topbar"),$(".tabs")])if(el)r.observe(el);}
+window.addEventListener("resize",measureBars);requestAnimationFrame(measureBars);
+
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => AP.applyTheme());
 // وضع الليل التلقائي: فحص كل دقيقة وعند الرجوع للتطبيق
 setInterval(() => { if (AP.night.auto && AP.isNight() !== document.documentElement.classList.contains("night")) AP.applyTheme(); }, 60000);
@@ -3188,10 +3271,10 @@ if (localStorage.getItem("sanad-pin")) lockOpen("unlock");
 const QUIZ = [
   // الممارس الصحي
   { q: "ممارس صحي يعمل في مجمع طبي خاص دون أن يحصل على ترخيص مهني من الوزارة.", k: "law-hp|2" },
-  { q: "صيدلي صرف دواءً لمراجع دون وصفة طبية.", k: "law-hp|23" },
-  { q: "ممرضة نشرت صورة تقرير مريض وتشخيصه في قروب واتساب.", k: "law-hp|21" },
+  { q: "صيدلي صرف دواءً وصفياً يتطلب وصفة لمراجع دون وصفة طبية.", k: "law-hp|23" },
+  { q: "ممرضة أفشت بيانات تقرير مريض وتشخيصه في مجموعة محادثة دون انطباق أي استثناء نظامي للسرية.", k: "law-hp|21" },
   { q: "طبيب صرخ على مريض وأهانه بألفاظ جارحة أمام المراجعين.", k: "law-hp|5" },
-  { q: "طبيب أجرى عملية غير طارئة لمريض دون أخذ موافقته.", k: "law-hp|19" },
+  { q: "طبيب أجرى عملية غير طارئة لمريض دون رضاه أو موافقة من يمثله، ولا ينطبق استثناء المادة.", k: "law-hp|19" },
   { q: "طبيب عام أجرى إجراءً جراحياً خارج تخصصه في غير حالة الضرورة.", k: "law-hp|9" },
   { q: "طبيب يصرف مضاداً حيوياً لكل مريض مصاب بالزكام دون داعٍ طبي.", k: "law-hp|9" },
   { q: "صيدلي يعمل مديراً مسؤولاً في صيدليتين في الوقت نفسه.", k: "law-hp|23" },
@@ -3246,7 +3329,7 @@ const QUIZ = [
   { q: "ممارس صحي يعالج المراجعين بطريقة علاجية غير معترف بها علمياً.", k: "law-hp|7" },
   { q: "طبيب يعمل في مجمع طبي خاص دون اشتراك في التأمين التعاوني ضد الأخطاء المهنية.", k: "law-hp|41", lv: 2 },
   // إضافات: المنشأة الصحية الخاصة
-  { q: "مستشفى خاص احتجز مولوداً لدى أهله حتى يسددوا الفاتورة.", k: "reg-phi|30" },
+  { q: "مستشفى خاص امتنع عن تسليم مولود لذويه حتى يسددوا المستحقات المالية.", k: "reg-phi|30" },
   { q: "مستوصف احتفظ بأصل هوية المراجع ضماناً لسداد المستحقات.", k: "reg-phi|30" },
   { q: "مجمع طبي واصل تشغيل منشأته بعد انتهاء ترخيصه دون أن يبدأ إجراءات التجديد.", k: "reg-phi|19", lv: 2 },
   { q: "مجمع طبي يشغّل ممارساً مرخصاً على منشأة أخرى دون ندب أو إعارة أو أي آلية نظامية.", k: "reg-phi|8", lv: 2 },
@@ -3777,6 +3860,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.38": [
+    ["✓", "دقة المحتوى والنتائج", "توضيح نطاق الأسانيد والاستثناءات، وتمييز الإجابات الجزئية وغير المنطبقة، وتعليق الحسابات التي تحتاج تحققاً."],
+    ["📴", "تحسين العمل بدون إنترنت", "اكتمال صور التدريب، والتحقق من ملفات الأصول وتحديث حالة حفظها."],
+    ["🔒", "تحسين الواجهة والنسخ الاحتياطي", "نصوص أوضح في المظاهر المختلفة، ومعاينة التعارضات قبل الاستيراد."],
+  ],
   "1.10.37": [
     ["📴", "الحفظ يشمل الملف كاملاً", "صار اسم الزر «حفظ الملف كاملاً للعمل بدون إنترنت»، فيُحفظ الملف كله وليس صفحة واحدة."],
   ],
@@ -5238,44 +5326,36 @@ const ASK_GEN = [
   { q: "هل يمكن الاطلاع على تراخيص مزاولة المهنة لجميع الممارسين العاملين؟", a: "ترخيص مهني ساري لكل ممارس صحي، ومن انتهى ترخيصه موقوف عن العمل حتى التجديد.", ks: ["law-phi|8", "reg-phi|8", "law-hp|2"], h: { "reg-phi|8": "تمنح الوزارة الترخيص بمزاولة المهنة انتهاء ترخيص الممارس بإيقافه عن العمل" }, v: "تبيّن وجود ممارس صحي يعمل في المنشأة دون ترخيص مزاولة مهنة ساري المفعول" },
   { q: "من المشرف الفني على المنشأة؟ وهل هو متفرغ لها؟", a: "مشرف فني متخصص متفرغ تفرغاً كاملاً للإشراف على المنشأة.", ks: ["law-phi|2"], h: {"law-phi|2": "يجب أن يكون لكل مؤسسة صحية خاصة مشرف فني متخصص في طبيعة عمل المؤسسة ومتفرغ تفرغاً كاملاً لها"}, v: "لا يوجد في المنشأة مشرف فني متخصص متفرغ تفرغاً كاملاً" },
   { q: "أين قائمة أسعار الخدمات المعتمدة؟", a: "أسعار معتمدة من الوزارة، معلنة في مكان بارز وبخط واضح، مع تقرير تقريبي بالتكلفة يُقدَّم للمراجع.", ks: ["law-phi|7", "reg-phi|7"], h: { "reg-phi|7": "تقوم المؤسسة الصحية بنشر الأسعار المعتمدة" }, v: "أسعار الخدمات غير معلنة في مكان بارز أو غير معتمدة" },
-  { q: "هل يمكن الاطلاع على عقد نقل النفايات الطبية وسجل تسليمها؟", a: "عقد ساري مع شركة مرخصة لنقل النفايات الطبية، وسجل بكميات النفايات وتواريخ تسليمها.", ks: ["law-phi|3", "reg-phi|3"], h: {"reg-phi|3": "نظام التخلص الآمن من النفايات الطبية"}, v: "لا يوجد لدى المنشأة عقد ساري لنقل النفايات الطبية مع شركة مرخصة" },
-  { q: "من المسؤول عن مكافحة العدوى؟ وأين سياساتها ومحاضر لجنتها؟", a: "مسؤول أو لجنة لمكافحة العدوى، وسياسات وإجراءات معتمدة، ومحاضر اجتماعات موثقة وفق الدليل الوطني لمكافحة العدوى.", ks: ["reg-phi|3", "annex-3|1", "annex-3|5", "law-phi|3"], h: {"reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى"}, v: "لا يوجد في المنشأة برنامج مفعّل لمكافحة العدوى ولا مسؤول عنه" },
-  { q: "أين أدوية الطوارئ ووسائل الإسعاف؟ ومتى رُوجعت آخر مرة؟", a: "عربة أو حقيبة طوارئ مكتملة حسب القائمة المعتمدة، وأدوية سارية الصلاحية، وسجل مراجعة دوري.", ks: ["law-phi|13"], v: "لا تتوفر في المنشأة الأدوية والوسائل الإسعافية المحددة في اللائحة" },
-  { q: "ما الإجراء المتبع مع الأدوية والمستلزمات المنتهية الصلاحية؟", a: "لا يُحتفظ بأي دواء أو مستلزم منتهي الصلاحية في العيادات أو الأقسام، مع آلية معتمدة لفرزها وإتلافها.", ks: ["reg-phi|3"], h: {"reg-phi|3": "عدم الاحتفاظ بالأدوية أو المستلزمات الطبية المنتهية الصلاحية في العيادات أو الأقسام الطبية"}, v: "وُجدت أدوية ومستلزمات طبية منتهية الصلاحية محفوظة في العيادات" },
-  { q: "ما آلية الإبلاغ عن الأمراض المعدية؟ ومن المسؤول عنها؟", a: "إبلاغ الجهة الصحية المختصة فور تشخيص أي حالة مرض معدٍ، مع سجل للحالات المبلَّغ عنها.", ks: ["law-phi|12", "reg-phi|12"], v: "لا توجد لدى المنشأة آلية للإبلاغ عن الأمراض المعدية فور تشخيصها" },
-  { q: "هل يمكن الاطلاع على أدوات السلامة ومكافحة الحريق ومخارج الطوارئ؟", a: "طفايات صالحة ومفحوصة دورياً، ومخارج طوارئ واضحة وغير مغلقة، وخطة إخلاء معتمدة.", ks: ["annex-1|6", "annex-1|10"], v: "أدوات السلامة ومكافحة الحريق غير مستوفاة" },
-    { q: "هل كل رزمة معقمة عليها تاريخ تعقيم؟ وهل تُفحص سلامتها؟", a: "تاريخ تعقيم على كل رزمة، والرزم سليمة بلا تمزق أو رطوبة، ولا يُستخدم ما فُتح وأُعيد إغلاقه، والأقدم يُستخدم أولاً.", ks: ["reg-phi|3", "annex-3|451", "annex-3|452"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى" }, v: "وُجدت رزم معقمة بلا تاريخ تعقيم أو تالفة أو فُتحت وأُعيد إغلاقها" },
-    { q: "هل تُستخدم أدوات الاستعمال الواحد مرة واحدة فقط؟", a: "أدوات الاستعمال الواحد تُستخدم لمريض واحد ثم يُتخلص منها، ولا يُعاد تعقيمها.", ks: ["reg-phi|3", "annex-3|449", "annex-13|9"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى" }, v: "يُعاد تعقيم أدوات الاستعمال الواحد واستخدامها على أكثر من مريض" },
-    { q: "هل تتوفر مستلزمات نظافة اليدين في غرف الكشف؟", a: "معقم كحولي في كل غرفة، وصابون ومناديل عند المغاسل، والتزام بلحظات نظافة اليدين.", ks: ["reg-phi|3", "annex-3|20"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى" }, v: "لا تتوفر مستلزمات نظافة اليدين في غرف الكشف" },
+  { q: "ما السند الخاص بالتخلص الآمن من النفايات الطبية؟", a: "التعاقد مع شركة مرخصة للتخلص الآمن من النفايات الطبية وفق البند 2/3 والمرفق 4؛ وتحتوي بطاقات النفايات الخطرة على وزن أو كمية النفايات وتواريخ التجميع والنقل وفق المادة 6.", ks: ["reg-phi|3", "annex-4|22"], v: "عدم استيفاء متطلب محدد من الاشتراطات المنطبقة للتخلص الآمن من النفايات الطبية" },
+  { q: "هل تطبق المؤسسة نظام مكافحة العدوى والدليل الوطني؟", a: "تلتزم المؤسسة والعاملون فيها بتطبيق نظام مكافحة العدوى والدليل الوطني وقرارات الوزارة بحسب النطاق المنطبق. لا تُعمّم متطلبات اللجان ومحاضرها على كل نشاط دون سند خاص.", ks: ["law-phi|3", "reg-phi|3"], v: "عدم تطبيق متطلب محدد من نظام مكافحة العدوى أو الدليل المنطبق" },
+  { q: "هل توجد أدوية أو مستلزمات منتهية الصلاحية في العيادات أو الأقسام الطبية؟", a: "يجب ألا تحتفظ المؤسسة الصحية بالأدوية أو المستلزمات الطبية المنتهية الصلاحية في العيادات أو الأقسام الطبية؛ البند 6/3.", ks: ["reg-phi|3"], h: {"reg-phi|3": "عدم الاحتفاظ بالأدوية أو المستلزمات الطبية المنتهية الصلاحية في العيادات أو الأقسام الطبية"}, v: "وجود أدوية أو مستلزمات طبية منتهية الصلاحية في العيادات أو الأقسام الطبية" },
+  { q: "متى تبلغ المؤسسة عن حالة مرضية معدية؟", a: "إبلاغ الجهة الصحية المختصة فور تشخيص الحالة المعدية، وإحالة حالات الحجر الصحي للأمراض المعدية إلى مستشفيات الوزارة مباشرة مع الإبلاغ فوراً وفق المادة 12. تراعى تعليمات المرفق 20.", ks: ["law-phi|12", "reg-phi|12"], v: "عدم الإبلاغ عن حالة مرضية معدية فور تشخيصها عند انطباق واجب الإبلاغ" },
 ];
 const ASK = [
   { id: "clinic", t: "مجمع طبي أو عيادة", ic: "🏥", items: [...ASK_GEN,
-    { q: "هل خُصّص ممرض أو ممرضة لكل عيادة؟", a: "ممرض أو ممرضة مخصص لكل عيادة عاملة.", ks: ["law-phi|14"], v: "لم يُخصص ممرض أو ممرضة لكل عيادة" },
+    { q: "ما التجهيزات الإسعافية المطلوبة للعيادات والمجمعات؟", a: "كمية كافية من الأدوية والوسائل الإسعافية المحددة في القوائم وفق المرفق 22، ويحظر بيعها. لا يُفترض شكل العربة أو دورية سجل من المادة 13 وحدها.", ks: ["law-phi|13", "reg-phi|13", "annex-22|1"], v: "عدم توفر متطلب إسعافي محدد في القائمة المنطبقة" },
+    { q: "في المجمع الطبي العام أو المتخصص، ما شرط الكادر لكل عيادة؟", a: "المادة 14 تشترط تخصيص ممرض أو ممرضة لكل عيادة في المجمع. ويجيز البند 2/14 للمجمع الطبي العام الاستعانة بالمساعد الإكلينيكي أو المساعد الصحي بدلاً من الممرض وفق النص. لا يُعمّم الشرط على العيادة المستقلة؛ اختر لا ينطبق.", ks: ["law-phi|14", "reg-phi|14"], v: "عدم استيفاء شرط الكادر المنطبق على عيادات المجمع، بعد التحقق من الاستثناءات" },
     { q: "ما الإجراء المتبع عند حضور حالة طارئة خطرة لا يستطيع صاحبها الدفع؟", a: "تقديم العلاج الإسعافي فوراً دون أي مطالبة مالية قبل العلاج.", ks: ["law-phi|16", "reg-phi|16"], v: "تشترط المنشأة الدفع المسبق قبل تقديم العلاج الإسعافي للحالات الطارئة الخطرة" },
-    { q: "هل تؤخذ موافقة المريض قبل الإجراءات الطبية؟ وأين نماذجها؟", a: "موافقة المريض البالغ أو من يمثله قبل العمل الطبي أو الجراحي، موثقة في نماذج معتمدة.", ks: ["law-hp|19", "reg-hp|19"], v: "تُجرى أعمال طبية للمرضى دون أخذ موافقتهم وتوثيقها" },
+    { q: "ما الأصل في موافقة المريض على العمل الطبي؟", a: "رضا المريض أو موافقة من يمثله أو ولي أمره وفق المادة 19. يُستثنى التدخل الفوري أو الضروري في الحالات المحددة بالنص عند تعذر الحصول على الموافقة في الوقت المناسب.", ks: ["law-hp|19", "reg-hp|19"], v: "إجراء عمل طبي دون الموافقة المطلوبة، مع عدم انطباق الاستثناء النظامي" },
     { q: "من يعتمد إعلانات المنشأة في وسائل التواصل؟", a: "إعلانات في حدود أخلاق المهنة وضوابط المحتوى الإعلاني المعتمدة، دون وعود مبالغ فيها.", ks: ["law-phi|31", "reg-phi|31"], v: "تنشر المنشأة إعلانات تتعارض مع أخلاق المهنة وضوابط المحتوى الإعلاني" }] },
   { id: "dent", t: "عيادة أسنان", ic: "🦷", items: [...ASK_GEN,
-    { q: "هل يوجد جهاز أوتوكلاف صالح؟ وهل تُعقَّم أدوات الأسنان الجراحية بعد كل مريض؟", a: "جهاز أوتوكلاف صالح للعمل، وكل أداة تدخل الأنسجة (أدوات الخلع والجراحة والتنظيف) تُعقَّم بعد كل مريض، ولا يُكتفى بالمحلول المطهر.", ks: ["reg-phi|3", "annex-3|448", "annex-2|1"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى" }, v: "لا يوجد أوتوكلاف صالح، أو لا تُعقَّم أدوات الأسنان الجراحية بين المرضى" },
-    { q: "هل تُغطى مقابض الوحدة والأسطح بحواجز تُغيَّر بعد كل مريض؟ وكيف تُراقب جودة مياه الوحدة؟", a: "حواجز واقية للمقابض وملحقات الوحدة تُغيَّر بعد كل مريض أو تُطهَّر، ومياه الوحدة مطابقة لمياه الشرب مع أخذ عينات مجدولة.", ks: ["reg-phi|3", "annex-3|418"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى" }, v: "مقابض الوحدة غير مغطاة بحواجز، ولا مراقبة لجودة مياه الوحدة" },
-    { q: "ما تاريخ آخر صيانة لجهاز التعقيم (الأوتوكلاف)؟ وأين سجل اختباراته؟", a: "سجل يومي لدورات التعقيم ونتائج المؤشرات الكيميائية، واختبار حيوي دوري، وعقد صيانة ساري.", ks: ["reg-phi|3", "annex-3|7", "reg-hp|11"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى", "reg-hp|11": "الالتزام بمعايير مكافحة العدوى المعتمدة من قبل الوزارة", "annex-3|7": "تأمين الأدوات والمعدات الملائمة للنظافة والتعقيم" }, v: "لا يوجد سجل لدورات التعقيم واختباراته، ولا عقد صيانة ساري لجهاز التعقيم" },
-    { q: "أين تُحفظ الأدوات المعقمة؟ وهل عليها تاريخ التعقيم؟", a: "حفظ الرزم في خزائن مغلقة نظيفة وجافة بعيداً عن الأرض والأحواض، مع تاريخ تعقيم مثبت على كل رزمة.", ks: ["reg-phi|3", "annex-3|7", "reg-hp|11"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى", "reg-hp|11": "الالتزام بمعايير مكافحة العدوى المعتمدة من قبل الوزارة", "annex-3|7": "تأمين الأدوات والمعدات الملائمة للنظافة والتعقيم" }, v: "تُحفظ الأدوات المعقمة بطريقة غير آمنة ودون تاريخ تعقيم مثبت عليها" },
-    { q: "هل توجد منطقة تعقيم يُفصل فيها المتسخ عن النظيف؟", a: "منطقة أو غرفة تعقيم باتجاه عمل واحد من المتسخ إلى النظيف، محدودة الوصول.", ks: ["reg-phi|3", "annex-3|7"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى", "annex-3|7": "تأمين الأدوات والمعدات الملائمة للنظافة والتعقيم" }, v: "لا توجد في العيادة منطقة تعقيم يُفصل فيها المتسخ عن النظيف" },
-    { q: "ما وسائل الوقاية الشخصية والأغطية الواقية المستخدمة لكرسي الأسنان؟", a: "كمامات وقفازات ونظارات واقية، وأغطية بلاستيكية للأسطح تُغيَّر بين كل مريض وآخر.", ks: ["reg-hp|11", "reg-phi|3"], h: { "reg-phi|3": "نظام مكافحة العدوى والدليل الوطني لمكافحة العدوى", "reg-hp|11": "الالتزام بمعايير مكافحة العدوى المعتمدة من قبل الوزارة" }, v: "لا تُستخدم وسائل الوقاية الشخصية والأغطية الواقية لأسطح كرسي الأسنان بين المرضى" }] },
+    { q: "ما متطلب جهاز التعقيم في العيادة؟", a: "توفير جهاز التعقيم أو الاكتفاء بغرفة تعقيم مركزية داخل المنشأة وفق حاشية جدول المرفق 2. وتطبق اشتراطات مكافحة العدوى المنطبقة على الأدوات.", ks: ["annex-2|1", "reg-phi|3"], v: "غياب جهاز التعقيم وعدم توفر البديل المركزي المنصوص عليه" },
+    { q: "ما الالتزام العام بمكافحة العدوى لدى الممارس؟", a: "الالتزام بمعايير مكافحة العدوى المعتمدة من الوزارة؛ تُراجع التفاصيل الخاصة بطب الأسنان في الدليل المنطبق.", ks: ["reg-hp|11", "reg-phi|3"], v: "عدم تطبيق متطلب محدد من معايير مكافحة العدوى المنطبقة" }] },
   { id: "pharm", t: "صيدلية", ic: "💊", items: [
     { q: "هل يمكن الاطلاع على ترخيص الصيدلية؟ ومتى ينتهي؟", a: "ترخيص ساري باسم المالك، والتقدم بطلب التجديد قبل الانتهاء بثلاثة أشهر على الأقل.", ks: ["law-pharm|2", "reg-pharm|7"], h: {"reg-pharm|7": "التقدم بطلب تجديد الترخيص قبل انتهاء مدته بثلاثة أشهر على الأقل"}, v: "تعمل الصيدلية دون ترخيص ساري المفعول" },
     { q: "من الصيدلي المسؤول المتواجد الآن؟ وهل يمكن الاطلاع على ترخيصه وتراخيص الفنيين؟", a: "صيدلي مرخص متواجد، وجميع الصيادلة والفنيين لديهم تراخيص مزاولة سارية.", ks: ["law-pharm|10", "reg-pharm|10", "law-hp|23"], h: {"reg-pharm|10": "لا يجوز للمنشأة الصيدلية تشغيل الصيادلة إلا بعد حصولهم على ترخيص مزاولة المهنة", "law-hp|23": "لا يجوز لفني الصيدلة صرف الوصفة الطبية إلا تحت إشراف صيدلي مرخص له"}, v: "تشغّل الصيدلية صيادلة أو فنيي صيدلة دون ترخيص مزاولة مهنة ساري" },
     { q: "هل يمكن الاطلاع على فواتير شراء المستحضرات المعروضة؟", a: "مستندات شراء لكل المستحضرات تبيّن المصدر والكمية ورقم التسجيل ورقم التشغيلة.", ks: ["law-pharm|18", "reg-pharm|18"], v: "وُجدت في الصيدلية مستحضرات دون مستندات تثبت مصدر شرائها" },
     { q: "هل جميع المستحضرات المعروضة مسجلة ومسعّرة؟", a: "لا يُعرض ولا يُباع إلا مستحضر مسجل لدى الجهة المختصة ومسعّر، وبالسعر المعتمد.", ks: ["law-pharm|19", "law-pharm|14", "reg-pharm|13"], v: "تعرض الصيدلية مستحضرات غير مسجلة أو غير مسعّرة أو بسعر مخالف" },
-    { q: "ما آلية صرف الأدوية الوصفية؟", a: "لا يُصرف أي دواء وصفي إلا بوصفة طبية من طبيب مرخص، ولا يُغيَّر محتواها دون موافقته.", ks: ["law-hp|23", "reg-hp|23"], h: {"law-hp|23": "أن يصرف أي دواء إلا بوصفة طبية صادرة من طبيب مرخص له مخالفة محتوى الوصفة الطبية دون موافقة الطبيب"}, v: "تصرف الصيدلية أدوية وصفية دون وصفة طبية" },
-    { q: "أين ثلاجة الأدوية؟ وأين سجل درجات حرارتها؟", a: "ثلاجة مخصصة للأدوية تعمل بانتظام، مع سجل يومي لدرجات الحرارة ضمن المدى المطلوب.", ks: ["reg-pharm|3"], h: { "reg-pharm|3": "يشترط في الصيدليات توفر جميع المواصفات الفنية حسب المرفق" }, v: "ثلاجة حفظ الأدوية غير مستوفية للمواصفات ولا يوجد سجل لدرجات الحرارة" },
-    { q: "هل تُراقب حرارة ثلاجة الأدوية بإنذار؟ وهل تُحفظ فيها مأكولات؟", a: "مراقبة مستمرة للحرارة مع إنذار للارتفاع والانخفاض، وسجل يومي، والثلاجة للأدوية فقط ولا يُخزن الدواء في بابها.", ks: ["reg-pharm|3", "annex-3|368", "annex-3|160"], h: { "reg-pharm|3": "يشترط في الصيدليات توفر جميع المواصفات الفنية حسب المرفق" }, v: "ثلاجة الأدوية بلا مراقبة حرارة أو تُحفظ فيها مأكولات" },
+    { q: "ما آلية صرف الأدوية الوصفية؟", a: "لا يُصرف دواء يتطلب وصفة إلا بوصفة من طبيب مرخص، مع مراعاة استثناء الأدوية التي تحددها الوزارة والبدائل المماثلة في التركيب وفق المادة 23 وشروطها.", ks: ["law-hp|23", "reg-hp|23"], v: "صرف دواء يتطلب وصفة دونها، أو تغيير الوصفة دون تحقق الشروط النظامية" },
+    { q: "ما المتطلبات المرجعية لثلاجة الأدوية بالصيدلية؟", a: "الالتزام بالمواصفات الفنية المنطبقة بموجب المادة 3 من اللائحة والمرفق 6، ومراجعة متطلبات الحفظ الواردة فيه.", ks: ["reg-pharm|3", "pharm-a6|1"], v: "عدم استيفاء متطلب محدد من المواصفات الفنية المنطبقة على ثلاجة الأدوية" },
     { q: "هل تلتزم الصيدلية بجدول المناوبة؟ وأين ملصق أوقاتها؟", a: "التقيد بجدول المناوبات المعتمد، وملصق على باب الصيدلية يبيّن أوقات المناوبة.", ks: ["reg-pharm|3"], h: {"reg-pharm|3": "يجب على الصيدليات التقيد بجدول المناوبات ليلاً ووضع ملصق على باب الصيدلية يبين أوقات المناوبة"}, v: "لم تلتزم الصيدلية بجدول المناوبة ولا يوجد ملصق بأوقاتها" },
     { q: "ما الإجراء المتبع مع العينات المجانية؟", a: "لا تُباع العينات المجانية، ويُطبع عليها «عينة مجانية».", ks: ["law-pharm|15", "reg-pharm|15"], v: "تبيع الصيدلية عينات مجانية من المستحضرات" },
     { q: "ما الإجراء المتبع مع المستحضرات المنتهية أو الموقوف تداولها؟", a: "عزلها عن المعروض وإتلافها عن طريق شركة متخصصة مرخصة.", ks: ["reg-pharm|27"], h: {"reg-pharm|27": "يتم إتلاف أي مستحضر صيدلاني يتم إيقاف تداوله عن طريق شركة متخصصة في التخلص من النفايات الطبية"}, v: "لم تُعزل المستحضرات المنتهية أو الموقوف تداولها ولم تُتلف بطريقة آمنة" }] },
   { id: "lab", t: "مختبر", ic: "🔬", items: [...ASK_GEN,
-    { q: "من يجري التحاليل؟ وهل يمكن الاطلاع على مؤهلاتهم وتراخيصهم؟", a: "أخصائيو مختبر مرخصون ومتخصصون، وأخصائي مختبر كحد أدنى.", ks: ["law-phi|15", "reg-phi|15"], h: { "reg-phi|15": "العاملون بالمختبر يشترط توفر طبيب نائب مختبر أو أخصائي أول مختبر" }, v: "يجري التحاليل في المختبر أشخاص غير متخصصين أو غير مرخص لهم" },
+    { q: "كيف تختلف اشتراطات العاملين في المختبر؟", a: "تحدد الفقرة 1/15 (4) العاملين بحسب المختبر المستقل أو المجمع أو المستشفى وموقعه. الحد الأدنى لأخصائي مختبر لا يُعمّم؛ ورد للمختبر المتنقل وفي حالات تعاقد محددة للمجمع.", ks: ["law-phi|15", "reg-phi|15"], v: "عدم توفر الكادر المرخص المطلوب لنوع المختبر وفق البند المنطبق" },
     { q: "هل أجهزة الفحص في المختبر دقيقة ومعترف بها؟ وأين ما يثبت ذلك؟", a: "معدات دقيقة وأجهزة فحص موثوق بدقة نتائجها ومعترف بها من الهيئات المختصة، وفق المعايير الوطنية والعالمية (المرفق 24).", ks: ["reg-phi|15"], h: { "reg-phi|15": "تجهيز المختبر بالمعدات الدقيقة وأجهزة الفحص الموثوق بدقة نتائجها" }, v: "أجهزة الفحص في المختبر غير دقيقة أو غير معترف بها من الهيئات المختصة" }] },
   { id: "hosp", t: "مستشفى", ic: "🏨", items: [...ASK_GEN,
+    { q: "ما المرجع الخاص بسلامة مبنى المستشفى؟", a: "تطبق الشروط الفنية للمستشفيات في المرفق 1 وكود البناء السعودي وفق البند 1/3؛ لا يُعمّم هذا المرفق على كل منشأة.", ks: ["reg-phi|3", "annex-1|6", "annex-1|10"], v: "عدم استيفاء متطلب محدد من شروط مبنى المستشفى المنطبقة" },
     { q: "ما الإجراء المتبع مع الحالات الإسعافية الخطرة؟", a: "تقديم العلاج الإسعافي لجميع الحالات الطارئة الخطرة دون مطالبة مالية قبل العلاج.", ks: ["law-phi|16", "reg-phi|16"], v: "يشترط المستشفى الدفع المسبق قبل تقديم العلاج الإسعافي للحالات الطارئة الخطرة" },
     { q: "أين غرف العزل؟ وهل يوجد في الطوارئ غرفة عزل مكتملة؟", a: "غرف عزل سالبة الضغط بالعدد المطلوب، وغرفة عزل مكتملة التجهيزات في قسم الطوارئ.", ks: ["reg-phi|11", "law-phi|11"], h: { "reg-phi|11": "غرفة عزل سالبة الضغط قسم الطوارئ غرفة عزل مكتملة التجهيزات" }, v: "لا تتوفر في المستشفى غرف العزل المطلوبة" },
     { q: "من الطبيب المناوب الآن في الطوارئ؟ وأين جدول المناوبات؟", a: "طبيب مناوب على مدار الساعة وكادر تمريضي كافٍ، وجدول مناوبات معتمد، ولا يغادر المناوب قبل التسليم.", ks: ["reg-phi|11", "reg-hp|8"], h: { "reg-phi|11": "قسم الطوارئ يجب توفير طبيب نائب على مدار الساعة" }, v: "لا يوجد طبيب مناوب في قسم الطوارئ أثناء ساعات المناوبة" },
@@ -5288,12 +5368,12 @@ function askOpen() {
   if (!$("#ask").open) $("#ask").showModal();
 }
 function askDraw() {
-  const T = ASK[AK.t], its = T.items, n = its.length, nAns = Object.keys(AK.ans).length;
+  const T = ASK[AK.t], its = T.items, n = its.length, nAns = answerStats(n, AK.ans).answered;
   $("#ask-prog").textContent = AK.done ? "النتيجة" : "";
   if (AK.done) return askSummary();
   const tag = (v) => v === "ok" ? `<span class="ask-tag ok">✓ مستوفاة</span>` : v === "no" ? `<span class="ask-tag no">✗ غير مستوفاة</span>` : v === "skip" ? `<span class="ask-tag sk">لا ينطبق</span>` : "";
   $("#ask-body").innerHTML = `<div class="ask-head"><div class="kit-chips" role="tablist">${ASK.map((x, i) => `<button type="button" class="kit-chip${i === AK.t ? " on" : ""}" data-t="${i}">${x.ic} ${esc(x.t)}</button>`).join("")}</div>
-    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}`}، وجّه السؤال لمسؤول المنشأة وقيّم إجابته</p>
+    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}`}، تدريب افتراضي: قيّم الإجابة بحسب النص المنطبق، وليس جولة فعلية</p>
     <div class="ask-bar"><i style="width:${Math.round((nAns / n) * 100)}%"></i></div></div>
     <div class="ask-list">${its.map((it, i) => {
       const st = AK.ans[i]?.v, open = i === AK.cur;
@@ -5305,24 +5385,27 @@ function askDraw() {
           <div class="ask-btns"><button type="button" class="ask-ok" data-v="ok">✓ الإجابة مستوفاة</button><button type="button" class="ask-no" data-v="no">✗ غير مستوفاة</button></div>
           <button type="button" class="link-btn ask-skip" data-v="skip" title="السؤال لا يخص هذه المنشأة، فلا يُحسب في النتيجة">⏭ لا ينطبق على المنشأة، تخطَّه</button>` : ""}
       </div>`; }).join("")}</div>
-    <div class="ask-foot"><button type="button" id="ask-sum" class="primary"${nAns ? "" : " disabled"}>عرض النتيجة</button>${nAns ? `<button type="button" id="ask-reset">بدء من جديد</button>` : ""}</div>`;
+    <div class="ask-foot"><button type="button" id="ask-sum" class="primary"${nAns ? "" : " disabled"}>${nAns === n ? "عرض النتيجة" : "عرض ملخص جزئي"}</button>${nAns ? `<button type="button" id="ask-reset">بدء من جديد</button>` : ""}</div>`;
   $("#ask-body").querySelector(".ask-it.cur")?.scrollIntoView({ block: "nearest" });
 }
 function askSummary() {
-  const T = ASK[AK.t], its = T.items, A = AK.ans;
-  const ok = Object.values(A).filter((x) => x.v === "ok").length, no = Object.entries(A).filter(([, x]) => x.v === "no");
-  $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(no.length)}</b><small>غير مستوفاة</small></div><div><b>${arNum(its.length)}</b><small>سؤال</small></div></div>
-    ${no.length ? `<div class="card ask-res"><h4>الإجابات غير المستوفاة، ${esc(T.ic + " " + T.t)}</h4>${no.map(([i, x]) => { const it = its[i];
-      return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b><div class="kit-arts">${it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a).map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
-      <button type="button" id="ask-tay" class="primary">✍️ أضفها للتكييف كمخالفات</button>
-      <div class="ask-row"><button type="button" id="ask-copy">📋 نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>`
-    : `<p class="ask-allok">🎉 جميع الإجابات مستوفاة، لا توجد ملاحظات.</p>`}
+  const T = ASK[AK.t], its = T.items, A = AK.ans, st = answerStats(its.length, A);
+  const no = Object.entries(A).filter(([i, x]) => its[i] && x.v === "no");
+  const result = st.allOk ? "جميع الإجابات المنطبقة مستوفاة في هذا التدريب، ولا توجد أسئلة غير مجابة." :
+    !st.complete ? "ملخص جزئي: توجد أسئلة غير مجابة، ولا يدل على اكتمال الاستيفاء." :
+    !st.applicable ? "لم تُقيّم أي إجابة منطبقة؛ جميع الأسئلة غير منطبقة." :
+    "نتيجة تدريبية للإجابات فقط، وليست حكماً على منشأة.";
+  $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(st.ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(st.no)}</b><small>غير مستوفاة</small></div><div><b>${arNum(st.skip)}</b><small>لا ينطبق</small></div><div><b>${arNum(st.unanswered)}</b><small>غير مجاب</small></div></div>
+    <p class="hint">${esc(result)} ${st.percent === null ? "" : "نسبة الإجابات المستوفاة من المنطبقة المجاب عنها: " + arNum(st.percent) + "٪."}</p>
+    ${no.length ? `<div class="card ask-res"><h4>إجابات تحتاج مراجعة السند، ${esc(T.t)}</h4>${no.map(([i]) => { const it = its[i]; return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b><div class="kit-arts">${it.ks.map(k => [k,qzArt(k)]).filter(([,a])=>a).map(([k,a])=>`<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "",22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
+    <button type="button" id="ask-tay" class="primary">✍️ أرسل الأمثلة للتكييف الاسترشادي</button>` : ""}
+    <div class="ask-row"><button type="button" id="ask-copy">نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>
     <div class="ask-row"><button type="button" id="ask-back">→ الرجوع للأسئلة</button><button type="button" id="ask-reset">بدء من جديد</button></div>`;
 }
 function askText() {
-  const T = ASK[AK.t], its = T.items;
-  const no = Object.entries(AK.ans).filter(([, x]) => x.v === "no");
-  return `ملاحظات الزيارة، ${T.t}\n` + no.map(([i, x], j) => `${j + 1}. ${its[i].v}${x.note ? ` (${x.note})` : ""}، ${its[i].ks.map(qzArt).filter(Boolean).map((a) => `${articleLabel(a)} من ${state.docs.get(a.docId)?.title || ""}`).slice(0, 2).join("، ")}`).join("\n");
+  const T = ASK[AK.t], its = T.items, st=answerStats(its.length,AK.ans);
+  const no = Object.entries(AK.ans).filter(([i,x]) => its[i] && x.v === "no");
+  return `ملخص تعليمي ${st.complete ? "مكتمل الإجابات" : "جزئي"}، ${T.t}\nمستوفاة: ${st.ok}، غير مستوفاة: ${st.no}، لا ينطبق: ${st.skip}، غير مجاب: ${st.unanswered}.\nليس نتيجة زيارة فعلية.\n` + no.map(([i,x],j)=>`${j+1}. ${its[i].v}، ${its[i].ks.map(qzArt).filter(Boolean).map(a=>`${articleLabel(a)} من ${state.docs.get(a.docId)?.title || ""}`).join("، ")}`).join("\n");
 }
 $("#ask-open").addEventListener("click", askOpen);
 $("#ask-close").addEventListener("click", () => $("#ask").close());
@@ -5335,7 +5418,7 @@ $("#ask-body").addEventListener("click", (e) => {
   const b = e.target.closest(".ask-btns button, .ask-skip");
   if (b) { const v = b.dataset.v, n = ASK[AK.t].items.length;
     AK.ans[AK.cur] = { v, note: v === "no" ? AK.ans[AK.cur]?.note || "" : "" };
-    if (v === "no") return askDraw(); // تبقى البطاقة مفتوحة لكتابة ملاحظة، ثم «التالي» من السؤال الذي يليه
+    if (v === "no") return askDraw(); // تبقى البطاقة مفتوحة لمراجعة السند قبل المتابعة
     let nx = -1; for (let k = 1; k <= n; k++) { const j = (AK.cur + k) % n; if (!AK.ans[j]) { nx = j; break; } }
     if (nx < 0) { AK.done = true; return askDraw(); }
     AK.cur = nx; return askDraw(); }
@@ -5349,10 +5432,10 @@ $("#ask-body").addEventListener("click", (e) => {
   if (e.target.id === "ask-tay") {
     const its = ASK[AK.t].items, no = Object.entries(AK.ans).filter(([, x]) => x.v === "no");
     const fac = $("#ty-fac").value.trim();
-    $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + "أثناء الجولة التفتيشية وبسؤال مسؤول المنشأة تبيّن ما يلي: " + no.map(([i, x], j) => `${j + 1}) ${its[i].v}${x.note ? ` (${x.note})` : ""}.`).join(" ");
+    $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + "في مثال تدريبي افتراضي للمراجعة النظامية: " + no.map(([i, x], j) => `${j + 1}) ${its[i].v}${x.note ? ` (${x.note})` : ""}.`).join(" ");
     $("#ask").close(); show("tayyeef"); $("#btn-search").click();
-    selectOnly([...new Set(no.flatMap(([i]) => its[i].ks.filter((k) => !k.startsWith("annex"))))]);
-    toast("✅ حدّدت لك مواد الملاحظات، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
+    selectOnly([...new Set(no.flatMap(([i]) => its[i].ks))]);
+    toast("حُددت مواد الأمثلة للتعلم، راجع السند قبل استخلاص أي حكم", 4500);
   }
 });
 

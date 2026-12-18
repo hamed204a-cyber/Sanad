@@ -20,7 +20,7 @@ export const GROUPS = [
 export const FACILITIES = [
   { id: "support", name: "مركز خدمة صحية مساندة", hint: "علاج طبيعي، نظارات، أطراف صناعية…", re: /علاج طبيعي|نظارات|بصريات|اطراف|أطراف|مساند/, phi20: [10000, 30000, 2] },
   { id: "lab", name: "مختبر أو مركز أشعة أو نقل إسعافي", re: /مختبر|معمل|أشعة|اشعة|نقل اسعافي|نقل إسعافي/, phi20: [30000, 100000, 3] },
-  { id: "clinic", name: "عيادة أو مجمع طبي أو جراحة اليوم الواحد", re: /عياد|مجمع|مستوصف|جراحة اليوم|مركز/, phi20: [50000, 150000, 4] },
+  { id: "clinic", name: "عيادة أو مجمع طبي أو جراحة اليوم الواحد", re: /عياد|مجمع|مستوصف|جراحة اليوم/, phi20: [50000, 150000, 4] },
   { id: "hospital", name: "مستشفى (بجميع فئاته)", re: /مستشفى|مستشفي/, phi20: [100000, 300000, 5] },
 ];
 
@@ -155,18 +155,19 @@ export const VIOLATIONS = [
 ];
 for (const v of VIOLATIONS) if (v.kind === "muni") v.words = v.name;
 
-// معامل التكرار (البندان سادساً وسابعاً من «البنود العامة» في النسخة السابقة من الجدول؛ لا يتضمنها الملف المعدّل (4)): الجسيمة تتضاعف حتى 100%، وغير الجسيمة 50% للمرة الثانية و100% للثالثة
+// يظل وصف التكرار المقتبس معروضاً، لكن لا يُشتق معامل من نسخة سابقة غير متحقق منها.
 export function repeatFactor(v, times) {
-  if (times <= 1 || /^لا يوجد/.test(v.repeat)) return 1;
-  if (v.grave) return 2;
-  return times === 2 ? 1.5 : 2;
+  if (times <= 1) return 1;
+  // عدم ذكر التكرار في البند لا يعني أن المعامل واحد أو أن مضاعفة عامة تنطبق.
+  return null;
 }
-
 // حساب مخالفة واحدة: { amount | min,max ، lines[] (نص العقوبة) ، src ، body }
 export function computeFine(vId, o = {}) {
   const v = VIOLATIONS.find((x) => x.id === vId);
   if (!v) return null;
   const L = [];
+  if (v.id === "bms21") return { v, review: true, min: null, max: null, exact: null, lines: ["مبلغ المادة 21 يحتاج تحققاً من النص الرسمي الساري؛ عُلّق الحساب لوجود اختلاف بين النسخ.", "راجع الأصل ولا تُدرج قيمة غير مؤكدة."], src: v.src, body: v.body };
+  let review = false, conditional = false;
   let min = 0, max = 0, exact = null;
   if (v.kind === "phi20") {
     const f = FACILITIES.find((x) => x.id === o.facility);
@@ -188,29 +189,31 @@ export function computeFine(vId, o = {}) {
   } else if (v.kind === "measure") {
     v.items.forEach((t) => L.push(t));
   } else if (v.kind === "muni") {
-    const cls = Math.min(5, Math.max(1, +o.cls || 2)), size = SIZES.find((s) => s.id === o.size) || SIZES[3];
-    const count = Math.max(1, Math.floor(+o.count || 1)), times = Math.min(3, Math.max(1, +o.times || 1));
+    const cls = Math.min(5, Math.max(1, Math.floor(Number(o.cls) || 2))), size = SIZES.find((s) => s.id === o.size) || SIZES[3];
+    const count = Number(o.count ?? 1), times = Math.min(3, Math.max(1, Math.floor(Number(o.times) || 1)));
     const base = v.fines[cls - 1], rf = repeatFactor(v, times);
-    exact = base * size.pct / 100 * count * rf;
-    min = max = exact;
-    const parts = [`(${SAR(base)}) ريال للتصنيف ${["الأول", "الثاني", "الثالث", "الرابع", "الخامس"][cls - 1]}`];
-    if (size.pct !== 100) parts.push(`× ${size.pct}% (منشأة ${size.name})`);
-    if (count > 1) parts.push(`× ${count} (${v.unit})`);
-    if (rf !== 1) parts.push(`× ${rf === 1.5 ? "1.5 (تكرار للمرة الثانية: +50%)" : `2 (تكرار${v.grave ? "" : " للمرة الثالثة"}: +100%)`}`);
-    L.push(`الغرامة: ${SAR(exact)} ريال = ${parts.join(" ")}.`);
+    conditional = !v.grave && times === 1 && /^ينطبق/.test(v.warn);
+    // المبلغ من الجدول المحفوظ فقط. النسخة السارية ومعاملات التكرار تحتاج مراجعة رسمية.
+    const validCount = Number.isSafeInteger(count) && count >= 1 && count <= 100000;
+    review = rf === null || !validCount;
+    if (!review) { exact = base * size.pct / 100 * count; min = max = exact; }
+    else { min = max = exact = null; }
+    L.push(`القيمة الأساسية المدرجة في النسخة المحفوظة: ${SAR(base)} ريال للتصنيف ${["الأول","الثاني","الثالث","الرابع","الخامس"][cls-1]}.`);
+    if (review) L.push(!validCount ? "أدخل عدداً صحيحاً موجباً ضمن حدود الحقل." : "التكرار: لا يُحسب معامل آلي حتى يثبت سنده في المرجع الساري.");
+    else L.push(`قيمة حسابية استرشادية من الجدول المحفوظ، لا مبلغ مستحق: ${SAR(exact)} ريال (الحجم ${size.pct}٪، العدد ${count}).`);
     L.push(`الوحدة: ${v.unit}، مدى التأثير: ${v.grave ? "جسيمة" : "غير جسيمة"}، التنبيه: ${v.warn}.`);
-    if (v.extra !== "لا يوجد") L.push(`العقوبة التبعية: ${v.extra}.`);
-    if (times > 1) L.push(`عند التكرار: ${v.repeat}.`);
-    else if (v.repeat !== "لا يوجد") L.push(`عند التكرار: ${v.repeat}.`);
+    if (v.extra !== "لا يوجد") L.push(`العقوبة التبعية كما في الجدول: ${v.extra}.`);
+    if (v.repeat !== "لا يوجد") L.push(`وصف التكرار في الجدول: ${v.repeat}.`);
     if (v.note) L.push(`إيضاح: ${v.note}.`);
-    if (!v.grave && times === 1) L.push("لا تُوقَّع الغرامة ولا العقوبة التبعية خلال المهلة التصحيحية (الإنذار قبل الجزاء الأول).");
+    if (conditional) L.push("القيمة مشروطة باستكمال الإجراء وانقضاء المهلة وفق السند المنطبق، ولا تُعرض كغرامة مستحقة أثناء المهلة.");
+    L.push("تحتاج نسخة الجدول السارية والتحقق من الاختصاص ونطاق التطبيق قبل اعتماد أي مبلغ.");
   }
-  return { v, min, max, exact, lines: L, src: v.src, body: v.body, prison: v.prison && v.kind === "range" ? v.prison : null };
+  return { v, min, max, exact, review, conditional, lines: L, src: v.src, body: v.body, prison: v.prison && v.kind === "range" ? v.prison : null };
 }
 
 // نص Markdown لإدراجه في المذكرة (القسم رابعاً)
 export function fineMarkdown(r) {
-  if (!r || r.need) return "";
+  if (!r || r.need || r.review) return "";
   const out = [`- **${r.v.name}:**`];
   for (const l of r.lines) out.push(l.startsWith("  ") ? "  " + l.trim() : `  - ${l}`);
   out.push(`  - **السند:** ${r.src}.`, `  - **الجهة المختصة:** ${r.body}.`);
@@ -219,10 +222,21 @@ export function fineMarkdown(r) {
 
 // اقتراح أولي من نص الواقعة وفئتها (يعدّله المستخدم)
 export function guessViolation(facts, catId) {
-  const f = facts || "";
-  const facility = FACILITIES.slice().reverse().find((x) => x.re.test(f))?.id || "";
+  const f = String(facts || "").replace(/[ً-ْـ]/g, "");
+  const hits = FACILITIES.filter(x => x.re.test(f));
+  // لا تُحسم المنشأة من كلمة «مركز» وحدها أو عند تعارض الأنواع المحتملة.
+  const specific = hits.filter(x => x.id === "lab" || x.id === "support");
+  const facility = specific.length === 1 && !hits.some(x=>x.id==="hospital") ? specific[0].id : hits.length === 1 ? hits[0].id : "";
   let v = "phi21";
-  if (catId === "license") v = /(منشا|منشأ|مؤسس|مستوصف|عياد|مجمع|مستشف|مركز|مختبر)\S*[^.]{0,15}(غير مرخص|بدون ترخيص|دون ترخيص)/.test(f) ? "phi20" : "hp28";
+  if (catId === "license") {
+    const missing = "(?:غير مرخص(?:ة)?|بدون ترخيص|دون ترخيص|بلا ترخيص)";
+    const professional = new RegExp("(?:طبيب|ممارس|ممرض|صيدلي|فني|أخصائي|اخصائي)[^،.]{0,30}"+missing).test(f);
+    const premises = new RegExp("(?:مؤسسة|منشأة|عيادة|مجمع|مستشفى|مركز|مختبر|مستوصف)(?:\\s+(?:طبي|صحي|أسنان|أشعة|اشعة|علاج طبيعي|خاص|خاصة)){0,3}\\s+"+missing).test(f) ||
+      /(?:افتتاح|فتح|تشغيل)[^،.]{0,45}(?:مؤسسة|منشأة|عيادة|مجمع|مستشفى|مركز|مختبر)[^،.]{0,20}(?:دون ترخيص|بدون ترخيص|قبل صدور الترخيص)/.test(f);
+    if (professional && !premises) v = "hp28";
+    else if (premises && !professional) v = "phi20";
+    else return { violation: "", facility: "" }; // الاختيار اليدوي عند الالتباس.
+  }
   else if (catId === "scope") return /(سمح|تسمح|يسمح|سماح|تمكين|مكنت|تكليف|تكلف|يكلف)/.test(f) ? { violation: "m935", facility } : { violation: "hp28", facility, sub: 6 };
   else if (["conflict", "reports"].includes(catId)) v = "hp29";
   else if (["conduct", "malpractice", "prescribing"].includes(catId)) v = "hp32";
