@@ -76,7 +76,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
     <div id="fn-list" class="fn-list"></div>
     <div id="fn-basket" class="card fn-basket" hidden>
-      <h3>مجموع المخالفات</h3>
+      <h3>قائمة المخالفات الاسترشادية</h3>
       <p class="hint small">إذا ضُبطت أكثر من مخالفة في الجولة نفسها (مثلاً: نفايات + نظافة + ممارس بلا ترخيص)، اجمعها هنا ليظهر إجمالي الغرامات، ثم انسخها أو أدرجها كلها في المذكرة.</p>
       <div id="fn-basket-items"></div>
       <div id="fn-total" class="fn-total"></div>
@@ -408,7 +408,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
     <div class="card lock-card">
       <h3>قفل التطبيق برمز</h3>
-      <p class="hint">رمز من 4 أرقام يُطلب عند فتح التطبيق وبعد تركه أكثر من 3 دقائق، لحماية المذكرات المحفوظة على هذا الجهاز.</p>
+      <p class="hint">رمز من 4 أرقام يُطلب عند فتح التطبيق وبعد تركه أكثر من 3 دقائق، للحد من الوصول العارض إلى التطبيق. هذا القفل لا يشفّر البيانات المحفوظة، فلا تحفظ معلومات مرضى حقيقية أو بيانات سرية.</p>
       <p id="lock-status" class="lock-status"></p>
       <div class="bk-btns">
         <button id="lock-on" class="bk-p">تفعيل القفل</button>
@@ -484,7 +484,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
     <div class="card">
       <h3>النسخ الاحتياطي والنقل بين الأجهزة</h3>
-      <p class="hint">كل جهاز يحفظ بياناته محلياً. لنقل مكتبتك ومحفوظاتك لجهاز آخر: صدّر نسخة هنا، ثم استوردها على الجهاز الآخر.</p>
+      <p class="hint">كل جهاز يحفظ بياناته محلياً. تنقل النسخة الوثائق الشخصية والمذكرات والخطابات والمنشآت والنماذج والخطوط والتفضيلات. ملف النسخة غير مشفّر؛ احفظه في مكان آمن. لا يشمل رمز القفل أو مفاتيح الاتصال أو ملفات PDF المحفوظة للعمل بدون إنترنت (يمكن تنزيلها مجدداً).</p>
       <div class="bk-btns">
         <button id="bk-export" class="bk-p"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>تصدير نسخة احتياطية</button>
         <label class="btn-like bk-s"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V9M7 14l5-5 5 5M4 4h16"/></svg>استيراد نسخة<input id="bk-import" type="file" accept=".json" hidden></label>
