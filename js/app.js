@@ -11,9 +11,9 @@ import { talk, follow, guard, ambiguous, greeting, articleRef, STARTERS, chatter
 import { ico, icoOf, watchIcons } from "./icons.js";
 import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, fineMarkdown, guessViolation, insertFine } from "./fines.js";
 
-import { answerStats, validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
+import { validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
 
-const APP_VERSION = "1.10.40";
+const APP_VERSION = "1.10.42";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
 const DLG = { open: [], depth: 0, ignore: 0, ok: true };
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
@@ -3874,6 +3874,13 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.42": [
+    ["✓", "أسئلة الجولة", "عرض اسم القسم المختار بلون واضح أعلى الصفحة، وإبقاء الأسئلة والإجابات والأسانيد للتعلّم دون تقييم أو نتائج للمنشأة."],
+    ["✓", "دليل الجولة", "إزالة الأوصاف المكررة من عناوين البنود مع إبقاء الأسانيد وتوضيح المصدر."],
+  ],
+  "1.10.41": [
+    ["✓", "دليل الجولة", "إزالة الأوصاف المكررة من عناوين البنود، مع إبقاء الأسانيد الأصلية وتوضيح المصدر أعلى القسم."],
+  ],
   "1.10.40": [
     ["✓", "دليل الجولة", "إضافة جدري القردة واستكمال بدائل حليب الأم والعوز المناعي والوفيات بأسانيدها، مع تمييز الإرشادات عن الأحكام النظامية."],
   ],
@@ -5339,7 +5346,7 @@ $("#ch-log").addEventListener("click", async (e) => {
   toast(k === "gemini" ? "نُسخت الرسالة، الصقها في Gemini ثم أرسلها" : k === "claude" ? `فُتح ${app.n}، اضغط إرسال، والرسالة كاملة منسوخة أيضاً` : `فُتح ${app.n}، والرسالة كاملة منسوخة أيضاً`, 3600);
 });
 
-/* ---------------- أسئلة مساعدة: أسئلة يوجّهها المفتش لمسؤول المنشأة ويقيّم إجابته ← التكييف ---------------- */
+/* ---------------- أسئلة الجولة: مرجع تعليمي للأسئلة والإجابات والأسانيد ---------------- */
 // q: السؤال بصياغة رسمية، a: الإجابة المطلوبة نظاماً، ks: المواد، v: صياغة المخالفة إن لم تكن الإجابة مستوفاة
 const ASK_GEN = [
   { q: "هل يمكن الاطلاع على ترخيص المنشأة؟ وهل هو معلّق في مكان بارز؟", a: "ترخيص ساري المفعول مطابق للنشاط والموقع، معلّق في مكان بارز، ولوحة عند المدخل باسم المنشأة وتخصصها كما في الترخيص.", ks: ["law-phi|4", "reg-phi|19", "reg-phi|3"], h: {"reg-phi|3": "يجب أن يوضع ترخيص المؤسسة الصحية في مكان بارز مع وضع لوحة عند المدخل توضح اسم المؤسسة وتخصصها", "reg-phi|19": "لا يجوز الاستمرار بتشغيل المؤسسة الصحية بعد انتهاء مدة الترخيص"}, v: "لم تُبرز المنشأة ترخيصاً ساري المفعول معلّقاً في مكان بارز" },
@@ -5354,7 +5361,7 @@ const ASK_GEN = [
 const ASK = [
   { id: "clinic", t: "مجمع طبي أو عيادة", ic: "🏥", items: [...ASK_GEN,
     { q: "ما التجهيزات الإسعافية المطلوبة للعيادات والمجمعات؟", a: "كمية كافية من الأدوية والوسائل الإسعافية المحددة في القوائم وفق المرفق 22، ويحظر بيعها. لا يُفترض شكل العربة أو دورية سجل من المادة 13 وحدها.", ks: ["law-phi|13", "reg-phi|13", "annex-22|1"], v: "عدم توفر متطلب إسعافي محدد في القائمة المنطبقة" },
-    { q: "في المجمع الطبي العام أو المتخصص، ما شرط الكادر لكل عيادة؟", a: "المادة 14 تشترط تخصيص ممرض أو ممرضة لكل عيادة في المجمع. ويجيز البند 2/14 للمجمع الطبي العام الاستعانة بالمساعد الإكلينيكي أو المساعد الصحي بدلاً من الممرض وفق النص. لا يُعمّم الشرط على العيادة المستقلة؛ اختر لا ينطبق.", ks: ["law-phi|14", "reg-phi|14"], v: "عدم استيفاء شرط الكادر المنطبق على عيادات المجمع، بعد التحقق من الاستثناءات" },
+    { q: "في المجمع الطبي العام أو المتخصص، ما شرط الكادر لكل عيادة؟", a: "المادة 14 تشترط تخصيص ممرض أو ممرضة لكل عيادة في المجمع. ويجيز البند 2/14 للمجمع الطبي العام الاستعانة بالمساعد الإكلينيكي أو المساعد الصحي بدلاً من الممرض وفق النص. لا يُعمّم الشرط على العيادة المستقلة.", ks: ["law-phi|14", "reg-phi|14"], v: "عدم استيفاء شرط الكادر المنطبق على عيادات المجمع، بعد التحقق من الاستثناءات" },
     { q: "ما الإجراء المتبع عند حضور حالة طارئة خطرة لا يستطيع صاحبها الدفع؟", a: "تقديم العلاج الإسعافي فوراً دون أي مطالبة مالية قبل العلاج.", ks: ["law-phi|16", "reg-phi|16"], v: "تشترط المنشأة الدفع المسبق قبل تقديم العلاج الإسعافي للحالات الطارئة الخطرة" },
     { q: "ما الأصل في موافقة المريض على العمل الطبي؟", a: "رضا المريض أو موافقة من يمثله أو ولي أمره وفق المادة 19. يُستثنى التدخل الفوري أو الضروري في الحالات المحددة بالنص عند تعذر الحصول على الموافقة في الوقت المناسب.", ks: ["law-hp|19", "reg-hp|19"], v: "إجراء عمل طبي دون الموافقة المطلوبة، مع عدم انطباق الاستثناء النظامي" },
     { q: "من يعتمد إعلانات المنشأة في وسائل التواصل؟", a: "إعلانات في حدود أخلاق المهنة وضوابط المحتوى الإعلاني المعتمدة، دون وعود مبالغ فيها.", ks: ["law-phi|31", "reg-phi|31"], v: "تنشر المنشأة إعلانات تتعارض مع أخلاق المهنة وضوابط المحتوى الإعلاني" }] },
@@ -5382,81 +5389,64 @@ const ASK = [
     { q: "أين قسم التعقيم المركزي؟", a: "قسم خاص مزود بالأجهزة التي تؤمّن التعقيم بطريقة آمنة.", ks: ["reg-phi|11"], h: {"reg-phi|11": "قسم التعقيم يجب أن يتوفر في المستشفى قسم خاص مزود بكافة الأجهزة التي تؤمن عملية التعقيم بطريقة آمنة"}, v: "لا يوجد في المستشفى قسم تعقيم مستوفٍ للاشتراطات" },
     { q: "هل يمكن الاطلاع على سجل الحوادث والإصابات والوفيات؟", a: "سجل كامل للحوادث والإصابات، مع التبليغ الفوري عن الحوادث الجنائية والوفيات.", ks: ["law-phi|30"], h: {"law-phi|30": "تبلغ فوراً عن أي حادث جنائي أو وفاة وتحتفظ بسجل كامل عن الحوادث المرورية والإصابات"}, v: "لا يحتفظ المستشفى بسجل للحوادث والإصابات" }] },
 ];
-const AK = { t: 0, ans: {}, cur: 0, done: false };
+const AK = { t: 0, cur: 0 };
 function askOpen() {
-  AK.done = false; askDraw();
+  AK.cur = 0;
+  askDraw();
   if (!$("#ask").open) $("#ask").showModal();
+  askTop();
+}
+function askTop() {
+  const dlg = $("#ask");
+  dlg.scrollTop = 0;
+  const active = $("#ask-body").querySelector(".kit-chip.on");
+  // إبقاء القسم المختار ظاهراً في شريط الأقسام.
+  active?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  dlg.scrollTop = 0;
 }
 function askDraw() {
-  const T = ASK[AK.t], its = T.items, n = its.length, nAns = answerStats(n, AK.ans).answered;
-  $("#ask-prog").textContent = AK.done ? "النتيجة" : "";
-  if (AK.done) return askSummary();
-  const tag = (v) => v === "ok" ? `<span class="ask-tag ok">✓ مستوفاة</span>` : v === "no" ? `<span class="ask-tag no">✗ غير مستوفاة</span>` : v === "skip" ? `<span class="ask-tag sk">لا ينطبق</span>` : "";
-  $("#ask-body").innerHTML = `<div class="ask-head"><div class="kit-chips" role="tablist">${ASK.map((x, i) => `<button type="button" class="kit-chip${i === AK.t ? " on" : ""}" data-t="${i}">${x.ic} ${esc(x.t)}</button>`).join("")}</div>
-    <p class="ask-hint">${nAns ? `أُجيب ${arNum(nAns)} من ${arNum(n)}` : `${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}`}، تدريب افتراضي: قيّم الإجابة بحسب النص المنطبق، وليس جولة فعلية</p>
-    <div class="ask-bar"><i style="width:${Math.round((nAns / n) * 100)}%"></i></div></div>
+  const T = ASK[AK.t], its = T.items, n = its.length;
+  $("#ask-body").innerHTML = `<div class="ask-head">
+    <div class="ask-section"><div class="ask-current" role="status" aria-live="polite">القسم الحالي: <b>${esc(T.t)}</b></div><small>${nW(n, ["سؤال واحد", "سؤالان", "أسئلة", "سؤالاً", "سؤال"], arNum)}</small></div>
+    <div class="kit-chips" role="group" aria-label="اختيار القسم">${ASK.map((x, i) => `<button type="button" class="kit-chip${i === AK.t ? " on" : ""}" aria-pressed="${i === AK.t}" data-t="${i}">${x.ic} ${esc(x.t)}</button>`).join("")}</div>
+    <p class="ask-hint">للتعلّم والاسترشاد فقط، وليست أداة لتقييم المنشأة أو تنفيذ جولة فعلية.</p>
+    </div>
     <div class="ask-list">${its.map((it, i) => {
-      const st = AK.ans[i]?.v, open = i === AK.cur;
+      const open = i === AK.cur;
       const arts = it.ks.map((k) => [k, qzArt(k)]).filter(([, a]) => a);
-      return `<div class="ask-it${open ? " cur" : ""}${st ? " done" : ""}" data-i="${i}">
-        <div class="ask-q"><span class="ask-n">${arNum(i + 1)}</span><b>${esc(it.q)}</b>${tag(st)}</div>
-        ${open ? `<div class="ask-a"><b>الإجابة المطلوبة:</b> ${esc(it.a)}</div>
+      return `<div class="ask-it${open ? " cur" : ""}" data-i="${i}">
+        <button type="button" class="ask-q" aria-expanded="${open}" aria-controls="ask-answer-${i}"><span class="ask-n">${arNum(i + 1)}</span><b>${esc(it.q)}</b><span class="ask-chevron" aria-hidden="true"></span></button>
+        <div class="ask-detail" id="ask-answer-${i}"${open ? "" : " hidden"}>
+          <div class="ask-a"><b>الإجابة المطلوبة:</b> ${esc(it.a)}</div>
           <div class="kit-arts">${arts.map(([k, a]) => `<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc((it.h && it.h[k]) || it.q + " " + it.a)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "", 22))}</button>`).join("")}</div>
-          <div class="ask-btns"><button type="button" class="ask-ok" data-v="ok">✓ الإجابة مستوفاة</button><button type="button" class="ask-no" data-v="no">✗ غير مستوفاة</button></div>
-          <button type="button" class="link-btn ask-skip" data-v="skip" title="السؤال لا يخص هذه المنشأة، فلا يُحسب في النتيجة">⏭ لا ينطبق على المنشأة، تخطَّه</button>` : ""}
-      </div>`; }).join("")}</div>
-    <div class="ask-foot"><button type="button" id="ask-sum" class="primary"${nAns ? "" : " disabled"}>${nAns === n ? "عرض النتيجة" : "عرض ملخص جزئي"}</button>${nAns ? `<button type="button" id="ask-reset">بدء من جديد</button>` : ""}</div>`;
-  $("#ask-body").querySelector(".ask-it.cur")?.scrollIntoView({ block: "nearest" });
-}
-function askSummary() {
-  const T = ASK[AK.t], its = T.items, A = AK.ans, st = answerStats(its.length, A);
-  const no = Object.entries(A).filter(([i, x]) => its[i] && x.v === "no");
-  const result = st.allOk ? "جميع الإجابات المنطبقة مستوفاة في هذا التدريب، ولا توجد أسئلة غير مجابة." :
-    !st.complete ? "ملخص جزئي: توجد أسئلة غير مجابة، ولا يدل على اكتمال الاستيفاء." :
-    !st.applicable ? "لم تُقيّم أي إجابة منطبقة؛ جميع الأسئلة غير منطبقة." :
-    "نتيجة تدريبية للإجابات فقط، وليست حكماً على منشأة.";
-  $("#ask-body").innerHTML = `<div class="ask-sum"><div><b class="g">${arNum(st.ok)}</b><small>مستوفاة</small></div><div><b class="r">${arNum(st.no)}</b><small>غير مستوفاة</small></div><div><b>${arNum(st.skip)}</b><small>لا ينطبق</small></div><div><b>${arNum(st.unanswered)}</b><small>غير مجاب</small></div></div>
-    <p class="hint">${esc(result)} ${st.percent === null ? "" : "نسبة الإجابات المستوفاة من المنطبقة المجاب عنها: " + arNum(st.percent) + "٪."}</p>
-    ${no.length ? `<div class="card ask-res"><h4>إجابات تحتاج مراجعة السند، ${esc(T.t)}</h4>${no.map(([i]) => { const it = its[i]; return `<div class="ask-li"><span class="ask-x">✗</span><div><b>${esc(it.v)}</b><div class="kit-arts">${it.ks.map(k => [k,qzArt(k)]).filter(([,a])=>a).map(([k,a])=>`<button type="button" class="kit-art" data-k="${esc(k)}" data-h="${esc(it.v)}"><b>${esc(artNo(a))}</b> ${esc(KIT_DOC[a.docId] || shortTitle(state.docs.get(a.docId)?.title || "",22))}</button>`).join("")}</div></div></div>`; }).join("")}</div>
-    <button type="button" id="ask-tay" class="primary">✍️ أرسل الأمثلة للتكييف الاسترشادي</button>` : ""}
-    <div class="ask-row"><button type="button" id="ask-copy">نسخ الملخص</button><button type="button" id="ask-share" class="ic-btn" aria-label="مشاركة" title="مشاركة">${SHARE_IC}</button></div>
-    <div class="ask-row"><button type="button" id="ask-back">→ الرجوع للأسئلة</button><button type="button" id="ask-reset">بدء من جديد</button></div>`;
-}
-function askText() {
-  const T = ASK[AK.t], its = T.items, st=answerStats(its.length,AK.ans);
-  const no = Object.entries(AK.ans).filter(([i,x]) => its[i] && x.v === "no");
-  return `ملخص تعليمي ${st.complete ? "مكتمل الإجابات" : "جزئي"}، ${T.t}\nمستوفاة: ${st.ok}، غير مستوفاة: ${st.no}، لا ينطبق: ${st.skip}، غير مجاب: ${st.unanswered}.\nليس نتيجة زيارة فعلية.\n` + no.map(([i,x],j)=>`${j+1}. ${its[i].v}، ${its[i].ks.map(qzArt).filter(Boolean).map(a=>`${articleLabel(a)} من ${state.docs.get(a.docId)?.title || ""}`).join("، ")}`).join("\n");
+        </div>
+      </div>`; }).join("")}</div>`;
 }
 $("#ask-open").addEventListener("click", askOpen);
 $("#ask-close").addEventListener("click", () => $("#ask").close());
 $("#ask-body").addEventListener("click", (e) => {
-  const art = e.target.closest(".kit-art"); if (art) return openArticle(qzArt(art.dataset.k), null, [], art.dataset.h, art.dataset.h);
+  const art = e.target.closest(".kit-art");
+  if (art) { const a = qzArt(art.dataset.k); if (a) openArticle(a, null, [], art.dataset.h, art.dataset.h); return; }
   const c = e.target.closest(".kit-chip");
-  if (c) { const t = +c.dataset.t; if (t === AK.t) return;
-    const go = () => { Object.assign(AK, { t, ans: {}, cur: 0, done: false }); askDraw(); };
-    return Object.keys(AK.ans).length ? askConfirm("تغيير نوع المنشأة يمسح الإجابات الحالية. متابعة؟").then((y) => y && go()) : go(); }
-  const b = e.target.closest(".ask-btns button, .ask-skip");
-  if (b) { const v = b.dataset.v, n = ASK[AK.t].items.length;
-    AK.ans[AK.cur] = { v, note: v === "no" ? AK.ans[AK.cur]?.note || "" : "" };
-    if (v === "no") return askDraw(); // تبقى البطاقة مفتوحة لمراجعة السند قبل المتابعة
-    let nx = -1; for (let k = 1; k <= n; k++) { const j = (AK.cur + k) % n; if (!AK.ans[j]) { nx = j; break; } }
-    if (nx < 0) { AK.done = true; return askDraw(); }
-    AK.cur = nx; return askDraw(); }
-  const it = e.target.closest(".ask-it");
-  if (it && !it.classList.contains("cur")) { AK.cur = +it.dataset.i; return askDraw(); }
-  if (e.target.id === "ask-sum") { AK.done = true; return askDraw(); }
-  if (e.target.id === "ask-back") { AK.done = false; return askDraw(); }
-  if (e.target.id === "ask-reset") return askConfirm("مسح الإجابات والبدء من جديد؟").then((y) => { if (y) { Object.assign(AK, { ans: {}, cur: 0, done: false }); askDraw(); } });
-  if (e.target.id === "ask-copy") return copyText(askText(), "تم نسخ الملخص");
-  if (e.target.id === "ask-share") { const t = askText(); return navigator.share ? navigator.share({ text: t }).catch(() => {}) : copyText(t, "تم نسخ الملخص"); }
-  if (e.target.id === "ask-tay") {
-    const its = ASK[AK.t].items, no = Object.entries(AK.ans).filter(([, x]) => x.v === "no");
-    const fac = $("#ty-fac").value.trim();
-    $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + "في مثال تدريبي افتراضي للمراجعة النظامية: " + no.map(([i, x], j) => `${j + 1}) ${its[i].v}${x.note ? ` (${x.note})` : ""}.`).join(" ");
-    $("#ask").close(); show("tayyeef"); $("#btn-search").click();
-    selectOnly([...new Set(no.flatMap(([i]) => its[i].ks))]);
-    toast("حُددت مواد الأمثلة للتعلم، راجع السند قبل استخلاص أي حكم", 4500);
+  if (c) {
+    const t = +c.dataset.t;
+    if (!ASK[t] || t === AK.t) return;
+    Object.assign(AK, { t, cur: 0 });
+    askDraw(); askTop();
+    $("#ask-body").querySelector(".kit-chip.on")?.focus({preventScroll:true});
+    return;
   }
+  const button = e.target.closest(".ask-q");
+  const it = button?.closest(".ask-it");
+  if (!it) return;
+  const i = +it.dataset.i;
+  AK.cur = AK.cur === i ? -1 : i;
+  $("#ask-body").querySelectorAll(".ask-it").forEach((el) => {
+    const open = +el.dataset.i === AK.cur;
+    el.classList.toggle("cur", open);
+    el.querySelector(".ask-q").setAttribute("aria-expanded", String(open));
+    el.querySelector(".ask-detail").hidden = !open;
+  });
 });
 
 /* ---------------- الرئيسية: تحية بحسب الوقت، والتاريخ الهجري، وواقعة اليوم من بنك التدريب ---------------- */
