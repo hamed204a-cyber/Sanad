@@ -2853,3 +2853,37 @@ html[data-theme] .topbar .net:not(.off)::before { color:var(--positive-text); }
 #view-tayyeef .sticky-actions {background:var(--surface-raised);}
 #view-tayyeef #btn-offline {background:var(--active-bg); color:var(--on-brand);border-color:var(--active-bg);}
 #view-tayyeef #btn-offline .ab-txt b,#view-tayyeef #btn-offline .ab-txt small{color:var(--on-brand);}
+
+
+/* 1.10.39 — المظهر في الإعدادات: صفوف متوازنة، وتوقيت واضح، وتدرج الخط كما اختاره المستخدم. */
+#view-settings .ap-card .ap-row { display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; gap:9px; margin:15px 0; }
+#view-settings .ap-card .ap-lbl { display:block; margin:0; }
+#view-settings .ap-card .seg { display:grid; width:100%; min-width:0; gap:6px; padding:6px; border-radius:18px; background:var(--brand-soft); }
+#view-settings .ap-card .ap-theme-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+#view-settings .ap-card .ap-theme-grid button { grid-column:span 2; }
+#view-settings .ap-card .ap-theme-grid button[data-v="night"],
+#view-settings .ap-card .ap-theme-grid button[data-v="glass"] { grid-column:span 3; }
+#view-settings .ap-card .ap-font-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+#view-settings .ap-card .seg button { min-width:0; min-height:44px; width:100%; margin:0; padding:8px 4px; border:1px solid transparent; border-radius:13px; white-space:normal; overflow-wrap:anywhere; font-size:.85rem; color:var(--ink); line-height:1.45; box-shadow:none; }
+#view-settings .ap-card .seg button.on { font-weight:700; color:var(--on-brand); background:var(--brand); border-color:var(--brand); box-shadow:0 2px 6px -3px var(--brand); }
+#view-settings .ap-card .seg button:focus-visible,
+#view-settings .ap-card .nt-field input:focus-visible,
+#view-settings .ap-card .nt-auto input:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+#view-settings .ap-card .nt-row { border-top:1px solid var(--line); padding-top:13px; }
+#view-settings .ap-card .nt-auto { width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; min-height:44px; color:var(--ink); }
+#view-settings .ap-card .nt-auto span { flex:1; min-width:0; overflow-wrap:anywhere; }
+#view-settings .ap-card .nt-auto input.tool-sw { width:46px; height:26px; flex:none; margin:0; }
+#view-settings .ap-card .nt-times { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; min-width:0; margin:0; opacity:1; pointer-events:auto; }
+#view-settings .ap-card .nt-field { display:flex; flex-direction:column; gap:5px; min-width:0; color:var(--ink); font-size:.83rem; }
+#view-settings .ap-card .nt-field input { width:100%; min-width:0; max-width:100%; min-height:44px; padding:6px 8px; border-radius:12px; border:1px solid var(--line); font:inherit; text-align:center; color:var(--ink); background:var(--surface-raised); }
+#view-settings .ap-card .nt-times.off .nt-field input { opacity:1; color:var(--muted); background:var(--bg); cursor:not-allowed; -webkit-text-fill-color:var(--muted); }
+#view-settings .ap-card .nt-hint { font-size:.8rem; color:var(--muted); line-height:1.65; margin:0 0 10px; overflow-wrap:anywhere; }
+#view-settings .ap-card .ap-sample { margin-top:12px; overflow-wrap:anywhere; line-height:1.8; border:1px solid var(--line); }
+@media (min-width:640px) {
+  #view-settings .ap-card .ap-theme-grid { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  #view-settings .ap-card .ap-theme-grid button { grid-column:span 1; }
+  #view-settings .ap-card .ap-font-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:330px) {
+  #view-settings .ap-card .nt-times { grid-template-columns:minmax(0,1fr); }
+}
