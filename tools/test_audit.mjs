@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import {readFileSync, existsSync} from "node:fs";
+import {createHash} from "node:crypto";
+import vm from "node:vm";
+import {answerStats, validOrigIndex, validLibrary, encodeBackup, decodeBackup, validateBackup} from "../js/audit.js";
+import {computeFine, guessViolation, VIOLATIONS, fineMarkdown} from "../js/fines.js";
+let n=0;
+function test(name,fn){fn();console.log("PASS",name);n++;}
+test("Incomplete cannot be perfect",()=>{const r=answerStats(3,{0:{v:"ok"},1:{v:"skip"}});assert.equal(r.unanswered,1);assert.equal(r.allOk,false);assert.equal(r.percent,100);});
+test("All skipped is no percentage",()=>{const r=answerStats(2,{0:{v:"skip"},1:{v:"skip"}});assert.equal(r.percent,null);assert.equal(r.allOk,false);});
+test("Answered failure, skipped and completion",()=>{const r=answerStats(3,{0:{v:"ok"},1:{v:"no"},2:{v:"skip"}});assert.equal(r.percent,50);assert.equal(r.complete,true);assert.equal(r.allOk,false);});
+test("Fully met",()=>assert.equal(answerStats(2,{0:{v:"ok"},1:{v:"skip"}}).allOk,true));
+test("Classify facility and individual",()=>{for(const [f,v,c] of [["مركز أشعة غير مرخص","phi20","lab"],["مركز علاج طبيعي دون ترخيص","phi20","support"],["عيادة بها طبيب دون ترخيص","hp28","clinic"],["مركز غير مرخص","phi20",""]]) {const a=guessViolation(f,"license");assert.equal(a.violation,v);assert.equal(a.facility,c);} assert.equal(guessViolation("عدم وجود ترخيص","license").violation,"");});
+test("No assumed location category",()=>assert.equal(computeFine("phi20",{}).need,"facility"));
+test("Milk article disputed",()=>{const r=computeFine("bms21");assert.equal(r.review,true);assert.equal(r.exact,null);assert.equal(fineMarkdown(r),"");});
+test("All municipal entries: first base only, repeat held, invalid integer held",()=>{for(const v of VIOLATIONS.filter(v=>v.kind==="muni")){for(const cls of [1,2,3,4,5]){const r=computeFine(v.id,{cls,size:"l",count:1,times:1});assert.equal(r.exact,v.fines[cls-1]);assert.equal(r.conditional,!v.grave && /^ينطبق/.test(v.warn));for(const times of [2,3]) {const s=computeFine(v.id,{cls,times});assert.equal(s.exact,null);assert.equal(s.review,true);assert.equal(fineMarkdown(s),"");}assert.equal(computeFine(v.id,{count:1.5}).review,true);}}});
+const lib=JSON.parse(readFileSync("data/library.json"));
+const idx=JSON.parse(readFileSync("orig/index.json")), hashes=JSON.parse(readFileSync("orig/checksums.json"));
+test("Bundled schemas and PDF integrity",()=>{assert(validLibrary(lib));assert(validOrigIndex(idx)); assert(!validLibrary({docs:[]}));assert(!validOrigIndex({"invalid":"a.pdf"}));for(const file of new Set(Object.values(idx))) {const p="orig/"+file,b=readFileSync(p);assert.equal(b.subarray(0,5).toString(),"%PDF-");assert.equal(createHash("sha256").update(b).digest("hex"),hashes[p]);}assert.equal(Object.keys(hashes).length,new Set(Object.values(idx)).size);});
+test("Every question reference exists",()=>{const app=readFileSync("js/app.js","utf8"); const src=app.slice(app.indexOf("const ASK_GEN ="),app.indexOf("const AK ="));const list=vm.runInNewContext(src+"\nASK");const keys=new Set(lib.docs.flatMap(d=>d.articles.map(a=>d.id+"|"+a.num)));let total=0;for(const t of list)for(const it of t.items){assert(it.q&&it.a&&it.ks.length);for(const k of it.ks)assert(keys.has(k),k);total++;}console.log(total,"question instances");});
+test("Service worker includes entire shell and training images",()=>{const sw=readFileSync("sw.js","utf8"), app=readFileSync("js/train.js","utf8");const arr=vm.runInNewContext(sw.slice(0,sw.indexOf("async function validResponse"))+"\nSHELL"); for(const u of arr)assert(existsSync(u),u);for(const m of app.matchAll(/img\/[a-z0-9-]+\.webp/g))assert(arr.includes(m[0]),m[0]);console.log(arr.length,"shell assets");});
+const base={app:"tayyeef",version:2,docs:[{id:"doc",title:"test",count:1}],articles:[{id:"doc#0",docId:"doc",text:"test"}],history:[],letters:[],meta:[{key:"fontData",value:new Uint8Array([1,2,3]).buffer}],prefs:{"sanad-theme":"glass"}};
+test("Restore and preserve binary",()=>{const b=validateBackup(JSON.parse(JSON.stringify(base,encodeBackup),decodeBackup));assert.deepEqual([...new Uint8Array(b.meta[0].value)],[1,2,3]);});
+test("Reject mismatched content/keys/types and secrets",()=>{for(const x of [{...base,app:"x"},{...base,articles:[]},{...base,articles:[{...base.articles[0],docId:"bad"}]},{...base,meta:[{key:"apiKey",value:"secret"}]},{...base,prefs:{apiKey:"secret"}},{...base,prefs:{"sanad-theme":"bad"}},{...base,prefs:{"sanad-tile-order":"{}"}},{...base,history:[{id:"dup"},{id:"dup"}]}])assert.throws(()=>validateBackup(x));});
+test("Read old backup",()=>assert.equal(validateBackup({app:"tayyeef",version:1,docs:[],articles:[],history:[]}).letters.length,0));
+console.log(n,"test groups passed");
