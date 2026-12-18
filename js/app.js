@@ -13,9 +13,23 @@ import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, 
 
 import { validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
 
-const APP_VERSION = "1.10.43";
+const APP_VERSION = "1.10.44";
 // زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
-const DLG = { open: [], depth: 0, ignore: 0, ok: true };
+const DLG = { open: [], depth: 0, ignore: 0, ok: true, inner: new Map() };
+// خطوة مستقلة لكل صفحة داخل نافذة، وليس فقط لكل نافذة.
+function dlgSteps(d) { return DLG.inner.get(d) || []; }
+function dlgInner(d, undo, tag = "") {
+  if (!d.open || !DLG.open.includes(d)) return;
+  const steps = dlgSteps(d); steps.push({undo, tag}); DLG.inner.set(d, steps); dlgSync();
+}
+function dlgInnerBack(d) {
+  if (!dlgSteps(d).length) { d.close(); return; }
+  if (DLG.ok) history.back();
+  else { dlgSteps(d).pop().undo(); }
+}
+function dlgClearInner(d) { DLG.inner.delete(d); dlgSync(); }
+function dlgDesired(){return DLG.open.reduce((n,d)=>n+1+dlgSteps(d).length,0);}
+
 // خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
 const VW = { pushed: false };
 function viewStep(view) {
@@ -29,8 +43,8 @@ function viewStep(view) {
 function dlgSync() {
   if (!DLG.ok) return;
   try {
-    while (DLG.depth < DLG.open.length) { history.pushState({ sanadDlg: DLG.depth + 1 }, ""); DLG.depth++; }
-    if (DLG.depth > DLG.open.length) { const n = DLG.depth - DLG.open.length; DLG.depth = DLG.open.length; DLG.ignore++; history.go(-n); }
+    while (DLG.depth < dlgDesired()) { history.pushState({ sanadDlg: DLG.depth + 1 }, ""); DLG.depth++; }
+    if (DLG.depth > dlgDesired()) { const n = DLG.depth - dlgDesired(); DLG.depth = dlgDesired(); DLG.ignore++; history.go(-n); }
   } catch { DLG.ok = false; }
 }
 {
@@ -39,19 +53,22 @@ function dlgSync() {
     sm.call(this);
     if (DLG.open.includes(this)) return;
     DLG.open.push(this);
-    if (!this.__dlgL) { this.__dlgL = 1; this.addEventListener("close", () => { if (this.__pop) { this.__pop = 0; return; } const i = DLG.open.indexOf(this); if (i < 0) return; DLG.open.splice(i, 1); dlgSync(); }); }
+    if (!this.__dlgL) { this.__dlgL = 1; this.addEventListener("close", () => { if (this.__pop) { this.__pop = 0; return; } const i = DLG.open.indexOf(this); if (i < 0) return; DLG.open.splice(i, 1); DLG.inner.delete(this); dlgSync(); }); }
     dlgSync();
   };
-  addEventListener("popstate", () => {
+  addEventListener("popstate", (event) => {
     if (DLG.ignore) { DLG.ignore--; return; }
     // الرجوع في وضع ترتيب الأيقونات يُنهيه ويحفظ الترتيب
     if (TA.pushed) { TA.pushed = false; tilesArrange(false, true); return; }
     // لا نافذة مفتوحة: الرجوع من أي صفحة يعيد للرئيسية، ومن الرئيسية يخرج كالمعتاد
     if (!DLG.depth) { if (VW.pushed) { VW.pushed = false; show("search", true); } return; }
-    DLG.depth--;
+    // قد يتجاوز المتصفح أكثر من مدخل عند إيماءة النظام؛ نعيد بناء الحاجز مع الرجوع خطوة واحدة داخل الواجهة.
+    DLG.depth = Math.max(0, Math.min(DLG.depth - 1, Number(event.state?.sanadDlg) || 0));
     const d = DLG.open[DLG.open.length - 1];
+    const inner = d && dlgSteps(d);
+    if (inner?.length) { inner.pop().undo(); dlgSync(); return; }
     // نافذة تمنع الإغلاق (مثل الاختبار أثناء الوقت) تبقى، وتُعاد خطوتها في السجل
-    if (d && d.dispatchEvent(new Event("cancel", { cancelable: true }))) { DLG.open.pop(); d.__pop = 1; d.close(); }
+    if (d && d.dispatchEvent(new Event("cancel", { cancelable: true }))) { DLG.open.pop(); DLG.inner.delete(d); d.__pop = 1; d.close(); }
     dlgSync();
   });
 }
@@ -2182,7 +2199,10 @@ async function origEntry(local) {
   if(!got){try{got=(await pdfHash(r.clone())).hash;}catch{got="invalid";}origLegacy.set(local,got);}
   return {state:got===expected?"saved":"stale",response:r};
 }
-async function origGet(local){const x=await origEntry(local);return x.state==="saved"?x.response:null;}
+async function origGet(local){const x=await origEntry(local);if(x.state==="saved")return x.response;
+  const r=await (await caches.open("sanad-v"+APP_VERSION)).match(origKey(local));
+  if(r){try{if((await pdfHash(r.clone())).hash===ORIG_HASH[local])return r;}catch{}}
+  return null;}
 async function origSave(local) {
   await origIndex();const expected=ORIG_HASH[local];if(!expected)throw new Error("unknown");
   const r=await fetch(local,{cache:"reload"}),{buf,hash}=await pdfHash(r);
@@ -3601,10 +3621,11 @@ function chkHeader() {
   else $("#chk-prog").textContent = nW(total, ["بند واحد", "بندان", "بنود", "بنداً", "بند"]);
   requestAnimationFrame(roundMeasure);
 }
-function roundSelect(tab) {
+function roundSelect(tab, record = true) {
   if (!["requirements", "questions"].includes(tab)) return;
   const dlg = $("#chk");
   if (ROUND.tab === tab && ROUND.drawn[tab]) return;
+  if (record && dlg.open && ROUND.tab) { const previous=ROUND.tab; dlgInner(dlg,()=>roundSelect(previous,false),"round-tab"); }
   if (ROUND.tab) ROUND.scroll[ROUND.tab] = dlg.scrollTop;
   ROUND.tab = tab;
   const req = tab === "requirements";
@@ -3635,7 +3656,7 @@ function roundOpen(tab) {
     ROUND.tab = null; ROUND.drawn = { requirements: false, questions: false };
     ROUND.scroll = { requirements: 0, questions: 0 };
     // جهّز التبويب قبل الفتح حتى يتوجه التركيز إلى العناصر الظاهرة فقط.
-    roundSelect(tab); dlg.showModal(); if (tab === "questions") askTop(); dlg.scrollTop = 0;
+    roundSelect(tab); dlg.showModal(); if(tab==="requirements"&&CK.sec)dlgInner(dlg,chkUp,"round-sec"); if (tab === "questions") askTop(); dlg.scrollTop = 0;
   } else roundSelect(tab);
   requestAnimationFrame(roundMeasure);
 }
@@ -3686,6 +3707,21 @@ function chkRes() {
     : `<p class="hint">لم أجد بنداً بهذه الكلمات. جرّب كلمة أخرى أو اسم القسم.</p>`;
 }
 $("#chk-open").addEventListener("click", chkOpen);
+let DEVICES;
+$("#devices-close").addEventListener("click",()=>$("#devices").close());
+$("#devices-open").addEventListener("click",async()=>{
+  const dlg=$("#devices"),root=$("#devices-root");
+  if(!dlg.open)dlg.showModal();
+  if(!DEVICES){
+    root.textContent="جارٍ تحميل الموسوعة…";
+    try{
+      const {mountDevices}=await import("./devices.js");
+      DEVICES=mountDevices({root,dialog:dlg,openReference:(local,url,page,title)=>pvOpen(local,url,page,title),
+        addStep:fn=>dlgInner(dlg,fn,"devices-page"),back:()=>dlgInnerBack(dlg)});
+    }catch(e){root.textContent="تعذّر فتح الموسوعة، أعد المحاولة.";console.error(e);}
+  }else DEVICES.reset();
+});
+
 // خطاباتي: الوحدة تُحمّل عند أول فتح. «إدراج مادة نظامية» يبحث في المكتبة (برقم المادة أو بموضوعها)
 // تدقيق الخطابات: قاموسه كلمات المكتبة بصيغها المكتوبة (الهمزات والتاء المربوطة)، ومعه المصحح الإملائي للبحث
 let SPELL = null;
@@ -3733,12 +3769,12 @@ $("#chk-close").addEventListener("click", () => $("#chk").close());
 // الرجوع لكل الأقسام: زر ثابت في الشريط العلوي، وزر الرجوع في الجوال (أو Esc) داخل القسم يعود للأقسام بدل إغلاق الدليل
 function chkUp() { const sec = CK.sec; CK.sec = null; ckSave(); chkDraw();
   const b = sec && $(`#chk-body [data-sec="${sec}"]`); if (b) b.scrollIntoView({ block: "center" }); }
-$("#chk-up").addEventListener("click", chkUp);
+$("#chk-up").addEventListener("click", () => { const dlg=$("#chk"); if(dlgSteps(dlg).at(-1)?.tag==="round-sec") dlgInnerBack(dlg); else { chkUp(); dlgClearInner(dlg); } });
 $("#chk").addEventListener("cancel", (e) => { if (ROUND.tab === "requirements" && CK.sec) { e.preventDefault(); chkUp(); } });
 $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") { CK.q = e.target.value; ckSave(); chkRes(); } else if (e.target.id === "chk-sq") chkSecFilter(e.target.value); });
 $("#chk-body").addEventListener("click", (e) => {
-  const sc = e.target.closest("[data-sec]"); if (sc) { CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
-  if (e.target.closest("#chk-back")) { CK.sec = null; ckSave(); return chkDraw(); }
+  const sc = e.target.closest("[data-sec]"); if (sc) { dlgInner($("#chk"), chkUp, "round-sec"); CK.sec = sc.dataset.sec; ckSave(); return chkDraw(); }
+  if (e.target.closest("#chk-back")) { $("#chk-up").click(); return; }
   const ar = e.target.closest(".chk-art"); if (ar) { CK_SEEN.add(ar.dataset.s + "|" + ar.dataset.i); ar.closest(".chk-it").classList.add("seen"); const [, k, f] = CHK_SEC[+ar.dataset.s].items[+ar.dataset.i]; openArticle(chkArt(k, f), null, [], f || "", f || "", !!f); return chkMark(f); }
 });
 // إن لم يُظلَّل شاهد (المرفقات تُعرض صفحتها كاملة) تُظلَّل عبارة البند الحرفية ويُمرَّر إليها
@@ -3952,6 +3988,11 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.44": [
+    ["✓", "موسوعة الأجهزة الصحية", "دمج 71 بطاقة تعليمية مصوّرة ومصادرها، مع توضيح نطاق كل سند والمعلّقات."],
+    ["✓", "الرجوع داخل دليل الجولة", "الرجوع خطوة إلى القسم أو التبويب السابق بدل الخروج للرئيسية."],
+    ["✓", "بحث الآيفون", "منع تكبير الصفحة التلقائي عند التركيز على حقل البحث مع إبقاء التكبير اليدوي."],
+  ],
   "1.10.43": [
     ["✓", "دليل الجولة", "أيقونة عريضة أعلى الرئيسية تضم الاشتراطات وأسئلة الجولة بتبويبين للتعلّم والاسترشاد، مع إبقاء المحتوى والأسانيد دون تغيير."],
     ["✓", "واقعة اليوم", "تنويع الموضوعات التعليمية بعيداً عن وقائع التراخيص، من البنك الموجود بأسانيده."],
@@ -5507,6 +5548,7 @@ $("#ask-body").addEventListener("click", (e) => {
   if (c) {
     const t = +c.dataset.t;
     if (!ASK[t] || t === AK.t) return;
+    const previous={...AK}; dlgInner($("#chk"),()=>{Object.assign(AK,previous);askDraw();askTop();},"round-question-sec");
     Object.assign(AK, { t, cur: 0 });
     askDraw(); askTop();
     $("#ask-body").querySelector(".kit-chip.on")?.focus({preventScroll:true});
@@ -5707,10 +5749,17 @@ $("#exam").addEventListener("click", (e) => {
   const l = e.target.closest(".ex-rv .link-btn"); if (l) return openArticle(qzArt(l.dataset.k));
 });
 
-/* سحب الحافة للرجوع في آيفون وآيباد (أندرويد يتولاه النظام بإيماءة الرجوع فيصل زر الرجوع نفسه) */
-if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) {
-  let sx = 0, sy = 0, ok = false;
-  addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; ok = e.touches.length === 1 && (sx < 28 || sx > innerWidth - 28); }, { passive: true });
-  addEventListener("touchend", (e) => { if (!ok) return; ok = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = Math.abs(t.clientY - sy);
-    if (Math.abs(dx) > 70 && dy < 50 && ((sx < 28 && dx > 0) || (sx > innerWidth - 28 && dx < 0)) && (DLG.depth || VW.pushed)) history.back(); }, { passive: true });
+/* المتصفح يتولى السحب الأصلي؛ لا نرسل history.back مرة ثانية.
+   تطبيق iOS المثبت مستقلًا فقط: نملك إيماءة أفقية من الحافة ونمنع الافتراضي عند التقاطها. */
+if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && navigator.standalone === true) {
+  let sx=0, sy=0, ok=false, owned=false;
+  addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;ok=e.touches.length===1&&(sx<24||sx>innerWidth-24)&&(DLG.depth||VW.pushed);owned=false;},{passive:true});
+  addEventListener("touchmove",e=>{if(!ok)return;const t=e.touches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);
+    if(dy>35&&dy>Math.abs(dx)){ok=false;return;}
+    if(Math.abs(dx)>18&&Math.abs(dx)>dy*1.6&&((sx<24&&dx>0)||(sx>innerWidth-24&&dx<0))&&e.cancelable){e.preventDefault();owned=true;}
+  },{passive:false});
+  addEventListener("touchcancel",()=>{ok=false;owned=false;},{passive:true});
+  addEventListener("touchend",e=>{if(!ok||!owned)return;ok=false;owned=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);
+    if(Math.abs(dx)>70&&dy<50&&(DLG.depth||VW.pushed)){if(e.cancelable)e.preventDefault();history.back();}
+  },{passive:false});
 }
