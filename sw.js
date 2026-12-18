@@ -1,7 +1,7 @@
 // يحفظ التطبيق كاملاً على الجهاز ليعمل بدون إنترنت
-const CACHE = "sanad-v1.10.43";
+const CACHE = "sanad-v1.10.44";
 const SHELL = [
-  "./", "index.html", "styles.css", "manifest.webmanifest",
+  "./", "index.html", "styles.css", "devices.css", "js/devices.js", "js/devices-data.js", "orig/Ministry_Rules_Documents_Medical-sterilization.pdf", "orig/eServices_Licences_Documents_0025.pdf", "orig/eServices_Licences_Documents_0056.pdf", "orig/eServices_Licences_Documents_0060.pdf", "orig/eServices_Licences_Documents_06.pdf", "orig/eServices_Licences_Documents_102.pdf", "orig/eServices_Licences_Documents_18.pdf", "orig/eServices_Licences_Documents_2.pdf", "orig/eServices_Licences_Documents_24.pdf", "orig/eServices_Licences_Documents_26.pdf", "orig/eServices_Licences_Documents_35.pdf", "orig/eServices_Licences_Documents_39.pdf", "orig/eServices_Licences_Documents_41.pdf", "orig/eServices_Licences_Documents_45.pdf", "orig/eServices_Licences_Documents_47.pdf", "orig/eServices_Licences_Documents_55.pdf", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
   "vendor/ai.bundle.js", "vendor/export.bundle.js", "js/ocr.js", "js/classify.js", "js/fines.js", "js/annexmap.js", "js/dialect.js", "js/train.js", "js/chat.js", "js/chkdata.js", "js/icons.js", "js/letters.js", "js/healthdays.js", "img/waste-room.webp", "img/waste-room-bad.webp", "img/pharm-bad.webp", "img/ster-bad.webp", "img/exam-bad.webp", "img/ster-good.webp", "img/lab-bad.webp", "img/lab-good.webp", "img/er-bad.webp", "img/er-good.webp", "img/store-good.webp", "img/store-bad.webp", "img/store-bad2.webp", "img/pharm-bad2.webp", "img/pharm-good2.webp", "img/ward-bad.webp", "img/ward-good.webp", "img/xray-bad.webp", "img/cos-bad.webp", "img/cos-good.webp", "img/xray-good.webp", "img/exam-good.webp", "img/dent-bad.webp", "img/pharm-good.webp", "img/dent-good.webp", "img/exam-mix.webp", "img/dent-mix.webp", "img/ster-mix.webp", "img/pharm-mix.webp", "img/store-mix.webp", "img/lab-mix.webp", "img/er-mix.webp", "img/waste-mix.webp", "img/cos-mix.webp", "img/er-mix2.webp", "img/waste-mix2.webp", "img/cos-mix2.webp", "img/proc-mix.webp", "img/dial-mix.webp", "img/fire-mix.webp",
   "img/prep-mix.webp", "img/prep-mix2.webp", "img/prep-mix3.webp", "img/recep-mix.webp", "img/ster-decon.webp", "img/ster-mix2.webp", "img/ster-store.webp", "img/ward-mix.webp", "img/xray-mix.webp",
@@ -20,6 +20,7 @@ async function validResponse(u, r) {
   if (p.endsWith("/orig/index.json") || p.endsWith("/orig/checksums.json")) {
     try { const x=await r.clone().json(); return x && !Array.isArray(x) && Object.keys(x).length>0 && Object.entries(x).every(([k,v])=>p.endsWith("/index.json") ? /^https:\/\//.test(k)&&typeof v==="string"&&/^[A-Za-z0-9_.-]+\.pdf$/i.test(v) : /^orig\/[A-Za-z0-9_.-]+\.pdf$/i.test(k)&&typeof v==="string"&&/^[a-f0-9]{64}$/.test(v)); } catch { return false; }
   }
+  if(p.endsWith(".pdf")) {try{return new TextDecoder().decode((await r.clone().arrayBuffer()).slice(0,5))==="%PDF-";}catch{return false;}}
   const type=r.headers.get("content-type") || "";
   // صفحات بوابات الشبكة لا تحل محل ملفات الشيفرة أو الصور.
   if (p.endsWith(".js") || p.endsWith(".mjs") || p.endsWith(".css") || p.endsWith(".webp") || p.endsWith(".png") || p.endsWith(".woff2") || p.endsWith(".ttf")) return !type.includes("text/html");

@@ -2937,3 +2937,7 @@ html[data-theme] .topbar .net:not(.off)::before { color:var(--positive-text); }
 #chk .qz-top > b[hidden], #chk .qz-top > span[hidden], #chk .qz-top > button[hidden] { display:none!important; }
 
 .qs-word-note { margin:6px 7px 0; color:var(--muted); font-size:.78rem; line-height:1.6; overflow-wrap:anywhere; }
+
+/* iOS: 16px حد أدنى عند البحث، حتى مع الخط الصغير والثيم الزجاجي؛ لا نمنع تكبير المستخدم. */
+#qs-input, #qs-scope-find, .qs-hero input[type=search], html.glass .qs-in #qs-input { font-size: max(16px, 1rem) !important; }
+#qs-input::placeholder { font-size: inherit; }
