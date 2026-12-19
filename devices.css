@@ -55,9 +55,9 @@
 #devices-root .visual[data-q="2"] img,#devices-root .visual[data-q="3"] img{top:-100%}
 #devices-root .caption{font-size:.76rem;line-height:1.35;color:var(--muted);padding:6px 0}
 #devices-root .dev-tile .visual.whole{aspect-ratio:3/2!important}
-#devices-root .tabs{position:fixed;bottom:0;left:0;right:0;z-index:15;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);backdrop-filter:blur(18px);padding:5px 8px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -5px 20px #0001}
-#devices-root .tabs button{flex:1;max-width:230px;background:transparent;border:0;border-radius:10px;min-height:48px;font-size:.84rem;color:var(--muted)}
-#devices-root .tabs button[aria-current=page]{background:var(--soft);color:var(--brand2);font-weight:bold}
+#devices-root .device-tabs{display:flex;justify-content:center;gap:4px;}
+#devices-root .device-tabs button{flex:1;max-width:230px;background:transparent;border:0;border-radius:10px;min-height:48px;font-size:.84rem;color:var(--muted)}
+#devices-root .device-tabs button[aria-current=page]{background:var(--soft);color:var(--brand2);font-weight:bold}
 #devices-root .detail-heading{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
 #devices-root .detail-heading .back{flex:none}
 #devices-root .detail-heading .heading{flex:1 1 200px}
@@ -122,7 +122,7 @@
 #devices-root .compare-grid{grid-template-columns:1fr}
 #devices-root .stats .stat{flex-basis:45%}}
 @media(prefers-reduced-motion:reduce){#devices-root *{scroll-behavior:auto!important;transition:none!important}}
-@media print{#devices-root .tabs,#devices-root .filters,#devices-root .searchrow,#devices-root .back,#devices-root .actions,#devices-root .quiz-choice,#devices-root .hot{display:none!important}
+@media print{#devices-root .device-tabs,#devices-root .filters,#devices-root .searchrow,#devices-root .back,#devices-root .actions,#devices-root .quiz-choice,#devices-root .hot{display:none!important}
 #devices-root main{max-width:100%}
 #devices-root .panel,#devices-root .dev-tile{break-inside:avoid}
 #devices-root .detail-grid{display:block}
@@ -133,8 +133,8 @@
 #devices-root .lesson h3{font-size:1.06rem}
 #devices-root .lesson p{font-size:.84rem;color:var(--muted)}
 #devices-root .lesson .badge{align-self:flex-start}
-#devices-root .tabs button{padding:7px 3px;min-width:0}
-#devices-root .tabs{background:var(--bg);opacity:1}
+#devices-root .device-tabs button{padding:7px 3px;min-width:0}
+#devices-root .device-tabs{background:var(--bg);opacity:1}
 #devices-root .question-block{border-top:1px solid var(--line);padding:10px 0}
 #devices-root .question-block:first-of-type{border:0}
 #devices-root .source-card a,#devices-root .refline a{overflow-wrap:anywhere}
@@ -143,7 +143,7 @@
 #devices-root .academy-detail-head h1{flex:1 1 170px}
 #devices-root .note .small{display:block}
 @media(max-width:480px){#devices-root .academy-grid{grid-template-columns:1fr}
-#devices-root .tabs button{font-size:.73rem}
+#devices-root .device-tabs button{font-size:.73rem}
 #devices-root .lesson{min-height:0}
 #devices-root .catalog .tile-body{padding:8px}}
 #devices-root .ref-entry{display:block;overflow-wrap:anywhere;line-height:1.85;padding:6px 0;min-width:0}
@@ -239,17 +239,20 @@
 #devices-root .quiz-feedback p{color:var(--ink)}
 #devices-root{min-width:0;--brand2:var(--brand-2);--soft:var(--brand-soft);--success:#16804e;--goodbg:#e4f4ec;--badbg:#fdebe8;--warnbg:#fff4db;--shadow:0 3px 18px #0001;--display:var(--font);font-family:var(--font);color:var(--ink);line-height:1.6;overflow-wrap:anywhere}
 html[data-theme="dark"] #devices-root{--success:#a3ebc4;--goodbg:#163b2d;--badbg:#3d2124;--warnbg:#332b1a;--shadow:0 3px 18px #0003}
-#devices-root nav.tabs{position:sticky;inset:auto;top:var(--dev-top,58px);margin:0;z-index:4;background:var(--bg);padding:8px 4px;box-shadow:none;display:flex;justify-content:center}
-#devices-root nav.tabs button{flex:1;max-width:12rem}
+#devices-root nav.device-tabs{position:sticky;inset:auto;top:var(--qzh,0px);margin:0;z-index:9;background:var(--surface-raised);padding:8px 4px;box-shadow:none;border-top:0;border-bottom:1px solid var(--line);backdrop-filter:none;display:flex;justify-content:center}
+#devices-root nav.device-tabs button{flex:1;max-width:12rem}
 #devices-root main{padding:10px 10px 28px;max-width:1100px;margin:0 auto}
 #devices-root input,#devices-root select{font-size:max(16px,1rem)}
 #devices-root .dev-tile{position:relative;display:block;width:100%;padding:0;overflow:hidden;color:var(--ink);background:var(--card);border:1px solid var(--line);text-align:right;border-radius:14px}
 #devices-root .dev-tile h3{color:var(--ink)}
 #devices-root .dev-tile .thumb{width:100%}
-#devices-root .tabs button[aria-current="page"]{background:var(--brand-soft);color:var(--brand-2)}
+#devices-root .device-tabs button[aria-current="page"]{background:var(--brand-soft);color:var(--brand-2)}
 #devices-root .visual img{max-width:none}
 #devices-root .quiz-choice.is-correct,#devices-root .quiz-feedback.is-correct{background:var(--goodbg);border-color:var(--success);color:var(--success)}
 #devices-root .quiz-choice.is-incorrect,#devices-root .quiz-feedback.is-incorrect{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
 #devices-root .hot{min-height:0}
 #devices-root .visual{overflow:hidden}
 .tile-devices{background:linear-gradient(135deg,#176766,#2d928e)}.tile-devices .tile-ic{color:#176766;background:#e2f3f1}html.glass .tile-devices{--tc:#a7f3d0}html.night .tile-devices{background:linear-gradient(135deg,#2e2317,#221a12)}
+
+/* تبويبات مستقلة عن شريط التطبيق، بلون سطح الموسوعة في الزجاجي. */
+html.glass #devices-root nav.device-tabs{background:#10302d;box-shadow:none;border-color:var(--line)}
