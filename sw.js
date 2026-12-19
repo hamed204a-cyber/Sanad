@@ -1,5 +1,5 @@
 // يحفظ التطبيق كاملاً على الجهاز ليعمل بدون إنترنت
-const CACHE = "sanad-v1.10.48";
+const CACHE = "sanad-v1.10.49";
 const SHELL = [
   "./", "index.html", "styles.css", "devices.css", "js/devices.js", "js/devices-data.js", "orig/Ministry_Rules_Documents_Medical-sterilization.pdf", "orig/eServices_Licences_Documents_0025.pdf", "orig/eServices_Licences_Documents_0056.pdf", "orig/eServices_Licences_Documents_0060.pdf", "orig/eServices_Licences_Documents_06.pdf", "orig/eServices_Licences_Documents_102.pdf", "orig/eServices_Licences_Documents_18.pdf", "orig/eServices_Licences_Documents_2.pdf", "orig/eServices_Licences_Documents_24.pdf", "orig/eServices_Licences_Documents_26.pdf", "orig/eServices_Licences_Documents_35.pdf", "orig/eServices_Licences_Documents_39.pdf", "orig/eServices_Licences_Documents_41.pdf", "orig/eServices_Licences_Documents_42.pdf", "orig/eServices_Licences_Documents_45.pdf", "orig/eServices_Licences_Documents_47.pdf", "orig/eServices_Licences_Documents_55.pdf", "manifest.webmanifest",
   "js/app.js", "js/db.js", "js/text.js", "js/legal.js", "js/extract.js",
