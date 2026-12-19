@@ -13,13 +13,33 @@ const assert=require('node:assert/strict');
  assert.match(await page.locator('#chk-prog').innerText(),/العوز المناعي/);
  await page.goBack();await page.locator('[data-sec="hiv"]').waitFor({state:'visible'});assert(await page.locator('#chk').isVisible());
  await page.goBack();await page.locator('#chk').waitFor({state:'hidden'});
+ // Main-page stack, including the calculator from its new location.
+ await page.locator('.tabs [data-view="library"]').click();
+ await page.locator('.tabs [data-view="tayyeef"]').click();
+ await page.locator('.tabs [data-view="history"]').click();
+ for(const v of ['tayyeef','library','search']){await page.goBack();await page.locator('#view-'+v).waitFor({state:'visible'});}
+ const tiles=await page.locator('.home-tiles .tile').evaluateAll(els=>els.map(e=>e.id));
+ assert(tiles.indexOf('fn-open')<tiles.indexOf('quiz-open'));assert(tiles.indexOf('devices-open')>tiles.indexOf('tr-open'));
  // Focus font in all application themes, including smallest configured text.
  for(const theme of ['glass','night','light','dark']){
   await page.evaluate(t=>{const html=document.documentElement;html.classList.toggle('glass',t==='glass');html.classList.toggle('night',t==='night');html.dataset.theme=t==='light'?'light':'dark';html.style.setProperty('--txt','12px');html.style.fontSize='12px';},theme);
   const fs=await page.locator('#qs-input').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));assert(fs>=16,theme+' font '+fs);
  }
- await page.locator('#devices-open').click();await page.locator('#devices-root [data-open]').first().waitFor({state:'visible',timeout:30000});
- assert.equal(await page.locator('#devices-root [data-open]').count(),71);
+ await page.locator('#devices-open').click();await page.locator('#devices-root #catalog-view [data-open]').first().waitFor({state:'visible',timeout:30000});
+ assert.equal(await page.locator('#devices-root #catalog-view [data-open]').count(),89);
+ const nav=page.locator('#devices-root .device-tabs');
+ for(const theme of ['light','dark','night','glass']){
+  await page.evaluate(t=>{const h=document.documentElement;h.classList.toggle('glass',t==='glass');h.classList.toggle('night',t==='night');h.dataset.theme=t==='light'?'light':'dark';},theme);
+  for(const y of [300,180,0]){
+   await page.locator('#devices').evaluate((d,y)=>d.scrollTop=y,y);await page.waitForTimeout(300);
+   const geom=await nav.evaluate(n=>{const d=n.closest('dialog'),h=d.querySelector('.qz-top'),r=n.getBoundingClientRect();return {top:r.top,header:h.getBoundingClientRect().bottom,hidden:d.classList.contains('hdr-hide'),color:getComputedStyle(n).backgroundColor,position:getComputedStyle(n).position}});
+   assert(geom.position==='sticky');assert(geom.hidden||geom.top>=geom.header-3,JSON.stringify(geom));
+   if(theme==='glass')assert.equal(geom.color,'rgb(16, 48, 45)');
+  }
+ }
+ await nav.locator('[data-view="sources"]').click();await nav.locator('[data-view="roadmap"]').click();
+ await page.goBack();await page.locator('#sources-view').waitFor({state:'visible'});
+ await page.goBack();await page.locator('#catalog-view').waitFor({state:'visible'});
  await page.locator('#devices-root #query').fill('غازات الدم');await page.locator('[data-open="dev-v8-blood-gas"]').click();
  assert.match(await page.locator('#devices-root #detail-view h1').innerText(),/غازات الدم/);
  await page.locator('#devices-root [data-topic="quiz"]').click();
@@ -35,6 +55,6 @@ const assert=require('node:assert/strict');
  assert(await page.locator('#devices-root #topic-req').isVisible());
  await page.screenshot({path:'/tmp/sanad-mobile.jpg',fullPage:false});
  assert.deepEqual(errors,[]);
- console.log('PASS mobile viewport: article → HIV section → section list → home; ≥16px in four themes; encyclopedia 71 cards, answer colors, PDF, history');
+ console.log('PASS mobile viewport: article → HIV section → section list → home; ≥16px in four themes; encyclopedia 89 cards, answer colors, PDF, history');
  await b.close();
 })().catch(e=>{console.error(e);process.exit(1)})
