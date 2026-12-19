@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
  await context.addInitScript(()=>{
   localStorage.setItem('sanad-glass-def','1');localStorage.setItem('sanad-theme','glass');
   localStorage.setItem('sanad-tour','1');localStorage.setItem('sanad-disc-seen','1');
-  localStorage.setItem('sanad-seen-ver',JSON.stringify('1.10.48'));
+  localStorage.setItem('sanad-seen-ver',JSON.stringify('1.10.49'));
  });
  const page=await context.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
