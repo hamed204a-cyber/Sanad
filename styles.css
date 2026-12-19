@@ -2577,17 +2577,18 @@ html.glass .home-tiles .tile { grid-template-columns: auto minmax(0, 1fr) !impor
   background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.025)) !important; border: 1px solid rgba(255,255,255,.11) !important;
   box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 24px -14px rgba(0,0,0,.7) !important; }
 html.glass .home-tiles .tile > .tile-ic { grid-column: 1 !important; grid-row: 1 / span 2 !important; align-self: center; width: 44px !important; height: 44px !important; border-radius: 13px !important;
-  background: color-mix(in srgb, var(--tc) 12%, rgba(10,30,28,.6)) !important; border: 1.5px solid var(--tile-neon, var(--tc)) !important;
-  box-shadow: 0 0 3px var(--tile-neon, var(--tc)), 0 0 13px color-mix(in srgb, var(--tile-neon, var(--tc)) 40%, transparent), inset 0 0 7px color-mix(in srgb, var(--tile-neon, var(--tc)) 22%, transparent) !important; }
-/* إطار الأيقونة فقط: درجات النيون من صورة المستخدم، دون تغيير الأيقونة أو البطاقة. */
-html.glass .home-tiles .tile-chk { --tile-neon: #75e4bd; }
-html.glass .home-tiles .tile-kit { --tile-neon: #f4cb64; }
-html.glass .home-tiles .tile-train { --tile-neon: #f49aaa; }
-html.glass .home-tiles .tile-exam { --tile-neon: #aca4f2; }
-html.glass .home-tiles .tile-quiz { --tile-neon: #b1e6ef; }
-html.glass .home-tiles .tile-chat { --tile-neon: #50dfd3; }
-html.glass .home-tiles .tile-fines { --tile-neon: #f7cc95; }
-html.glass .home-tiles .tile > .tile-ic .sv, html.glass .home-tiles .tile > .tile-ic svg { width: 22px; height: 22px; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tc) 80%, transparent)); }
+  background: color-mix(in srgb, var(--tc) 12%, rgba(10,30,28,.6)) !important; border: 1.5px solid color-mix(in srgb, var(--tile-neon, var(--tc)) 78%, transparent) !important;
+  box-shadow: 0 0 2px color-mix(in srgb, var(--tile-neon, var(--tc)) 40%, transparent), 0 0 11px color-mix(in srgb, var(--tile-neon, var(--tc)) 24%, transparent), inset 0 0 7px color-mix(in srgb, var(--tile-neon, var(--tc)) 13%, transparent) !important; }
+/* 1.10.49 — نيون ناعم مطابق لاتجاه الصورة المرجعية، ألوان تقريبية من الصورة فقط. */
+html.glass .home-tiles .tile-chk { --tile-neon: #69bea6; }
+html.glass .home-tiles .tile-kit { --tile-neon: #d9b65f; }
+html.glass .home-tiles .tile-train { --tile-neon: #e990a1; }
+html.glass .home-tiles .tile-exam { --tile-neon: #9d99dc; }
+html.glass .home-tiles .tile-quiz { --tile-neon: #a5d8da; }
+html.glass .home-tiles .tile-chat { --tile-neon: #54c6bd; }
+html.glass .home-tiles .tile-fines { --tile-neon: #e6bb87; }
+html.glass .home-tiles .tile > .tile-ic .sv, html.glass .home-tiles .tile > .tile-ic svg { width: 22px; height: 22px; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tile-neon, var(--tc)) 46%, transparent)); }
+html.glass .home-tiles .tile-fines > .tile-ic svg { color:#f4d7b1; }
 html.glass .home-tiles .tile > b { grid-column: 2 !important; grid-row: 1 !important; align-self: end; }
 html.glass .home-tiles .tile > small { grid-column: 2 !important; grid-row: 2 !important; align-self: start; color: #c7d6d4 !important; }
 html.glass .home-tiles .tile:active { border-color: color-mix(in srgb, var(--tc) 55%, transparent) !important; box-shadow: 0 0 16px color-mix(in srgb, var(--tc) 30%, transparent) !important; }
@@ -2990,3 +2991,19 @@ html[data-theme] .topbar .net:not(.off)::before { color:var(--positive-text); }
 /* iOS: 16px حد أدنى عند البحث، حتى مع الخط الصغير والثيم الزجاجي؛ لا نمنع تكبير المستخدم. */
 #qs-input, #qs-scope-find, .qs-hero input[type=search], html.glass .qs-in #qs-input { font-size: max(16px, 1rem) !important; }
 #qs-input::placeholder { font-size: inherit; }
+
+/* إضاءة حواف الرئيسية الزجاجية فقط، دون تغيير أشكالها أو مواضعها أو مقاساتها. */
+html.glass .home-tiles .tile::after {
+  background:linear-gradient(90deg,transparent,rgba(77,191,177,.52) 30%,rgba(151,239,221,.95) 50%,rgba(77,191,177,.52) 70%,transparent);
+  box-shadow:0 0 7px 0 rgba(90,220,201,.32);
+  opacity:.66;
+}
+html.glass:has(#view-search.active) .topbar .net:not(.off) {
+  border-color:rgba(102,216,192,.38);
+  box-shadow:0 0 10px rgba(70,192,158,.16),inset 0 0 5px rgba(70,192,158,.09);
+}
+html.glass .tabs button[data-view="search"].active .ico {
+  border-color:rgba(94,234,212,.24);
+  box-shadow:0 0 10px rgba(45,212,191,.24),inset 0 0 6px rgba(45,212,191,.10);
+  filter:drop-shadow(0 0 3px rgba(94,234,212,.45));
+}
