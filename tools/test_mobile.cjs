@@ -26,7 +26,7 @@ const assert=require('node:assert/strict');
   const fs=await page.locator('#qs-input').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));assert(fs>=16,theme+' font '+fs);
  }
  await page.locator('#devices-open').click();await page.locator('#devices-root #catalog-view [data-open]').first().waitFor({state:'visible',timeout:30000});
- assert.equal(await page.locator('#devices-root #catalog-view [data-open]').count(),89);
+ assert.equal(await page.locator('#devices-root #catalog-view [data-open]').count(),98);
  const nav=page.locator('#devices-root .device-tabs');
  for(const theme of ['light','dark','night','glass']){
   await page.evaluate(t=>{const h=document.documentElement;h.classList.toggle('glass',t==='glass');h.classList.toggle('night',t==='night');h.dataset.theme=t==='light'?'light':'dark';},theme);
@@ -55,6 +55,6 @@ const assert=require('node:assert/strict');
  assert(await page.locator('#devices-root #topic-req').isVisible());
  await page.screenshot({path:'/tmp/sanad-mobile.jpg',fullPage:false});
  assert.deepEqual(errors,[]);
- console.log('PASS mobile viewport: article → HIV section → section list → home; ≥16px in four themes; encyclopedia 89 cards, answer colors, PDF, history');
+ console.log('PASS mobile viewport: article → HIV section → section list → home; ≥16px in four themes; encyclopedia 98 cards, answer colors, PDF, history');
  await b.close();
 })().catch(e=>{console.error(e);process.exit(1)})

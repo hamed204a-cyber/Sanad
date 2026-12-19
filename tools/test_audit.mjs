@@ -192,7 +192,7 @@ test("Device navigation isolated from app tabs; persistent home tile swap",()=>{
 test("Devices: all card IDs, defined image keys, declared source, quiz answers, official page and local original",()=>{
  const raw=readFileSync("js/devices-data.js","utf8"),p=JSON.parse(raw.slice("export default ".length).trim().replace(/;$/,""));
  const {cards,sources,categories}=p.data;
- assert.equal(cards.length,89);assert.equal(new Set(cards.map(c=>c.id)).size,89);
+ assert.equal(cards.length,98);assert.equal(new Set(cards.map(c=>c.id)).size,98);
  const ref=k=>assert(sources[k],k); const img=k=>assert(p.images[k.split(":")[0]],k);
  for(const c of cards){assert(categories[c.cat]);img(c.img);c.ds.forEach(ref);c.numbers.forEach(x=>ref(x[2]));[...c.req,...c.eyes,...c.uses].forEach(x=>ref(x[1]));c.components.forEach(x=>ref(x[2]));(c.parts||[]).forEach(x=>{ref(x.src);assert(x.x>=0&&x.x<=100&&x.y>=0&&x.y<=100)});(c.variants||[]).forEach(x=>ref(x[2]));ref(c.comparison.src);c.comparison.imgs.forEach(img);ref(c.quiz.src);assert(Number.isInteger(c.quiz.answer)&&c.quiz.answer>=0&&c.quiz.answer<c.quiz.options.length);assert(c.scope);}
  for(const s of Object.values(sources)){assert(s.authority&&s.meta&&s.loc&&s.kind);assert(/^https:\/\//.test(s.url));assert(s.page>=1);if(s.local)assert(readFileSync(s.local).subarray(0,5).equals(Buffer.from("%PDF-")));}
