@@ -13,63 +13,90 @@ import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, 
 
 import { validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
 
-const APP_VERSION = "1.10.44";
-// زر الرجوع في الجوال يغلق النافذة المفتوحة (لا يخرج من التطبيق): كل نافذة تفتح تضيف خطوة في سجل التصفح
-const DLG = { open: [], depth: 0, ignore: 0, ok: true, inner: new Map() };
-// خطوة مستقلة لكل صفحة داخل نافذة، وليس فقط لكل نافذة.
+const APP_VERSION = "1.10.48";
+// سجل واحد للصفحات والنوافذ والصفحات الداخلية. كل إيماءة تعود خطوة واحدة فقط.
+const DLG = { open: [], depth: 0, ok: true, inner: new Map() };
+const VW = { current: "search", trail: [] };
+const NAV = { level: 0, pending: false, scheduled: false };
+try { history.replaceState({ ...(history.state || {}), sanadNav: 0 }, ""); } catch { DLG.ok = false; }
 function dlgSteps(d) { return DLG.inner.get(d) || []; }
 function dlgInner(d, undo, tag = "") {
   if (!d.open || !DLG.open.includes(d)) return;
   const steps = dlgSteps(d); steps.push({undo, tag}); DLG.inner.set(d, steps); dlgSync();
 }
 function dlgInnerBack(d) {
-  if (!dlgSteps(d).length) { d.close(); return; }
-  if (DLG.ok) history.back();
-  else { dlgSteps(d).pop().undo(); }
+  if (DLG.open.at(-1) !== d) return;
+  navBackStep(); // الزر الداخلي يعمل حتى إذا تعذر سجل المتصفح
 }
 function dlgClearInner(d) { DLG.inner.delete(d); dlgSync(); }
-function dlgDesired(){return DLG.open.reduce((n,d)=>n+1+dlgSteps(d).length,0);}
-
-// خطوة في السجل لكل صفحة غير الرئيسية، ليعمل زر الرجوع وسحب الحافة كما في التطبيقات
-const VW = { pushed: false };
+function dlgDesired() { return DLG.open.reduce((n,d)=>n+1+dlgSteps(d).length,0); }
+function navDesired() { DLG.depth = dlgDesired(); return VW.trail.length + DLG.depth + (TA.pushed ? 1 : 0); }
 function viewStep(view) {
-  if (!DLG.ok) return;
-  const go = () => { try {
-    if (view === "search") { if (VW.pushed && !DLG.depth) { VW.pushed = false; DLG.ignore++; history.back(); } }
-    else if (!VW.pushed && !DLG.depth) { history.pushState({ sanadView: 1 }, ""); VW.pushed = true; }
-  } catch {} };
-  DLG.ignore ? setTimeout(go, 80) : go();
+  if (view === VW.current) return;
+  if (view === "search") VW.trail.length = 0; // زر الرئيسية الصريح يعيد إلى الجذر
+  else VW.trail.push({view: VW.current, y: window.scrollY || 0});
+  VW.current = view;
+  dlgSync();
+}
+function showAfterDialogs(view) {
+  if (!DLG.open.length) return show(view);
+  const suspended=DLG.open.map(d=>({d,steps:[...dlgSteps(d)],y:d.scrollTop}));
+  const previous={view:VW.current,y:window.scrollY||0,restore:()=>{
+    for(const {d,steps,y} of suspended){if(!d.isConnected)continue;d.showModal();if(steps.length)DLG.inner.set(d,steps);d.scrollTop=y;}
+    dlgSync();
+  }};
+  VW.trail.push(previous); VW.current=view;
+  for(const {d} of suspended.slice().reverse())d.close();
+  show(view,true); dlgSync();
 }
 function dlgSync() {
-  if (!DLG.ok) return;
+  if (!DLG.ok || NAV.pending) return;
+  const wanted = navDesired();
   try {
-    while (DLG.depth < dlgDesired()) { history.pushState({ sanadDlg: DLG.depth + 1 }, ""); DLG.depth++; }
-    if (DLG.depth > dlgDesired()) { const n = DLG.depth - dlgDesired(); DLG.depth = dlgDesired(); DLG.ignore++; history.go(-n); }
+    while (NAV.level < wanted) { history.pushState({ sanadNav: NAV.level + 1 }, ""); NAV.level++; }
+    // نؤجل تقليص السجل حتى نهاية الحدث: قد تُغلق نافذة وتفتح أخرى في الحدث نفسه.
+    if (NAV.level > wanted && !NAV.scheduled) {
+      NAV.scheduled = true;
+      queueMicrotask(() => { NAV.scheduled = false; if (NAV.pending || !DLG.ok) return;
+        const n = navDesired() - NAV.level;
+        if (n < 0) { NAV.pending = true; try { history.go(n); } catch { NAV.pending = false; DLG.ok = false; } }
+        else dlgSync();
+      });
+    }
   } catch { DLG.ok = false; }
 }
+function unregisterDialog(d) {
+  const i = DLG.open.indexOf(d); if (i < 0) return;
+  DLG.open.splice(i, 1); DLG.inner.delete(d); dlgSync();
+}
+function navBackStep() {
+  const d = DLG.open.at(-1), inner = d && dlgSteps(d);
+  if (d) {
+    if (inner?.length) inner.pop().undo();
+    else if (d.dispatchEvent(new Event("cancel", {cancelable:true})) && d.open) d.close();
+  } else if (TA.pushed) { TA.pushed = false; tilesArrange(false, true); }
+  else if (VW.trail.length) {
+    const prev = VW.trail.pop(); VW.current = prev.view; show(prev.view,true);
+    window.scrollTo({top:prev.y}); prev.restore?.();
+  }
+  dlgSync();
+}
 {
-  const sm = HTMLDialogElement.prototype.showModal;
+  const sm = HTMLDialogElement.prototype.showModal, cl = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.showModal = function () {
     sm.call(this);
     if (DLG.open.includes(this)) return;
     DLG.open.push(this);
-    if (!this.__dlgL) { this.__dlgL = 1; this.addEventListener("close", () => { if (this.__pop) { this.__pop = 0; return; } const i = DLG.open.indexOf(this); if (i < 0) return; DLG.open.splice(i, 1); DLG.inner.delete(this); dlgSync(); }); }
+    if (!this.__dlgL) { this.__dlgL = 1; this.addEventListener("close", () => { if (!this.open) unregisterDialog(this); }); }
     dlgSync();
   };
+  HTMLDialogElement.prototype.close = function (...args) { const r = cl.apply(this,args); if (!this.open) unregisterDialog(this); return r; };
   addEventListener("popstate", (event) => {
-    if (DLG.ignore) { DLG.ignore--; return; }
-    // الرجوع في وضع ترتيب الأيقونات يُنهيه ويحفظ الترتيب
-    if (TA.pushed) { TA.pushed = false; tilesArrange(false, true); return; }
-    // لا نافذة مفتوحة: الرجوع من أي صفحة يعيد للرئيسية، ومن الرئيسية يخرج كالمعتاد
-    if (!DLG.depth) { if (VW.pushed) { VW.pushed = false; show("search", true); } return; }
-    // قد يتجاوز المتصفح أكثر من مدخل عند إيماءة النظام؛ نعيد بناء الحاجز مع الرجوع خطوة واحدة داخل الواجهة.
-    DLG.depth = Math.max(0, Math.min(DLG.depth - 1, Number(event.state?.sanadDlg) || 0));
-    const d = DLG.open[DLG.open.length - 1];
-    const inner = d && dlgSteps(d);
-    if (inner?.length) { inner.pop().undo(); dlgSync(); return; }
-    // نافذة تمنع الإغلاق (مثل الاختبار أثناء الوقت) تبقى، وتُعاد خطوتها في السجل
-    if (d && d.dispatchEvent(new Event("cancel", { cancelable: true }))) { DLG.open.pop(); DLG.inner.delete(d); d.__pop = 1; d.close(); }
-    dlgSync();
+    const previous = NAV.level;
+    NAV.level = Math.max(0, Number(event.state?.sanadNav) || 0);
+    if (NAV.pending) { NAV.pending = false; dlgSync(); return; }
+    if (NAV.level < previous && navDesired()) navBackStep();
+    else dlgSync(); // لا نفتح صفحات منتهية عند زر التقدم
   });
 }
 // أيقونة المشاركة المتعارف عليها (ثلاث نقاط موصولة)
@@ -167,7 +194,7 @@ function shortTitle(t, n = 28) { return t && t.length > n ? t.slice(0, n - 1) + 
 function show(view, fromPop) {
   if (!fromPop) viewStep(view);
   // بطاقات الإعدادات المنسدلة ترجع مطوية عند مغادرة الإعدادات
-  if (view !== "settings") document.querySelectorAll("#view-settings .st-open").forEach((c) => { c.classList.remove("st-open"); c.querySelector(":scope > .st-h")?.setAttribute("aria-expanded", "false"); });
+  if (view !== "settings") setSettingsOpen(null);
   document.querySelectorAll(".tabs button").forEach((b) => { const on = b.dataset.view === view; b.classList.toggle("active", on); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", on); });
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + view));
   const foot = document.querySelector(".app-foot"); if (foot) foot.hidden = !(view === "search" || view === "settings");
@@ -186,13 +213,25 @@ document.addEventListener("click", (e) => { if (e.target.closest("[data-home]"))
 // مفاتيح «خطاباتي» في الإعدادات (تعمل قبل فتح «خطاباتي» أول مرة)
 [["#ltr-show-title", "sanad-ltr-title"], ["#ltr-auto", "sanad-ltr-auto"]].forEach(([id, k]) => { const c = $(id); if (!c) return; c.checked = localStorage.getItem(k) === "1"; c.addEventListener("change", () => localStorage.setItem(k, c.checked ? "1" : "0")); });
 const ST_ICO = [["المظهر", "palette"], ["خطاباتي", "mail"], ["أيقونات", "grid"], ["أدوات", "settings"], ["شارك", "share"], ["قفل", "lock"], ["الصياغة", "sparkles"], ["بيانات المفتش", "user"], ["نموذج المذكرة", "image"], ["خط التطبيق", "pen"], ["بدون إنترنت", "wifi"], ["النسخ الاحتياطي", "archive"], ["تثبيت", "download"], ["عن سند", "info"], ["راسلنا", "chat"]];
+// قسم إعدادات واحد فقط يبقى مفتوحاً. الانتقال أو الضغط على المفتوح يطوي الكل.
+function setSettingsOpen(target) {
+  document.querySelectorAll("#view-settings > .card.st-fold").forEach(c=>{
+    const open=c===target;
+    c.classList.toggle("st-open",open);
+    c.querySelector(":scope > .st-h")?.setAttribute("aria-expanded",String(open));
+  });
+}
 // بطاقات الإعدادات: أيقونة صغيرة قبل العنوان، وعنوان البطاقة يفتح محتواها منسدلاً، وترجع مطوية عند الخروج من الإعدادات
 document.querySelectorAll("#view-settings > .card").forEach((c) => {
   const h = c.querySelector(":scope > h3"); if (!h) return;
   const ic = ST_ICO.find(([k]) => h.textContent.includes(k))?.[1] || "settings";
   h.innerHTML = `<span class="st-ic">${ico(ic)}</span><span class="st-t">${h.innerHTML}</span>`; h.dataset.ico = "1";
   c.classList.add("st-fold"); h.classList.add("st-h"); h.tabIndex = 0; h.setAttribute("role", "button"); h.setAttribute("aria-expanded", "false");
-  const tg = () => h.setAttribute("aria-expanded", String(c.classList.toggle("st-open")));
+  const tg = () => {
+    const open=!c.classList.contains("st-open");
+    setSettingsOpen(open?c:null);
+    if(open)requestAnimationFrame(()=>{if(c.classList.contains("st-open"))h.scrollIntoView({block:"nearest",behavior:"instant"});});
+  };
   h.addEventListener("click", tg);
   h.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tg(); } });
 });
@@ -223,6 +262,17 @@ function roundTilePrefs() {
 }
 function tilesOrder() {
   roundTilePrefs();
+  // مرة واحدة فقط: تبادل المكانين حتى للترتيب المحفوظ، دون تغيير الإخفاء أو باقي الأيقونات.
+  try {
+    if (!localStorage.getItem("sanad-fine-device-swap-v1")) {
+      const saved=JSON.parse(localStorage.getItem(TILE_KEY)||"[]");
+      if(Array.isArray(saved)&&saved.length) {
+        const order=[...new Set([...saved,...TILE_DEF.filter(id=>!saved.includes(id))])];
+        localStorage.setItem(TILE_KEY,JSON.stringify(order.map(id=>id==="devices-open"?"fn-open":id==="fn-open"?"devices-open":id)));
+      }
+      localStorage.setItem("sanad-fine-device-swap-v1","1");
+    }
+  } catch {}
   const box = document.querySelector(".home-tiles"); let ids = [];
   try { ids = JSON.parse(localStorage.getItem(TILE_KEY) || "[]"); } catch {}
   ids.forEach((id) => { const t = document.getElementById(id); if (t && t.parentElement === box) box.appendChild(t); });
@@ -235,8 +285,8 @@ const TA = { on: false, pick: null, pushed: false };
 function tilesArrange(on, fromBack) {
   if (TA.on && !on) toast("تم حفظ ترتيب الأيقونات");
   // خطوة في السجل: سحب الرجوع في الجوال يُنهي الترتيب بدل الخروج من الصفحة
-  if (on && !TA.on && !TA.pushed) { try { history.pushState({ sanadArr: 1 }, ""); TA.pushed = true; } catch {} }
-  if (!on && TA.pushed && !fromBack) { TA.pushed = false; DLG.ignore++; try { history.back(); } catch { DLG.ignore--; } }
+  if (on && !TA.on) { TA.pushed = true; dlgSync(); }
+  if (!on && TA.pushed) { TA.pushed = false; dlgSync(); }
   TA.on = on; TA.pick?.classList.remove("ta-pick"); TA.pick = null;
   const box = document.querySelector(".home-tiles"); box.classList.toggle("arranging", on);
   const bar = document.querySelector(".tile-arr-bar");
@@ -2498,7 +2548,7 @@ function openSheet(a, terms, hint, ctx0, want, exact) {
   const plain = () => `${articleLabel(a)}، ${d?.title || ""}\n${a.text.trim()}${pen ? `\n\nالعقوبة (${pen.v.src}): ${pen.lbl}: ${pen.amt}${pen.notes.length ? "\n- " + pen.notes.join("\n- ") : ""}` : ""}\n\n— عبر تطبيق سَنَد`;
   $("#sheet-copy").onclick = () => copyText(plain());
   $("#sheet-orig").hidden = !origUrl(a); $("#sheet-orig").onclick = () => openOrig(a, exact || hint);
-  $("#sheet-memo").onclick = () => { $("#sheet-dialog").close(); $("#art-dialog").close(); toTayyeef(a, ctx); };
+  $("#sheet-memo").onclick = () => toTayyeef(a, ctx);
   $("#sheet-img").onclick = async () => {
     const b = $("#sheet-img"); b.disabled = true; b.textContent = "جاري التجهيز…";
     try {
@@ -2523,7 +2573,7 @@ async function toTayyeef(a, q, hint) {
     if (r === null) return;
     mode = r ? "replace" : "add";
   }
-  show("tayyeef");
+  showAfterDialogs("tayyeef");
   // عند الإضافة تبقى المواد المحددة سابقاً محددة بعد إعادة البحث بالواقعة المجمّعة
   const keep = mode === "add" ? state.results.filter((x) => x.on) : [];
   if (mode === "set" || mode === "replace") $("#facts").value = nq;
@@ -3079,14 +3129,20 @@ function drawTour() {
   $("#tour-next").textContent = last ? "ابدأ" : "التالي";
   $("#tour-prev").hidden = tourI === 0; $("#tour-skip").hidden = last;
 }
-function openTour() { tourI = 0; drawTour(); if (!$("#tour").open) $("#tour").showModal(); $("#tour-next").focus(); }
-function stepTour(d) { const n = tourI + d; if (n >= TOUR.length) return $("#tour").close(); if (n >= 0) { tourI = n; drawTour(); } }
+function openTour() { dlgClearInner($("#tour")); tourI = 0; drawTour(); if (!$("#tour").open) $("#tour").showModal(); $("#tour-next").focus(); }
+function stepTour(d) {
+  const n=tourI+d, dlg=$("#tour");
+  if(n>=TOUR.length)return dlg.close();
+  if(n<0)return;
+  if(d<0)return dlgInnerBack(dlg);
+  const old=tourI;dlgInner(dlg,()=>{tourI=old;drawTour();},"tour-slide");tourI=n;drawTour();
+}
 $("#tour-next").addEventListener("click", () => stepTour(1));
 $("#tour-prev").addEventListener("click", () => stepTour(-1));
 $("#tour-skip").addEventListener("click", () => $("#tour").close());
 $("#tour").addEventListener("close", () => LS.set("sanad-tour", 1));
 (() => { let x0 = null; const t = $("#tour");
-  t.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  t.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; if(x0<24||x0>innerWidth-24)x0=null; }, { passive: true });
   t.addEventListener("touchend", (e) => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 45) stepTour(dx > 0 ? 1 : -1); });
 })();
 document.addEventListener("click", (e) => { if (e.target.closest(".tour-open")) openTour(); });
@@ -3443,6 +3499,7 @@ function qzPool(lv, st = qzStore()) {
   return lv === "1" ? ok.filter((x) => (x.lv || 1) === 1) : lv === "2" ? ok.filter((x) => x.lv === 2) : lv === "miss" ? ok.filter((x) => st.miss[x.q]) : ok;
 }
 function quizStart() {
+  dlgClearInner($("#quiz"));
   if (qzPool("all").length < 4) return toast("المكتبة لم تُحمَّل بعد");
   const st = qzStore(), nMiss = qzPool("miss", st).length;
   if (st.lv === "miss" && !nMiss) st.lv = "all";
@@ -3475,6 +3532,7 @@ function qzAvail() {
 function quizBegin() {
   const st = qzStore(), pool = qzPool(st.lv, st);
   if (!pool.length) return toast("لا توجد أسئلة في هذا المستوى");
+  if (!dlgSteps($("#quiz")).length) dlgInner($("#quiz"), quizStart, "quiz-setup");
   QZ.list = shuffle(pool).slice(0, +st.n || pool.length); QZ.i = 0; QZ.score = 0; QZ.lv = st.lv; quizDraw();
 }
 // الفقرة أو البند الأقرب إلى السؤال داخل المادة (مثل 2/12، أو البند 2 من «أ- يحظر على الصيدلي:») بدل أول المادة دائماً.
@@ -3712,6 +3770,9 @@ $("#devices-close").addEventListener("click",()=>$("#devices").close());
 $("#devices-open").addEventListener("click",async()=>{
   const dlg=$("#devices"),root=$("#devices-root");
   if(!dlg.open)dlg.showModal();
+  const h=dlg.querySelector(".qz-top"),measure=()=>dlg.style.setProperty("--qzh",h.offsetHeight+"px");
+  measure();
+  if(!dlg.__devicesResize&&typeof ResizeObserver!=="undefined"){dlg.__devicesResize=new ResizeObserver(measure);dlg.__devicesResize.observe(h);}
   if(!DEVICES){
     root.textContent="جارٍ تحميل الموسوعة…";
     try{
@@ -3769,7 +3830,7 @@ $("#chk-close").addEventListener("click", () => $("#chk").close());
 // الرجوع لكل الأقسام: زر ثابت في الشريط العلوي، وزر الرجوع في الجوال (أو Esc) داخل القسم يعود للأقسام بدل إغلاق الدليل
 function chkUp() { const sec = CK.sec; CK.sec = null; ckSave(); chkDraw();
   const b = sec && $(`#chk-body [data-sec="${sec}"]`); if (b) b.scrollIntoView({ block: "center" }); }
-$("#chk-up").addEventListener("click", () => { const dlg=$("#chk"); if(dlgSteps(dlg).at(-1)?.tag==="round-sec") dlgInnerBack(dlg); else { chkUp(); dlgClearInner(dlg); } });
+$("#chk-up").addEventListener("click", () => { const dlg=$("#chk"); if(dlgSteps(dlg).at(-1)?.tag==="round-sec") dlgInnerBack(dlg); else chkUp(); });
 $("#chk").addEventListener("cancel", (e) => { if (ROUND.tab === "requirements" && CK.sec) { e.preventDefault(); chkUp(); } });
 $("#chk-body").addEventListener("input", (e) => { if (e.target.id === "chk-q") { CK.q = e.target.value; ckSave(); chkRes(); } else if (e.target.id === "chk-sq") chkSecFilter(e.target.value); });
 $("#chk-body").addEventListener("click", (e) => {
@@ -3988,6 +4049,19 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.48": [
+    ["✓", "تنسيق الإعدادات", "بطاقات الإعدادات أقصر ومتقاربة، وخيارات المظهر وحجم الخط في صف واحد لكل مجموعة، وخانات التوقيت أصغر. فتح قسم جديد يطوي القسم السابق تلقائياً."],
+  ],
+  "1.10.47": [
+    ["✓", "إطار الأيقونات الزجاجية", "إطار نيون بالألوان المرجعية فقط، دون تغيير ترتيب الأيقونات أو تصميم البطاقات."],
+  ],
+  "1.10.46": [
+    ["✓", "الرجوع خطوة بخطوة", "إصلاح سجل التنقل بين الصفحات والنوافذ والتدريب والاختبار والموسوعة."],
+    ["✓", "ترتيب الرئيسية والموسوعة", "تبادل مكان حاسبة الغرامات وموسوعة الأجهزة، وإصلاح شريط تبويبات الموسوعة وألوانه."],
+  ],
+  "1.10.45": [
+    ["✓", "توسعة موسوعة الأجهزة الصحية", "إضافة 18 بطاقة موثقة و89 بطاقة إجمالاً، وتوسعة الأسانيد في 13 بطاقة سابقة، وتمييز الاختيارية والنطاق بمراجع أصلية."],
+  ],
   "1.10.44": [
     ["✓", "موسوعة الأجهزة الصحية", "دمج 71 بطاقة تعليمية مصوّرة ومصادرها، مع توضيح نطاق كل سند والمعلّقات."],
     ["✓", "الرجوع داخل دليل الجولة", "الرجوع خطوة إلى القسم أو التبويب السابق بدل الخروج للرئيسية."],
@@ -4553,7 +4627,7 @@ function discMaybe() {
   if (document.documentElement.classList.contains("locked")) { discWait = true; return; }
   discWait = false; $("#disc").showModal(); $("#disc-go").focus();
 }
-function openAbout() { show("settings"); const c = $("#about"); c.classList.add("st-open"); c.querySelector(":scope > .st-h").setAttribute("aria-expanded", "true"); setTimeout(() => c.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
+function openAbout() { show("settings"); const c = $("#about"); setSettingsOpen(c); setTimeout(() => c.querySelector(":scope > .st-h")?.scrollIntoView({ block: "start", behavior: "smooth" }), 80); }
 $("#disc-go").addEventListener("click", () => $("#disc").close());
 $("#disc-about").addEventListener("click", () => { discNav = true; $("#disc").close(); openAbout(); });
 $("#home-about").addEventListener("click", openAbout);
@@ -4842,6 +4916,7 @@ function trFilter() {
 }
 $("#tr-body").addEventListener("input", (e) => { if (e.target.id === "tr-q") trFilter(); });
 function trHome() {
+  dlgClearInner($("#train"));
   TR.sc = null; $("#tr-title").textContent = "🎯 التدريب والمحاكاة"; $("#tr-score").textContent = "";
   const best = LS.get("sanad-train-best", {});
   $("#tr-body").innerHTML = `<div class="tr-sq"><input type="search" id="tr-q" class="lib-q" placeholder="ابحث عن مكان أو مخالفة…" autocomplete="off" aria-label="البحث في أماكن التدريب"></div><p class="hint small" id="tr-qn" hidden></p>
@@ -4859,6 +4934,7 @@ function trPickScene(g) {
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 function trStart(id) {
+  dlgClearInner($("#train")); dlgInner($("#train"), trHome, "train-list");
   TR.sc = SCENES.find((s) => s.id === id); TR.st = {}; TR.cur = null; TR.score = 0; TR.t0 = Date.now(); TR.verdict = undefined; TR.vDone = false;
   TR.sc.spots.forEach((p, i) => { if (p.bad && !trArt(p)) TR.st[i] = "skip"; });
   const seen = LS.get("sanad-train-seen", {}); seen[id] = 1; LS.set("sanad-train-seen", seen);
@@ -4903,6 +4979,7 @@ function trPrevSpot() {
 }
 const trPrevBtn = () => trPrevSpot() >= 0 ? `<div class="tr-prevrow"><button type="button" class="tr-prev" id="tr-prev">▶ السابق</button></div>` : "";
 function trOpenSpot(i) {
+  if (dlgSteps($("#train")).at(-1)?.tag !== "train-spot") dlgInner($("#train"),()=>{TR.cur=null;trDraw();},"train-spot");
   const p = TR.sc.spots[i]; TR.cur = i; trDraw();
   const s = TR.st[i];
   if (s) return trResult(i);
@@ -5018,7 +5095,7 @@ $("#tr-body").addEventListener("click", (e) => {
   const op = t.closest(".tr-opts [data-o]"); if (op) return trPickArt(+op.dataset.o);
   const sr = t.closest(".tr-src"); if (sr) { const r = TR_SRC[sr.dataset.s], a = trSrcArt(r); return a && openArticle(a, null, [], r.f || r.pol?.[0], false, !!r.f); }
   const ar = t.closest(".tr-art"); if (ar) { const p = TR.sc.spots[+ar.dataset.i], a = trArt(p); return a && openArticle(a, null, [], p.f, p.see || false, true); }
-  if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
+  if (t.closest("#tr-next")) { const spots = TR.sc.spots, nx = spots.findIndex((_, j) => !TR.st[j]), last=TR.cur; if(nx<0&&last!=null)dlgInner($("#train"),()=>trOpenSpot(last),"train-summary"); TR.cur = null; if (nx >= 0) { trOpenSpot(nx); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return trDraw(); }
   if (t.closest("#tr-prev")) { const pv = trPrevSpot(); if (pv >= 0) { TR.cur = null; trOpenSpot(pv); return document.querySelector(".tr-scene")?.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
   if (t.closest("#tr-again")) return trStart(TR.sc.id);
   if (t.closest("#tr-other")) return trStart(trPickScene(trGroup(TR.sc.id)));
@@ -5111,7 +5188,7 @@ $("#cam-res").addEventListener("click", (e) => {
   const a = e.target.closest(".cam-art"); if (a) return openArticle(qzArt(a.dataset.k));
   if (e.target.closest("#cam-go")) {
     const no = $("#cam-no").value.trim(), fact = CAM_FACT[CAM.kind] + ` (تاريخ الانتهاء ${$("#cam-date").value.trim()}${no ? "، رقم الترخيص " + no : ""})`;
-    $("#cam").close(); show("tayyeef"); $("#facts").value = fact; runSearch(fact); showClassification(fact);
+    showAfterDialogs("tayyeef"); $("#facts").value = fact; runSearch(fact); showClassification(fact);
     $("#results-wrap").hidden = false; selectOnly(CAM_ARTS[CAM.kind]); $("#results-wrap").scrollIntoView({ behavior: "smooth", block: "start" });
     toast("أُضيفت الواقعة ومواد الترخيص إلى التكييف");
   }
@@ -5130,7 +5207,7 @@ $("#kit-body").addEventListener("click", (e) => {
   const it = KIT[+g.dataset.s].items[+g.dataset.i];
   const fac = $("#ty-fac").value.trim();
   $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
-  $("#kit").close(); show("tayyeef"); $("#btn-search").click();
+  showAfterDialogs("tayyeef"); $("#btn-search").click();
   selectOnly(it.ks, it.h); toast("✅ حدّدت لك مواد الحالة، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
 });
 
@@ -5206,7 +5283,7 @@ function chDo(k, o = CH.last) {
   if (k === "full") return openArticle(o.a, null, tokenize(CH.q).filter((t) => t.length >= 3), o.clause?.text || CH.q, CH.q);
   if (k === "sheet") return openSheet(o.a, [], o.clause?.text, CH.q);
   if (k === "orig") return openOrig(o.a, o.clause?.text);
-  if (k === "tay") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
+  if (k === "tay") { return toTayyeef(o.a, chFacts(), o.f); }
   if (k === "penalty") {
     const pen = sheetPenalty(o.a, `${CH.ctx || ""} ${CH.q}`);
     if (!pen && o.a.docId.startsWith("annex")) {
@@ -5220,13 +5297,13 @@ function chDo(k, o = CH.last) {
     if (CH.idx + 1 >= CH.list.length) return chAdd("bot", "هذه أقرب المواد التي وجدتها 🤔 صِف الواقعة بتفصيل أكثر وأبحث لك من جديد.");
     CH.idx++; return chArticle(CH.list[CH.idx], "وهذه مادة أخرى ذات صلة:");
   }
-  if (k === "tayyeef") { $("#chat").close(); return toTayyeef(o.a, chFacts(), o.f); }
+  if (k === "tayyeef") { return toTayyeef(o.a, chFacts(), o.f); }
 }
 const CH_OPEN = {
-  fines: () => show("fines"), contact: () => { show("settings"); setTimeout(() => $("#contact").scrollIntoView({ block: "center", behavior: "smooth" }), 50); }, quiz: () => quizStart(), chk: () => chkOpen(), kit: () => kitOpen(),
+  fines: () => showAfterDialogs("fines"), contact: () => { showAfterDialogs("settings"); setSettingsOpen($("#contact")); setTimeout(() => $("#contact .st-h")?.scrollIntoView({ block: "start", behavior: "smooth" }), 50); }, quiz: () => quizStart(), chk: () => chkOpen(), kit: () => kitOpen(),
   cam: () => { $("#cam").showModal(); camRender(); }, train: () => { trHome(); $("#train").showModal(); },
-  library: () => show("library"), tayyeef: () => show("tayyeef"),
-  ask: () => askOpen(), exam: () => exOpen(), history: () => show("history"), settings: () => show("settings"),
+  library: () => showAfterDialogs("library"), tayyeef: () => showAfterDialogs("tayyeef"),
+  ask: () => askOpen(), exam: () => exOpen(), history: () => showAfterDialogs("history"), settings: () => showAfterDialogs("settings"),
 };
 function chSearch(text, intro) {
   const { q, top } = qsCompute(text, null, 4);
@@ -5261,8 +5338,8 @@ function chSend(raw, chip = false) {
   if (it0 && !articleRef(text)) { CH.q = text; CH.typed = text; return chMenu(it0, "فهمت قصدك:"); }
   let k = follow(text), tk = talk(text);
   if (tk?.act) k = null; else if (k) tk = null;
-  if (tk) { chAdd("bot", chText(tk.reply), tk.chips); if (tk.act) setTimeout(() => { $("#chat").close(); CH_OPEN[tk.act]?.(); }, 650); return; }
-  if (/^احسب الغرامه?$/.test(text.replace(/ة/g, "ه"))) { $("#chat").close(); return show("fines"); }
+  if (tk) { chAdd("bot", chText(tk.reply), tk.chips); if (tk.act) setTimeout(() => { if($("#chat").open) CH_OPEN[tk.act]?.(); }, 650); return; }
+  if (/^احسب الغرامه?$/.test(text.replace(/ة/g, "ه"))) { return showAfterDialogs("fines"); }
   if (k === "swap" && CH.q) {
     const fac = text.replace(/^(طيب |و)?(لو|اذا|إذا)( كانت| كان)? /, "").trim();
     return chSearch(CH.q.replace(/(مستوصف|مجمع طبي|مستشفى|صيدلية|عيادة|مختبر|مركز|منشأة|ممرضة|ممرض|طبيب|صيدلي)/, fac) + (/(مستوصف|مجمع|مستشفى|صيدلي|عيادة|مختبر|مركز|منشأة|ممرض|طبيب)/.test(CH.q) ? "" : " " + fac), `إن كانت ${fac}:`);
@@ -5374,12 +5451,12 @@ function chMenu(m, intro) {
     const it = KIT[+x]?.items[+y]; if (!it) return;
     const fac = $("#ty-fac").value.trim();
     $("#facts").value = (fac ? `المنشأة: «${fac}». ` : "") + it.f;
-    $("#chat").close(); show("tayyeef"); $("#btn-search").click();
+    showAfterDialogs("tayyeef"); $("#btn-search").click();
     selectOnly(it.ks, it.h); return toast("✅ حدّدت لك مواد الحالة، راجعها، وعدّل الواقعة إن احتجت، ثم أنشئ المذكرة", 4500);
   }
   if (k === "prep") return chAdd("bot", "ماذا تريد أن تجهّز؟", [{ t: "📋 دليل الجولة", m: "go:chk" }, { t: "🗣️ أسئلة الجولة", m: "go:ask" }, { t: "🧰 حقيبة المفتش", m: "go:kit" }, { t: "📷 تصوير الترخيص وقراءته", m: "go:cam" }, chBack("main")]);
   if (k === "learn") return chAdd("bot", "كيف تريد أن تتدرب؟", [{ t: "🎯 جولة تفتيش بالصور", m: "go:train" }, { t: "💡 اختبرني بسؤال وجواب", m: "go:quiz" }, { t: "🎓 اختبار الكفاءة المهنية", m: "go:exam" }, chBack("main")]);
-  if (k === "go") { setTimeout(() => { $("#chat").close(); CH_OPEN[x]?.(); }, 350); return; }
+  if (k === "go") { setTimeout(() => { if($("#chat").open) CH_OPEN[x]?.(); }, 350); return; }
   if (k === "type") { chAdd("bot", "تفضّل، اكتب الواقعة أو سؤالك في الأسفل 👇 وسأعرض لك المادة.", [CH_HOME]); return setTimeout(() => $("#ch-input").focus(), 50); }
 }
 $("#ch-log").addEventListener("click", (e) => {
@@ -5643,6 +5720,7 @@ function exOptions(it, bank) {
   return shuffle([it.k, ...picks]);
 }
 function exOpen() {
+  dlgClearInner($("#exam"));
   if (!state.articles.length) return toast("المكتبة لم تُحمَّل بعد");
   const st = exStore(), bank = exBank(), T = st.tries, last = T[T.length - 1];
   EX.n = Math.min(st.n, bank.length);
@@ -5690,6 +5768,7 @@ function exDraw() {
   exTick();
 }
 function exFinish() {
+  dlgInner($("#exam"), exOpen, "exam-setup");
   clearInterval(EX.timer); EX.timer = null;
   const n = EX.list.length, used = Math.min(Date.now(), EX.end) - EX.started;
   const res = EX.list.map((it, j) => ({ it, a: EX.ans[j], ok: EX.ans[j] === it.k }));
@@ -5712,7 +5791,9 @@ function exFinish() {
     <p class="hint small ex-priv">🔒 هذه النتيجة خاصة بك وتبقى على جهازك فقط، ولا تُرسل لأحد.</p></div>`;
   EX.html = $("#ex-body").innerHTML; $("#exam").scrollTop = 0;
 }
+function exShowResult() { $("#ex-title").textContent = "🎓 نتيجتك"; $("#ex-body").innerHTML = EX.html; $("#exam").scrollTop=0; }
 function exReview() {
+  dlgInner($("#exam"), exShowResult, "exam-result");
   const bad = EX.res.filter((r) => !r.ok);
   $("#ex-title").textContent = `🎓 مراجعة الأخطاء (${arNum(bad.length)})`;
   $("#ex-body").innerHTML = `<div class="ex-wrap">${bad.map(({ it, a }) => { const c = qzArt(it.k);
@@ -5727,7 +5808,9 @@ $("#ex-close").addEventListener("click", () => {
   if (EX.timer) return askConfirm("الخروج يُلغي هذه المحاولة. هل تريد الخروج؟").then((y) => { if (y) { clearInterval(EX.timer); EX.timer = null; $("#exam").close(); } });
   $("#exam").close();
 });
-$("#exam").addEventListener("cancel", (e) => { if (EX.timer) { e.preventDefault(); $("#ex-close").click(); } });
+$("#exam").addEventListener("cancel", (e) => {
+  if (EX.timer) { e.preventDefault(); askConfirm("الرجوع يُلغي هذه المحاولة. هل تريد الرجوع لإعدادات الاختبار؟").then(y=>{if(y){clearInterval(EX.timer);EX.timer=null;exOpen();}}); }
+});
 $("#exam").addEventListener("click", (e) => {
   const nb = e.target.closest(".ex-ns button");
   if (nb) { EX.n = +nb.dataset.n; const st = exStore(); st.n = EX.n; LS.set("sanad-exam", st);
@@ -5745,7 +5828,7 @@ $("#exam").addEventListener("click", (e) => {
     return askConfirm(un || fl ? `${un ? `لم تُجب عن ${nW(un, ["سؤال واحد", "سؤالين", "أسئلة", "سؤالاً", "سؤال"], arNum)}. ` : ""}${fl ? `ولديك ${nW(fl, ["سؤال واحد معلَّم", "سؤالان معلَّمان", "أسئلة معلَّمة", "سؤالاً معلَّماً", "سؤال معلَّم"], arNum)}. ` : ""}هل تريد التسليم؟` : "تسليم الاختبار وعرض النتيجة؟").then((y) => y && exFinish());
   }
   if (e.target.id === "ex-review") return exReview();
-  if (e.target.id === "ex-back") { $("#ex-title").textContent = "🎓 نتيجتك"; $("#ex-body").innerHTML = EX.html; return; }
+  if (e.target.id === "ex-back") return dlgInnerBack($("#exam"));
   const l = e.target.closest(".ex-rv .link-btn"); if (l) return openArticle(qzArt(l.dataset.k));
 });
 
@@ -5753,13 +5836,13 @@ $("#exam").addEventListener("click", (e) => {
    تطبيق iOS المثبت مستقلًا فقط: نملك إيماءة أفقية من الحافة ونمنع الافتراضي عند التقاطها. */
 if ((/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && navigator.standalone === true) {
   let sx=0, sy=0, ok=false, owned=false;
-  addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;ok=e.touches.length===1&&(sx<24||sx>innerWidth-24)&&(DLG.depth||VW.pushed);owned=false;},{passive:true});
+  addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;ok=e.touches.length===1&&(sx<24||sx>innerWidth-24)&&navDesired();owned=false;},{passive:true});
   addEventListener("touchmove",e=>{if(!ok)return;const t=e.touches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);
     if(dy>35&&dy>Math.abs(dx)){ok=false;return;}
     if(Math.abs(dx)>18&&Math.abs(dx)>dy*1.6&&((sx<24&&dx>0)||(sx>innerWidth-24&&dx<0))&&e.cancelable){e.preventDefault();owned=true;}
   },{passive:false});
   addEventListener("touchcancel",()=>{ok=false;owned=false;},{passive:true});
   addEventListener("touchend",e=>{if(!ok||!owned)return;ok=false;owned=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy);
-    if(Math.abs(dx)>70&&dy<50&&(DLG.depth||VW.pushed)){if(e.cancelable)e.preventDefault();history.back();}
+    if(Math.abs(dx)>70&&dy<50&&navDesired()){if(e.cancelable)e.preventDefault();history.back();}
   },{passive:false});
 }
