@@ -60,6 +60,19 @@ export const db = {
     });
   },
 
+  // حفظ عدة وثائق دفعة واحدة: [[doc, articles], ...]
+  saveDocuments(list) {
+    return tx(["docs", "articles"], "readwrite", async (t) => {
+      const as = t.objectStore("articles"), ds = t.objectStore("docs");
+      for (const [doc, articles] of list) {
+        const keys = await reqP(as.index("docId").getAllKeys(doc.id));
+        for (const k of keys) as.delete(k);
+        ds.put({ ...doc, count: articles.length });
+        articles.forEach((a, i) => as.put({ ...a, id: `${doc.id}#${i}`, docId: doc.id, seq: i }));
+      }
+    });
+  },
+
   deleteDocument(docId) {
     return tx(["docs", "articles"], "readwrite", async (t) => {
       const as = t.objectStore("articles");

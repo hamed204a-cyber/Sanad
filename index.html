@@ -323,8 +323,8 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
       <p class="hint small" id="lib-qn" hidden></p>
       <div id="docs"></div>
     </div>
-    <div class="card">
-      <h3>إضافة نظام أو لائحة</h3>
+    <details class="card hc-fold imp-fold">
+      <summary><h3>إضافة نظام أو لائحة</h3></summary>
       <p class="hint">أي نظام أو لائحة أو تعميم تضيفه هنا يُقرأ ويُرقّم بالمواد ويدخل في البحث والتكييف فوراً. الملفات المصوّرة تُقرأ ضوئياً داخل الجهاز.</p>
       <div class="grid2">
         <label>اسم النظام / اللائحة<input id="imp-title" placeholder="مثال: نظام مزاولة المهن الصحية"></label>
@@ -344,7 +344,7 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
         <ol id="imp-list" class="imp-list"></ol>
         <div class="row"><button id="imp-save" class="primary">حفظ في المكتبة</button><button id="imp-cancel">إلغاء</button></div>
       </div>
-    </div>
+    </details>
   </section>
 
   <!-- ========== المحفوظات ========== -->
@@ -384,7 +384,8 @@ window.splashDone=function(){setTimeout(hide,Math.max(0,MIN-(Date.now()-t0)))};s
     </div>
     <div class="card orig-card">
       <h3>الأصول الرسمية بدون إنترنت</h3>
-      <p class="hint small">ملفات الجهات الرسمية (PDF) تُحفظ على هذا الجهاز لتفتح بدون إنترنت. تحفظ ملفاً واحداً من زر «حفظ الملف كاملاً للعمل بدون إنترنت» داخل العارض، أو كل الأصول من هنا (نحو 90 ميجا).</p>
+      <p class="hint small">ملفات الجهات الرسمية (PDF) تُحفظ على هذا الجهاز لتفتح بدون إنترنت (نحو 100 ميجا). تُحفظ تلقائياً في الخلفية عند الاتصال، ويمكنك إيقاف ذلك وحفظها يدوياً.</p>
+      <label class="tool-row"><span class="tool-txt"><b>حفظ الأصول تلقائياً</b><small>يُنزّل الناقص منها في الخلفية عند الاتصال، ولا يعمل في وضع توفير البيانات.</small></span><input type="checkbox" id="orig-auto" class="tool-sw" role="switch" aria-label="حفظ الأصول تلقائياً"></label>
       <p class="hint small" id="orig-stat"></p>
       <div class="row"><button type="button" id="orig-all">حفظ كل الأصول</button><button type="button" id="orig-clear">مسح المحفوظ</button></div>
       <p class="hint small" id="orig-prog" hidden></p>

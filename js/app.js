@@ -13,7 +13,7 @@ import { GROUPS, FACILITIES, VIOLATIONS, MUNI_CLASSES, SIZES, SAR, computeFine, 
 
 import { validOrigIndex, validLibrary, BACKUP_META, BACKUP_PREFS, encodeBackup, decodeBackup, validateBackup } from "./audit.js";
 
-const APP_VERSION = "1.10.49";
+const APP_VERSION = "1.10.50";
 // سجل واحد للصفحات والنوافذ والصفحات الداخلية. كل إيماءة تعود خطوة واحدة فقط.
 const DLG = { open: [], depth: 0, ok: true, inner: new Map() };
 const VW = { current: "search", trail: [] };
@@ -456,6 +456,7 @@ async function loadLibrary() {
   $("#st-laws").textContent = nf(docs.filter((d) => !d.id.startsWith("annex-")).length);
   $("#st-annex").textContent = nf(docs.filter((d) => d.id.startsWith("annex-")).length);
   $("#st-arts").textContent = nf(arts.length);
+  if (arts.length) try { localStorage.setItem("sanad-lib-counts", JSON.stringify([$("#st-arts").textContent, $("#st-annex").textContent, $("#st-laws").textContent])); } catch {}
   renderPins(); renderRecent();
 }
 // منتقي النطاق (اختيار متعدد): يُحدَّد نظام أو أكثر ومرفق أو أكثر ويُبحث فيها وحدها (لا تحديد = الكل).
@@ -529,16 +530,16 @@ function fillQsScope(docs) { QS.fill(docs); DS.fill(docs.filter((d) => !GUIDANCE
 
 async function loadBundled(force = false) {
   try {
-    const res = await fetch("data/library.json", { cache: "no-cache" });
+    // المكتبة المدمجة تتغير مع إصدار التطبيق فقط: إن كانت مكتوبة لهذا الإصدار فلا داعي لقراءة الملف (3.6 ميجا) عند كل فتح
+    if (!force && (await db.getMeta("bundledApp", "")) === APP_VERSION && (await db.getMeta("bundledVersion", 0)) > 0) return false;
+    const res = await fetch("data/library.json");
     if (!res.ok) return false;
     const lib = await res.json();
     if (!validLibrary(lib)) return false;
     const have = await db.getMeta("bundledVersion", 0);
-    // مع كل إصدار جديد للتطبيق تُعاد كتابة المكتبة أيضاً، حتى لا تبقى بيانات قديمة إن تغيّرت دون رفع رقم نسختها
     if (!force && have >= lib.version && (await db.getMeta("bundledApp", "")) === APP_VERSION) return false;
-    for (const d of lib.docs || []) {
-      await db.saveDocument({ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", pub: d.pub || "", mode: d.mode || "", note: d.note || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles);
-    }
+    // كتابة كل الوثائق في معاملة واحدة (أسرع بكثير من معاملة لكل وثيقة)
+    await db.saveDocuments((lib.docs || []).map((d) => [{ id: d.id, title: d.title, ref: d.ref || "", url: d.url || "", pub: d.pub || "", mode: d.mode || "", note: d.note || "", locked: !!d.locked, source: "bundled", addedAt: Date.now() }, d.articles]));
     await db.setMeta("bundledVersion", lib.version);
     await db.setMeta("bundledApp", APP_VERSION);
     return (lib.docs || []).length;
@@ -2222,7 +2223,7 @@ async function pvOpen(local, ext, pg, title, find) {
     PV.pg = Math.min(Math.max(1, pg || 1), PV.pdf.numPages);
     PV.pg0 = PV.pg;
     await pvRender();
-  } catch { $("#pv-msg").textContent = "تعذّر فتح الملف (قد لا يتوفر اتصال أو أن النسخة المحفوظة قديمة). افتح ملف الجهة من الزر أعلاه."; }
+  } catch { $("#pv-msg").textContent = !navigator.onLine ? "هذا الأصل غير محفوظ على جهازك بعد. اتصل بالإنترنت مرة ويُحفظ تلقائياً، أو احفظه من الإعدادات ← «الأصول الرسمية بدون إنترنت»." : "تعذّر فتح الملف. افتح ملف الجهة من الزر أعلاه."; }
   finally { pvSyncSave(); }
 }
 $("#pv-close").addEventListener("click", () => $("#pv").close());
@@ -2325,6 +2326,26 @@ $("#orig-clear")?.addEventListener("click",async()=>{
   finally{origLock(false);await origRefresh();}
 });
 origStat();
+// الحفظ التلقائي للأصول: بعد فتح التطبيق بالاتصال تُنزَّل الأصول الناقصة في الخلفية ملفاً ملفاً، مرة واحدة لكل ملف
+const origAutoOn=()=>{try{return localStorage.getItem("sanad-orig-auto")!=="0";}catch{return true;}};
+async function origAuto(){
+  if(!origAutoOn()||origBusy||!navigator.onLine||navigator.connection?.saveData)return;
+  let all;try{all=await origAllLocals();}catch{return;}
+  const miss=[];for(const local of all){try{if((await origEntry(local)).state!=="saved")miss.push(local);}catch{}}
+  if(!miss.length)return;
+  origLock(true);const prog=$("#orig-prog");let done=0;
+  try{
+    for(const local of miss){
+      if(!navigator.onLine||!origAutoOn())break;
+      if(prog){prog.hidden=false;prog.textContent=`حفظ تلقائي للأصول: ${done+1} من ${miss.length}…`;}
+      try{await origSave(local);done++;}catch{}
+    }
+    if(prog)prog.textContent=`حُفظ تلقائياً ${done} من ${miss.length} ملف.`;
+  }finally{origLock(false);await origRefresh();}
+}
+{const sw=$("#orig-auto");if(sw){sw.checked=origAutoOn();sw.addEventListener("change",()=>{try{localStorage.setItem("sanad-orig-auto",sw.checked?"1":"0");}catch{}if(sw.checked)origAuto();});}}
+setTimeout(origAuto,8000);
+window.addEventListener("online",()=>setTimeout(origAuto,3000));
 // النقر المزدوج (نقرتان متتاليتان قريبتان) يكبّر ضعفين عند موضع النقرة، ونقرتان أخريان ترجعان للحجم العادي
 let pvTap = { t: 0, x: 0, y: 0 };
 $("#pv-cv").addEventListener("click", (e) => {
@@ -2776,7 +2797,9 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   // يُطبَّق هنا الخط الذي يختاره المستخدم فقط، ويُجهَّز تعريف الخط المضمّن لـPDF عند التصدير (ensurePdfFont)
   db.getMeta("fontData").then((b) => b && applyFont(b)).then(fontStatus).catch(() => {});
   state.loading = true;
-  const lb = $("#lib-loading"); lb.hidden = false;
+  // أرقام الترويسة من آخر فتح تظهر فوراً حتى تُقرأ المكتبة
+  try { const c = JSON.parse(localStorage.getItem("sanad-lib-counts") || "null"); if (Array.isArray(c)) ["#st-arts", "#st-annex", "#st-laws"].forEach((k, i) => { if (c[i]) $(k).textContent = c[i]; }); } catch {}
+  const lb = $("#lib-loading");
   // عند تحديث الصفحة يبقى المستخدم في الصفحة التي كان فيها
   let v0 = "", y0 = 0; try { v0 = sessionStorage.getItem("view") || ""; y0 = +(sessionStorage.getItem("scrollY") || 0); } catch {}
   // إذا أغلق النظام التطبيق في الخلفية يُستعاد آخر عمل (الصفحة والواقعة والمذكرة وتعديلها) بدل الرجوع للرئيسية
@@ -2789,7 +2812,12 @@ $("#btn-install").addEventListener("click", async () => { if (!installEvt) retur
   addEventListener("pagehide", () => { try { sessionStorage.setItem("scrollY", String(scrollY)); } catch {} });
   watchIcons();
   window.splashDone?.(); // شاشة البداية لا تنتظر تحميل المكتبة (لها مؤشرها الخاص)
-  try { await loadBundled(); await loadLibrary(); } finally { state.loading = false; lb.hidden = true; }
+  // المكتبة المحفوظة على الجهاز تُعرض أولاً، ثم تُحدَّث النسخة المدمجة عند تغيّر الإصدار فقط
+  try {
+    const had = (await db.getMeta("bundledVersion", 0)) > 0;
+    if (had) { await loadLibrary(); state.loading = false; } else lb.hidden = false;
+    if ((await loadBundled()) !== false || !had) await loadLibrary();
+  } catch {} finally { state.loading = false; lb.hidden = true; }
   tplLoad(); homeDaily();
   if (rs) { resumeInputs(rs); resumeMemo(rs); }
   if (v0 === "library" || v0 === "history") show(v0);
@@ -4049,6 +4077,9 @@ bkRemindUi();
 
 /* ---------------- ما الجديد في هذا الإصدار ---------------- */
 const WHATS_NEW = {
+  "1.10.50": [
+    ["✓", "تحسينات عامة", "تحسينات في سرعة فتح المكتبة والعمل بدون إنترنت، وتحديث موسوعة الأجهزة."],
+  ],
   "1.10.49": [
     ["✓", "موسوعة الأجهزة الصحية", "98 بطاقة مصورة، مع إضافة تسع بطاقات للسمع والتوازن والعلاج الطبيعي وبيان الاختيارية وتوسعة الأسانيد السابقة."],
     ["✓", "إضاءة النيون الزجاجية", "تهدئة توهج الإطارات وإعادة لون الخط اللامع إلى الفيروزي، دون تغيير ترتيب الأيقونات أو تصميم الرئيسية."],
